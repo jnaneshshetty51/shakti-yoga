@@ -15,6 +15,7 @@ const STATIC_PATHS: { path: string; priority: number; changeFrequency: MetadataR
     { path: '/stories', priority: 0.6, changeFrequency: 'weekly' },
     { path: '/blog', priority: 0.7, changeFrequency: 'weekly' },
     { path: '/teachers', priority: 0.6, changeFrequency: 'monthly' },
+    { path: '/updates', priority: 0.6, changeFrequency: 'weekly' },
     { path: '/retreats', priority: 0.6, changeFrequency: 'weekly' },
     { path: '/retreats/rishikesh-yoga-retreat', priority: 0.9, changeFrequency: 'weekly' },
     { path: '/corporate', priority: 0.5, changeFrequency: 'monthly' },
@@ -46,6 +47,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
                 changeFrequency: 'monthly',
                 priority: 0.5,
             });
+        }
+        const updates = await prisma.siteUpdate.findMany({
+            where: { status: 'PUBLISHED' },
+            select: { slug: true, updatedAt: true },
+        });
+        for (const u of updates) {
+            base.push({ url: `${SITE_URL}/updates/${u.slug}`, lastModified: u.updatedAt, changeFrequency: 'monthly', priority: 0.5 });
         }
     } catch {
         // DB unavailable — ship the static map, ISR refreshes it.

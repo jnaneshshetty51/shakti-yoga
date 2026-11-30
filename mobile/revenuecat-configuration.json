@@ -29,49 +29,65 @@
       "store": "app_store",
       "type": "subscription",
       "duration": "monthly",
-      "entitlements": ["membership"]
+      "entitlements": [
+        "membership"
+      ]
     },
     {
       "identifier": "sy_everyday_monthly",
       "store": "app_store",
       "type": "subscription",
       "duration": "monthly",
-      "entitlements": ["membership"]
+      "entitlements": [
+        "membership"
+      ]
     },
     {
       "identifier": "sy_everyday_annual",
       "store": "app_store",
       "type": "subscription",
       "duration": "annual",
-      "entitlements": ["membership"]
+      "entitlements": [
+        "membership"
+      ]
     },
     {
       "identifier": "sy_family_monthly",
       "store": "app_store",
       "type": "subscription",
       "duration": "monthly",
-      "entitlements": ["membership"]
+      "entitlements": [
+        "membership"
+      ]
     },
     {
       "identifier": "sy_family_annual",
       "store": "app_store",
       "type": "subscription",
       "duration": "annual",
-      "entitlements": ["membership"]
+      "entitlements": [
+        "membership"
+      ]
     },
     {
       "identifier": "sy_therapy_monthly",
       "store": "app_store",
       "type": "subscription",
       "duration": "monthly",
-      "entitlements": ["membership", "therapy"]
+      "entitlements": [
+        "membership",
+        "therapy"
+      ]
     },
     {
       "identifier": "sy_therapy_annual",
       "store": "app_store",
       "type": "subscription",
       "duration": "annual",
-      "entitlements": ["membership", "therapy"]
+      "entitlements": [
+        "membership",
+        "therapy"
+      ]
     }
   ],
   "offerings": [
@@ -89,11 +105,6 @@
           "identifier": "$rc_annual",
           "description": "Everyday Yoga Annual (Best Value - 2 Months Free)",
           "product_id": "sy_everyday_annual"
-        },
-        {
-          "identifier": "starter",
-          "description": "Starter Monthly (2 classes / week)",
-          "product_id": "sy_starter_monthly"
         },
         {
           "identifier": "therapy_monthly",

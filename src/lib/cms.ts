@@ -13,6 +13,8 @@ export interface AboutPageContent {
     founder_bio_p1: string;
     founder_bio_p2: string;
     founder_bio_p3: string;
+    founder_image: string;
+    philosophy_image: string;
 }
 
 export interface HomePageContent {
@@ -22,6 +24,21 @@ export interface HomePageContent {
     target_audience_title: string;
     difference_title: string;
     difference_subtitle: string;
+    // Section media — uploaded from /admin → Pages, served via /api/media.
+    hero_image: string;
+    class_video: string;
+    class_video_title: string;
+    founder_image: string;
+    therapy_image: string;
+    workshop_image: string;
+    retreat_image: string;
+    // Mobile app download links (blank = "coming soon" badge).
+    app_store_url: string;
+    play_store_url: string;
+    // Google Business reviews header (reviews themselves: GoogleReview table).
+    google_reviews_url: string;
+    google_rating: string;
+    google_review_count: string;
 }
 
 export interface CorporatePageContent {
@@ -49,6 +66,8 @@ export const CMS_DEFAULTS = {
     about_founder_bio_p1: "Acharya Swasthik’s path to yoga began far from a mat — in the demanding field of engineering. Experiencing firsthand the cognitive strain, physical stagnation, and inner restlessness of modern work, a deeper calling led him to walk away from corporate life and dedicate himself fully to the traditional yogic sciences.",
     about_founder_bio_p2: "He earned his Master of Science (M.Sc.) in Yogic Science from Mangalore University, immersing himself in classical texts, human anatomy, therapeutic yoga protocols, and Sanskrit scriptures.",
     about_founder_bio_p3: "Steeped in the coastal Devi tradition, Acharya Swasthik established Shakti Yoga Kendra as a sanctuary where seekers are recognized, corrected, and nurtured through disciplined, compassionate daily sadhana.",
+    about_founder_image: "/founder.webp",
+    about_philosophy_image: "/philosophy.webp",
 
     // Home
     home_hero_headline: "Authentic Yoga & Personalized Therapy, Guided Live from India to the World",
@@ -57,6 +76,18 @@ export const CMS_DEFAULTS = {
     home_target_audience_title: "Who This Is For",
     home_difference_title: "From Udupi → To the World",
     home_difference_subtitle: "We believe authentic yoga should be accessible beyond borders.",
+    home_hero_image: "/hero.webp",
+    home_class_video: "/videos/practice-preview.webm",
+    home_class_video_title: "Morning Vinyasa & Wake-Up Flow",
+    home_founder_image: "/founder.webp",
+    home_therapy_image: "/therapy.webp",
+    home_workshop_image: "/workshops/workshop.webp",
+    home_retreat_image: "/workshops/retreat.webp",
+    home_app_store_url: "",
+    home_play_store_url: "",
+    home_google_reviews_url: "",
+    home_google_rating: "",
+    home_google_review_count: "",
 
     // Corporate
     corporate_title: "Corporate Wellness & Leadership Vitality",
@@ -81,9 +112,11 @@ export async function getCmsValues<T extends object>(prefix: string, defaultObj:
         const result: Record<string, string> = { ...(defaultObj as unknown as Record<string, string>) };
         for (const row of rows) {
             const field = row.key.replace(`page_${prefix}_`, '');
-            if (field in result) {
-                result[field] = row.value;
-            }
+            if (!(field in result)) continue;
+            // A cleared media field falls back to the bundled default rather
+            // than rendering an empty <Image src="">.
+            if (isMediaField(field) && !row.value.trim()) continue;
+            result[field] = row.value;
         }
         return result as unknown as T;
     } catch {
@@ -105,6 +138,8 @@ export async function getAboutPageContent(): Promise<AboutPageContent> {
         founder_bio_p1: CMS_DEFAULTS.about_founder_bio_p1,
         founder_bio_p2: CMS_DEFAULTS.about_founder_bio_p2,
         founder_bio_p3: CMS_DEFAULTS.about_founder_bio_p3,
+        founder_image: CMS_DEFAULTS.about_founder_image,
+        philosophy_image: CMS_DEFAULTS.about_philosophy_image,
     };
     return getCmsValues('about', defaults);
 }
@@ -117,6 +152,18 @@ export async function getHomePageContent(): Promise<HomePageContent> {
         target_audience_title: CMS_DEFAULTS.home_target_audience_title,
         difference_title: CMS_DEFAULTS.home_difference_title,
         difference_subtitle: CMS_DEFAULTS.home_difference_subtitle,
+        hero_image: CMS_DEFAULTS.home_hero_image,
+        class_video: CMS_DEFAULTS.home_class_video,
+        class_video_title: CMS_DEFAULTS.home_class_video_title,
+        founder_image: CMS_DEFAULTS.home_founder_image,
+        therapy_image: CMS_DEFAULTS.home_therapy_image,
+        workshop_image: CMS_DEFAULTS.home_workshop_image,
+        retreat_image: CMS_DEFAULTS.home_retreat_image,
+        app_store_url: CMS_DEFAULTS.home_app_store_url,
+        play_store_url: CMS_DEFAULTS.home_play_store_url,
+        google_reviews_url: CMS_DEFAULTS.home_google_reviews_url,
+        google_rating: CMS_DEFAULTS.home_google_rating,
+        google_review_count: CMS_DEFAULTS.home_google_review_count,
     };
     return getCmsValues('home', defaults);
 }
@@ -133,6 +180,33 @@ export async function getCorporatePageContent(): Promise<CorporatePageContent> {
         metric_3_label: CMS_DEFAULTS.corporate_metric_3_label,
     };
     return getCmsValues('corporate', defaults);
+}
+
+/** Fields holding an image/video path rather than copy. */
+export function isMediaField(field: string): boolean {
+    return /(_image|_video)$/.test(field);
+}
+
+/** Fields holding an outbound link (app store badges). */
+export function isLinkField(field: string): boolean {
+    return /_url$/.test(field);
+}
+
+/**
+ * Validate one CMS value. Media must be a same-origin path (an upload served by
+ * /api/media, or a bundled /public file) so next/image never gets an
+ * unconfigured remote host; links must be https. Returns an error message or null.
+ */
+export function cmsValueError(field: string, value: string): string | null {
+    const v = value.trim();
+    if (!v) return null;
+    if (isMediaField(field) && (!v.startsWith('/') || v.startsWith('//'))) {
+        return `${field}: upload a file or use a /path on this site.`;
+    }
+    if (isLinkField(field) && !/^https:\/\/[^\s]+$/i.test(v)) {
+        return `${field}: must be an https:// link.`;
+    }
+    return null;
 }
 
 export async function saveCmsValues(prefix: string, data: Record<string, string>): Promise<void> {

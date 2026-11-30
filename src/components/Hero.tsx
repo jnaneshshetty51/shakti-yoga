@@ -29,7 +29,7 @@ export default function Hero({ content }: { content?: HomePageContent }) {
         <section className="relative min-h-[85vh] py-16 sm:py-20 w-full flex items-center justify-center text-center text-white overflow-hidden">
             <div className="absolute top-0 left-0 w-full h-full -z-10">
                 <Image
-                    src="/hero.webp"
+                    src={content?.hero_image || "/hero.webp"}
                     alt="Peaceful yoga studio"
                     fill
                     className="object-cover"

@@ -13,7 +13,7 @@ import TrialLink from "@/components/TrialLink";
 export const metadata: Metadata = {
     title: "Programs & Pricing",
     description:
-        "Starter, Everyday Yoga (unlimited live classes) and 1:1 Yoga Therapy. Monthly or annual, priced in ₹ for India and $ for everyone else. First session free.",
+        "Everyday Yoga (unlimited live classes), Family and 1:1 Yoga Therapy. Monthly or annual, priced in ₹ for India and $ for everyone else. First session free.",
     alternates: { canonical: "/programs" },
 };
 
@@ -25,7 +25,6 @@ const CHECK = (
 );
 
 const TIERS: { key: PlanKey; annualKey?: PlanKey; blurb: string; cta: string; href: string }[] = [
-    { key: "starter", blurb: "Build the habit with a couple of classes a week.", cta: "First session free", href: "/trial" },
     { key: "everyday", annualKey: "everyday_annual", blurb: "Unlimited daily classes and the full library.", cta: "First session free", href: "/trial" },
     { key: "family", annualKey: "family_annual", blurb: "Two members, unlimited classes each.", cta: "First session free", href: "/trial" },
     { key: "therapy", annualKey: "therapy_annual", blurb: "Private 1:1 sessions for specific health goals.", cta: "Book a consultation", href: "/yoga-therapy/start" },
@@ -54,7 +53,7 @@ export default async function ProgramsPage() {
                         </p>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                         {TIERS.map(({ key, annualKey, blurb, cta, href }) => {
                             const plan = PLANS[key];
                             const featured = key === "everyday";

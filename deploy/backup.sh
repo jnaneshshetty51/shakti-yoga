@@ -9,8 +9,18 @@ set -euo pipefail
 
 APP_DIR="${APP_DIR:-/root/shaktiyoga/app}"
 BACKUP_DIR="${BACKUP_DIR:-/root/shaktiyoga/backups}"
-PG_CONTAINER="${PG_CONTAINER:-shakti_postgres}"
-MINIO_CONTAINER="${MINIO_CONTAINER:-shakti_minio}"
+# Container names come from docker-compose.yml (`container_name: shakti-postgres`
+# / `shakti-minio`). The underscore spellings are accepted too, for older hosts.
+pick_container() {
+    local c
+    for c in "$@"; do
+        if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$c"; then echo "$c"; return; fi
+    done
+    echo "$1"
+}
+PG_CONTAINER="${PG_CONTAINER:-$(pick_container shakti-postgres shakti_postgres)}"
+MINIO_CONTAINER="${MINIO_CONTAINER:-$(pick_container shakti-minio shakti_minio)}"
+FAILED=0
 KEEP_DAILY="${KEEP_DAILY:-7}"
 KEEP_WEEKLY="${KEEP_WEEKLY:-4}"
 # Optional: an `rclone` remote path, e.g. "b2:shakti-backups". Requires rclone configured.
@@ -45,15 +55,17 @@ fi
 MC_OUT="$BACKUP_DIR/daily/minio-${STAMP}.tar.gz"
 if [ -d "/data/minio/shakti-yoga-assets" ]; then
     echo "$(date -Is) minio directory /data/minio/shakti-yoga-assets -> $MC_OUT"
-    tar -C "/data/minio" -czf "$MC_OUT" "shakti-yoga-assets" || echo "  (minio archive failed, continuing)"
+    tar -C "/data/minio" -czf "$MC_OUT" "shakti-yoga-assets" || { echo "  (minio archive FAILED, continuing)"; FAILED=1; }
 elif docker ps --format '{{.Names}}' | grep -qx "$MINIO_CONTAINER"; then
     MINIO_VOL="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' "$MINIO_CONTAINER" 2>/dev/null || true)"
     if [ -n "$MINIO_VOL" ] && [ -d "$MINIO_VOL" ]; then
         echo "$(date -Is) minio volume $MINIO_VOL -> $MC_OUT"
-        tar -C "$MINIO_VOL" -czf "$MC_OUT" . || echo "  (minio archive failed, continuing)"
+        tar -C "$MINIO_VOL" -czf "$MC_OUT" . || { echo "  (minio archive FAILED, continuing)"; FAILED=1; }
     else
-        echo "  (couldn't resolve the MinIO /data volume — skipping object backup)"
+        echo "  (couldn't resolve the MinIO /data volume — object backup FAILED)"; FAILED=1
     fi
+else
+    echo "  (no /data/minio directory and no running $MINIO_CONTAINER container — object backup FAILED)"; FAILED=1
 fi
 
 # --- Weekly promotion + retention ----------------------------------------
@@ -73,3 +85,6 @@ else
 fi
 
 echo "$(date -Is) backup done: $(du -sh "$BACKUP_DIR" | cut -f1) total"
+# Exit non-zero if any part failed, so cron/monitoring can see it — a partial
+# backup that reports success is how backups quietly stop working.
+[ "$FAILED" = "0" ] || { echo "$(date -Is) backup INCOMPLETE — see messages above"; exit 1; }

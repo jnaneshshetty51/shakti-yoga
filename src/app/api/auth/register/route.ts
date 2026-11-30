@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { notifyFormSubmission } from '@/lib/form-notify';
 import { randomBytes, createHash } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { hashPassword, issueSession, mapDatabaseRole, setSessionCookie } from '@/lib/auth';
@@ -87,6 +88,14 @@ export async function POST(request: Request) {
         }).catch(() => { });
         const verifyUrl = `${SITE_URL}/api/auth/verify-email?token=${rawVerifyToken}`;
 
+        notifyFormSubmission({
+            form: 'Website signup',
+            adminSubject: `New website signup: ${user.name}`,
+            name: user.name,
+            email: user.email,
+            fields: [['Country', country ?? null], ['Phone', user.phone ?? null], ['Referred', referralApplied ? 'Yes' : null]],
+            confirmation: false, // the welcome email below is their confirmation
+        });
         sendEmail({
             to: user.email,
             subject: 'Welcome to Shakti Yoga',

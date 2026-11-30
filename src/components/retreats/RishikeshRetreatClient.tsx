@@ -29,8 +29,18 @@ import {
 import RishikeshBookingModal from "./RishikeshBookingModal";
 import RishikeshGuideModal from "./RishikeshGuideModal";
 
-export default function RishikeshRetreatClient() {
-    const [currency, setCurrency] = useState<"INR" | "USD">("USD");
+export default function RishikeshRetreatClient({ initialCurrency = "USD" }: { initialCurrency?: "INR" | "USD" }) {
+    const [currency, setCurrencyState] = useState<"INR" | "USD">(initialCurrency);
+    // Keep the retreat's ₹/$ switch in step with the site-wide pricing region
+    // (same cookie the membership pricing toggle sets).
+    const setCurrency = (next: "INR" | "USD") => {
+        setCurrencyState(next);
+        fetch("/api/region", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ region: next === "INR" ? "IN" : "INTL" }),
+        }).catch(() => {});
+    };
     const [isBookingOpen, setIsBookingOpen] = useState(false);
     const [selectedRoom, setSelectedRoom] = useState("Private Room");
     const [isGuideOpen, setIsGuideOpen] = useState(false);
@@ -1024,22 +1034,22 @@ export default function RishikeshRetreatClient() {
                             </div>
                         </div>
 
-                        {/* Acharya Swastik Profile */}
+                        {/* Acharya Swasthik Profile */}
                         <div className="lg:col-span-6 bg-[#FAF9F5] rounded-3xl p-8 border border-gray-200 shadow-sm flex flex-col sm:flex-row items-center gap-6">
                             <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-full overflow-hidden shrink-0 shadow-md border-2 border-secondary/40 relative">
                                 <Image
-                                    src="/teachers/swastik.webp"
-                                    alt="Acharya Swastik - Founder Shakti Yoga Kendra"
+                                    src="/teachers/swasthik.webp"
+                                    alt="Acharya Swasthik - Founder Shakti Yoga Kendra"
                                     fill
                                     className="object-cover"
                                 />
                             </div>
                             <div className="space-y-2 text-center sm:text-left">
                                 <span className="text-xs font-bold uppercase tracking-widest text-secondary">Lead Retreat Guide</span>
-                                <h3 className="font-serif text-2xl font-bold text-gray-900">Acharya Swastik</h3>
+                                <h3 className="font-serif text-2xl font-bold text-gray-900">Acharya Swasthik</h3>
                                 <div className="text-xs font-semibold text-primary">M.Sc. Yoga &amp; Therapy · Founder, Shakti Yoga Kendra</div>
                                 <p className="text-text/75 text-xs leading-relaxed pt-1">
-                                    Over 12 years guiding students across India, Europe, and the Americas. Swastik combines classical Pranayama and Patanjali philosophy with modern spine and postural alignment.
+                                    Over 12 years guiding students across India, Europe, and the Americas. Swasthik combines classical Pranayama and Patanjali philosophy with modern spine and postural alignment.
                                 </p>
                             </div>
                         </div>
@@ -1080,7 +1090,7 @@ export default function RishikeshRetreatClient() {
                     <div className="bg-white rounded-3xl p-8 border border-gray-200/80 shadow-sm space-y-4">
                         <div className="text-secondary text-2xl font-serif">&ldquo;</div>
                         <p className="text-text/80 text-sm leading-relaxed italic">
-                            I had visited India before on family trips, but experiencing Rishikesh this way with Swastik was completely different. Grounding, authentic, and truly restorative.
+                            I had visited India before on family trips, but experiencing Rishikesh this way with Swasthik was completely different. Grounding, authentic, and truly restorative.
                         </p>
                         <div className="pt-2 border-t border-gray-100">
                             <div className="font-serif font-bold text-gray-900 text-sm">Rajiv Mehta</div>

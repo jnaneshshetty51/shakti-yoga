@@ -40,7 +40,7 @@ const FILTERS = [
   { label: "All", value: "all" },
   { label: "Everyday Yoga", value: "Everyday Yoga" },
   { label: "Yoga Therapy", value: "Yoga Therapy" },
-  { label: "Starter", value: "Starter" },
+  { label: "Family", value: "Family" },
 ];
 
 export default function TestimonialsScreen() {

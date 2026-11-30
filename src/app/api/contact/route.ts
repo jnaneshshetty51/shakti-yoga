@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { notifyAdmin, emailLayout } from '@/lib/email';
+import { sendSubmitterConfirmation } from '@/lib/form-notify';
 import { readJson, str, optStr, email as emailField, ValidationError, handleValidationError } from '@/lib/validation';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { getCampaignFromRequest } from '@/lib/attribution';
@@ -104,6 +105,12 @@ export async function POST(request: Request) {
             ),
             email,
         ).catch(() => { });
+        sendSubmitterConfirmation(
+            name,
+            email,
+            'We received your message — Shakti Yoga Kendra',
+            `<p>Thank you for reaching out${subject ? ` about <strong>${escapeHtml(subject)}</strong>` : ''}. We've received your message and will reply within one working day.</p>`,
+        );
 
         return NextResponse.json({ success: true });
     } catch (error) {

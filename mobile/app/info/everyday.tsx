@@ -14,7 +14,7 @@ const MEMBER_ROLES = new Set(["member_everyday", "member_starter", "trial"]);
 export default function EverydayInfoScreen() {
   const { user } = useAuth();
   const { data, loading } = useResource(() => api.get<{ plans: PlanRung[] }>("/api/plans"), []);
-  const plans = (data?.plans ?? []).filter((p) => p.key.startsWith("everyday") || p.key === "starter");
+  const plans = (data?.plans ?? []).filter((p) => p.key.startsWith("everyday"));
   const isMember = !!user && MEMBER_ROLES.has(user.role);
 
   const cta = () => {

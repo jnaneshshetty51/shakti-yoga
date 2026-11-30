@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import type { Prisma, PlanType } from '@prisma/client';
+import type { PlanType } from '@prisma/client';
 import { ReferralStatus, TherapyIntakeStatus } from '@prisma/client';
 import { recordEvent } from '@/lib/analytics';
 import { posthogCapture } from '@/lib/posthog';
@@ -139,35 +139,83 @@ export async function previewCheckoutDiscount(
  * Razorpay webhook both call it by design), so without an atomic claim here a
  * near-simultaneous double-call would decrement the wallet twice.
  */
+/**
+ * Every write is conditional, so the wallet can never go below zero and the
+ * one-time referee discount can never be spent twice:
+ *  - wallet: decrement only WHERE referralCreditBalance >= creditApplied
+ *  - referee discount: set only WHERE refereeDiscountAmount = 0
+ *
+ * Without `paymentId` (the ₹0-net-due path, where nothing has been charged
+ * yet) the spend is all-or-nothing: if either guard fails — e.g. a parallel
+ * checkout already spent the same balance — nothing is written and this
+ * returns false, so the caller must refuse to activate.
+ *
+ * With `paymentId` the customer has already paid the discounted amount, so
+ * activation must not be refused. A wallet shortfall (two discounted orders
+ * created in parallel against one balance) is clamped at zero and logged
+ * instead of driving the balance negative.
+ *
+ * Returns true when the full discount was consumed (or there was none).
+ */
 export async function consumeCheckoutDiscount(
     userId: string,
     payment: { creditApplied: number; refereeDiscountApplied: number },
     paymentId?: string,
-): Promise<void> {
-    if (payment.creditApplied <= 0 && payment.refereeDiscountApplied <= 0) return;
+): Promise<boolean> {
+    if (payment.creditApplied <= 0 && payment.refereeDiscountApplied <= 0) return true;
+    const strict = !paymentId;
 
-    if (paymentId) {
-        const claim = await prisma.payment.updateMany({
-            where: { id: paymentId, discountConsumedAt: null },
-            data: { discountConsumedAt: new Date() },
+    class DiscountUnavailable extends Error {}
+
+    try {
+        return await prisma.$transaction(async (tx) => {
+            if (paymentId) {
+                const claim = await tx.payment.updateMany({
+                    where: { id: paymentId, discountConsumedAt: null },
+                    data: { discountConsumedAt: new Date() },
+                });
+                if (claim.count === 0) return true; // already consumed by the other caller
+            }
+
+            let complete = true;
+
+            if (payment.creditApplied > 0) {
+                const spent = await tx.user.updateMany({
+                    where: { id: userId, referralCreditBalance: { gte: payment.creditApplied } },
+                    data: { referralCreditBalance: { decrement: payment.creditApplied } },
+                });
+                if (spent.count === 0) {
+                    if (strict) throw new DiscountUnavailable();
+                    complete = false;
+                    await tx.user.updateMany({
+                        where: { id: userId, referralCreditBalance: { lt: payment.creditApplied } },
+                        data: { referralCreditBalance: 0 },
+                    });
+                    console.warn(
+                        `[referral] wallet shortfall for user ${userId} on payment ${paymentId}: ` +
+                        `order applied ${payment.creditApplied} but the balance was lower; clamped to 0`,
+                    );
+                }
+            }
+
+            if (payment.refereeDiscountApplied > 0) {
+                const claimed = await tx.referral.updateMany({
+                    where: { refereeId: userId, refereeDiscountAmount: 0 },
+                    data: { refereeDiscountAmount: payment.refereeDiscountApplied },
+                });
+                if (claimed.count === 0) {
+                    if (strict) throw new DiscountUnavailable();
+                    complete = false;
+                    console.warn(`[referral] referee discount already used for user ${userId} (payment ${paymentId})`);
+                }
+            }
+
+            return complete;
         });
-        if (claim.count === 0) return;
+    } catch (err) {
+        if (err instanceof DiscountUnavailable) return false;
+        throw err;
     }
-
-    const ops: Prisma.PrismaPromise<unknown>[] = [];
-    if (payment.creditApplied > 0) {
-        ops.push(prisma.user.update({
-            where: { id: userId },
-            data: { referralCreditBalance: { decrement: payment.creditApplied } },
-        }));
-    }
-    if (payment.refereeDiscountApplied > 0) {
-        ops.push(prisma.referral.updateMany({
-            where: { refereeId: userId, refereeDiscountAmount: 0 },
-            data: { refereeDiscountAmount: payment.refereeDiscountApplied },
-        }));
-    }
-    if (ops.length) await prisma.$transaction(ops);
 }
 
 /**

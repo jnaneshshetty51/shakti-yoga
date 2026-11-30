@@ -161,8 +161,8 @@ export const PLANS = {
         name: 'Family',
         tier: 'family',
         interval: 'monthly',
-        inr: 2199,
-        usd: 45,
+        inr: 3499,
+        usd: 99,
         renewalDays: 30,
         role: 'MEMBER_EVERYDAY',
         dbPlanType: 'FAMILY',
@@ -179,8 +179,8 @@ export const PLANS = {
         name: 'Family · Annual',
         tier: 'family',
         interval: 'annual',
-        inr: 19188,
-        usd: 399,
+        inr: 34990, // 10× monthly — "two months free"
+        usd: 990,
         renewalDays: 365,
         role: 'MEMBER_EVERYDAY',
         dbPlanType: 'FAMILY',
@@ -196,9 +196,15 @@ export const PLANS = {
 
 export type PlanKey = keyof typeof PLANS;
 
-/** The paywall order (trial is handled separately). */
+/**
+ * The paywall order (trial is handled separately). Starter is no longer sold
+ * (retired 2026-11-30, India and international): it stays in PLANS so existing
+ * Starter members, invoices and store receipts still resolve, but it is not on
+ * the ladder, so it can't be checked out, shown on pricing pages or picked in
+ * admin plan forms.
+ */
 export const LADDER: PlanKey[] = [
-    'starter', 'everyday', 'everyday_annual', 'family', 'family_annual', 'therapy', 'therapy_annual',
+    'everyday', 'everyday_annual', 'family', 'family_annual', 'therapy', 'therapy_annual',
 ];
 
 /** Standard currency choices for admin forms and checkout inputs. */

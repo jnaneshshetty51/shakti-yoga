@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { notifyFormSubmission } from '@/lib/form-notify';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { rateLimit } from '@/lib/rate-limit';
@@ -81,6 +82,21 @@ export async function POST(request: Request) {
             imageUrl: typeof imageUrl === 'string' && imageUrl.startsWith('http') ? imageUrl : null,
         },
     });
+
+    const author = await prisma.user.findUnique({ where: { id: session.id }, select: { email: true } });
+    if (author) {
+        notifyFormSubmission({
+            form: 'Testimonial',
+            adminSubject: `New testimonial to review — ${user.name}`,
+            name: user.name,
+            email: author.email,
+            fields: [['Rating', `${ratingNum} / 5`], ['Testimonial', quote.trim()]],
+            confirmation: {
+                subject: 'Thank you for sharing your Shakti Yoga story',
+                bodyHtml: '<p>Thank you for sharing your experience. Our team reviews every story before it appears on the website — we\'ll let you know once yours is published.</p>',
+            },
+        });
+    }
 
     return NextResponse.json({
         id: story.id,

@@ -102,12 +102,13 @@ if [[ "$DB_URL" =~ $PG_RE ]]; then
         echo -e "${GREEN}▶ pg_dump ($PGH:$PGPORT/$PGDB) → ${DUMP}${NC}"
         PGPASSWORD="$PGP" pg_dump -h "$PGH" -p "$PGPORT" -U "$PGU" "$PGDB" | gzip > "$DUMP" \
             || echo -e "${YELLOW}  (dump failed, continuing)${NC}"
-    elif docker ps --format '{{.Names}}' | grep -qx shakti_postgres; then
-        echo -e "${GREEN}▶ pg_dump via docker exec shakti_postgres → ${DUMP}${NC}"
-        docker exec -e PGPASSWORD="$PGP" shakti_postgres pg_dump -U "$PGU" "$PGDB" | gzip > "$DUMP" \
+    elif PG_CONTAINER="$(docker ps --format '{{.Names}}' 2>/dev/null | grep -xE 'shakti[-_]postgres' | head -1)" && [ -n "$PG_CONTAINER" ]; then
+        # docker-compose.yml names it shakti-postgres; older hosts used shakti_postgres.
+        echo -e "${GREEN}▶ pg_dump via docker exec ${PG_CONTAINER} → ${DUMP}${NC}"
+        docker exec -e PGPASSWORD="$PGP" "$PG_CONTAINER" pg_dump -U "$PGU" "$PGDB" | gzip > "$DUMP" \
             || echo -e "${YELLOW}  (dump failed, continuing)${NC}"
     else
-        echo -e "${YELLOW}▶ no pg_dump binary and no shakti_postgres container — skipping DB snapshot${NC}"
+        echo -e "${YELLOW}▶ no pg_dump binary and no shakti-postgres container — skipping DB snapshot${NC}"
     fi
     [ -s "${DUMP:-/nonexistent}" ] && echo -e "${GREEN}  backup: $(du -h "$DUMP" | cut -f1)${NC}"
 else

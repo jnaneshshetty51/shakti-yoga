@@ -185,7 +185,7 @@ Alternatively, set `CRON_SECRET` in the env file and hit the HTTP trigger from a
 external scheduler:
 
 ```bash
-curl -H "x-cron-secret: $CRON_SECRET" http://localhost:3001/api/cron/ensure-instances
+curl -H "x-cron-secret: $CRON_SECRET" http://localhost:3015/api/cron/ensure-instances
 ```
 
 ### 4.4 Schedule the class/session reminder cron
@@ -204,7 +204,7 @@ crontab -e
 Or via the HTTP trigger:
 
 ```bash
-curl -H "x-cron-secret: $CRON_SECRET" http://localhost:3001/api/cron/class-reminders
+curl -H "x-cron-secret: $CRON_SECRET" http://localhost:3015/api/cron/class-reminders
 ```
 
 ## Step 5: Configure Nginx

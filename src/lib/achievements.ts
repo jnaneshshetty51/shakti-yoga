@@ -1,11 +1,19 @@
 import { prisma } from '@/lib/prisma';
 import { offsetMinutesFor } from '@/lib/timezone';
+import { getHabitSummary } from '@/lib/habits';
+import { sendPush } from '@/lib/push';
 
 export interface AchievementDef {
     key: string;
     title: string;
     description: string;
     icon: string; // emoji
+    /**
+     * ₹ credited to the member's wallet (User.referralCreditBalance) the first
+     * time this badge is earned — taken off their next membership payment at
+     * checkout, like referral credit. One-time per badge per member.
+     */
+    rewardInr?: number;
 }
 
 /** Badge catalogue. Order = display order. */
@@ -21,7 +29,17 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     { key: 'saves_10', title: 'Curious mind', description: 'Saved 10 things to revisit', icon: '📚' },
     { key: 'first_comment', title: 'Part of the room', description: 'Left your first comment', icon: '💬' },
     { key: 'challenge_done', title: 'Challenge complete', description: 'Finished a community challenge', icon: '🏅' },
+    // Daily habits (lib/habits) — the reward badges.
+    { key: 'hydrated_7', title: 'Well watered', description: 'Hit your water goal 7 days in a row', icon: '💧', rewardInr: 50 },
+    { key: 'steps_7', title: 'Steady steps', description: 'Walked 7,000+ steps 7 days in a row', icon: '🚶', rewardInr: 50 },
+    { key: 'mindful_7', title: 'Still mind', description: '10 mindful minutes 7 days in a row', icon: '🪷', rewardInr: 50 },
+    { key: 'perfect_day', title: 'Perfect day', description: 'Met every daily habit goal in one day', icon: '🌞', rewardInr: 25 },
+    { key: 'steps_30', title: 'Walking sadhana', description: 'Walked 7,000+ steps 30 days in a row', icon: '🏔️', rewardInr: 150 },
+    { key: 'perfect_30', title: 'Thirty perfect days', description: 'Met every habit goal on 30 days', icon: '🏆', rewardInr: 200 },
 ];
+
+/** Total ₹ a member can ever earn from badges (shown in the app). */
+export const MAX_BADGE_REWARD_INR = ACHIEVEMENTS.reduce((s, a) => s + (a.rewardInr ?? 0), 0);
 
 const BY_KEY = new Map(ACHIEVEMENTS.map((a) => [a.key, a]));
 
@@ -50,6 +68,8 @@ export async function checkAchievements(userId: string): Promise<AchievementDef[
         prisma.challengeParticipant.count({ where: { userId, completedAt: { not: null } } }),
         prisma.userAchievement.findMany({ where: { userId }, select: { key: true } }),
     ]);
+    const habits = await getHabitSummary(userId, user?.timezone).catch(() => null);
+    const habitStreak = (kind: string) => habits?.habits.find((h) => h.kind === kind)?.streak ?? 0;
     const offset = offsetMinutesFor(user?.timezone);
 
     const weeks = new Set(attendance.map((a) => weekStart(a.joinedAt, offset)));
@@ -74,6 +94,12 @@ export async function checkAchievements(userId: string): Promise<AchievementDef[
         saves_10: saves >= 10,
         first_comment: comments >= 1,
         challenge_done: challengesDone >= 1,
+        hydrated_7: habitStreak('water') >= 7,
+        steps_7: habitStreak('steps') >= 7,
+        mindful_7: habitStreak('mindful') >= 7,
+        perfect_day: (habits?.perfectDays ?? 0) >= 1,
+        steps_30: habitStreak('steps') >= 30,
+        perfect_30: (habits?.perfectDays ?? 0) >= 30,
     };
 
     const toAward = Object.entries(qualifies)
@@ -82,12 +108,42 @@ export async function checkAchievements(userId: string): Promise<AchievementDef[
 
     if (toAward.length === 0) return [];
 
-    await prisma.userAchievement.createMany({
-        data: toAward.map((key) => ({ userId, key })),
-        skipDuplicates: true,
-    });
+    // Award one at a time so a badge's wallet reward is credited exactly once,
+    // in the same transaction as the badge row — a concurrent check that loses
+    // the unique (userId, key) race credits nothing.
+    const awarded: AchievementDef[] = [];
+    for (const key of toAward) {
+        const def = BY_KEY.get(key);
+        if (!def) continue;
+        try {
+            await prisma.$transaction(async (tx) => {
+                await tx.userAchievement.create({ data: { userId, key } });
+                if (def.rewardInr && def.rewardInr > 0) {
+                    await tx.user.update({
+                        where: { id: userId },
+                        data: { referralCreditBalance: { increment: def.rewardInr } },
+                    });
+                }
+            });
+            awarded.push(def);
+        } catch (err) {
+            if ((err as { code?: string })?.code === 'P2002') continue; // already awarded elsewhere
+            throw err;
+        }
+    }
 
-    return toAward.map((k) => BY_KEY.get(k)!).filter(Boolean);
+    const rewarded = awarded.filter((a) => a.rewardInr);
+    if (rewarded.length) {
+        const total = rewarded.reduce((s, a) => s + (a.rewardInr ?? 0), 0);
+        void sendPush(userId, {
+            title: `${rewarded[0].icon} Badge earned: ${rewarded[0].title}`,
+            body: `₹${total} has been added to your wallet — it comes off your next membership payment.`,
+            url: '/progress',
+            channelId: 'default',
+        }).catch(() => {});
+    }
+
+    return awarded;
 }
 
 export function achievementDef(key: string): AchievementDef | undefined {

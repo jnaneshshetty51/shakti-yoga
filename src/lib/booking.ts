@@ -117,10 +117,17 @@ export async function cancelBooking(
         const hoursOut = (booking.date.getTime() - Date.now()) / 3_600_000;
         const refund = isTherapy && (opts.byStaff || hoursOut >= 24);
 
-        await tx.booking.update({
-            where: { id: bookingId },
+        // Claim the cancellation with a conditional write. The status check above
+        // is only a read: under READ COMMITTED two concurrent cancels both pass
+        // it, and an unconditional update would let each of them refund a credit.
+        // Postgres re-checks this WHERE after the row lock, so exactly one wins.
+        const claimed = await tx.booking.updateMany({
+            where: { id: bookingId, status: { in: ['PENDING', 'CONFIRMED'] } },
             data: { status: 'CANCELLED' },
         });
+        if (claimed.count === 0) {
+            return { ok: false as const, status: 409, error: 'Booking is already cancelled.' };
+        }
 
         let creditsRestored = 0;
         if (refund) {

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { notifyFormSubmission } from '@/lib/form-notify';
 import { prisma } from '@/lib/prisma';
 import {
     hashPassword,
@@ -94,6 +95,14 @@ export async function POST(request: Request) {
             .catch(() => false);
 
         recordEvent('SIGNUP', { userId: user.id, metadata: { country: country ?? null, source: 'mobile', referred: referralApplied } });
+        notifyFormSubmission({
+            form: 'App signup',
+            adminSubject: `New app signup: ${user.name}`,
+            name: user.name,
+            email: user.email,
+            fields: [['Country', country ?? null], ['Phone', user.phone ?? null], ['Referred', referralApplied ? 'Yes' : null]],
+            confirmation: false, // the welcome email below is their confirmation
+        });
         sendEmail({
             to: user.email,
             subject: 'Welcome to Shakti Yoga',

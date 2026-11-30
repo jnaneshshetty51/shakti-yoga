@@ -60,6 +60,7 @@ export default function MoreScreen() {
           <Row icon="notifications-outline" label="Notifications" onPress={() => router.push("/activity")} />
           <Row icon="chatbubbles-outline" label="Community Feed" onPress={() => router.push("/community")} />
           <Row icon="leaf-outline" label="Practices" onPress={() => router.push("/practices")} />
+          <Row icon="water-outline" label="Daily habits" onPress={() => router.push("/habits")} />
           <Row icon="trophy-outline" label="Challenges" onPress={() => router.push("/challenges")} />
           <Row icon="calendar-clear-outline" label="Calendar" onPress={() => router.push("/calendar")} />
           <Row icon="sparkles-outline" label="Workshops & Retreats" onPress={() => router.push("/events")} />

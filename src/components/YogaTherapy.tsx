@@ -4,7 +4,7 @@ import { priceFor, formatPrice } from '@/lib/pricing';
 import { resolvedPlans } from '@/lib/plans';
 import { resolveRegion } from '@/lib/region';
 
-export default async function YogaTherapy() {
+export default async function YogaTherapy({ image = "/therapy.webp" }: { image?: string }) {
     const [region, PLANS] = await Promise.all([resolveRegion(), resolvedPlans()]);
     const p = priceFor(PLANS.therapy, region);
     const priceStr = `${formatPrice(p.amount, p.currency)}/mo`;
@@ -13,7 +13,7 @@ export default async function YogaTherapy() {
             <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center gap-8 md:gap-12">
                 <div className="flex-1 relative h-[260px] sm:h-[380px] md:h-[500px] w-full rounded-lg overflow-hidden shadow-xl">
                     <Image
-                        src="/therapy.webp"
+                        src={image}
                         alt="Yoga Therapy Session"
                         fill
                         className="object-cover"

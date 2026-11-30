@@ -227,6 +227,9 @@ model User {
 
   challengeParticipation ChallengeParticipant[]
   achievements           UserAchievement[]
+  habitLogs              HabitLog[]
+  feeReminders           FeeReminder[]
+  siteUpdates            SiteUpdate[]
   communityPosts         CommunityPost[]
   communityComments      CommunityComment[]
   communityLikes         CommunityInteraction[]
@@ -372,7 +375,7 @@ model Subscription {
   pausedAt          DateTime? // set when the member pauses; access still runs to renewalDate
   currentCycleStart DateTime? // start of the active session-credit window (capped plans only; null = uncapped)
   currentBatchId    String? // the member's assigned recurring batch/timeslot (admin "Switch Batch"); informational — attendance isn't gated to it, any open class instance can still be joined
-  currentBatch      ClassBatch? @relation(fields: [currentBatchId], references: [id], onDelete: SetNull)
+  currentBatch      ClassBatch?        @relation(fields: [currentBatchId], references: [id], onDelete: SetNull)
 }
 
 model Setting {
@@ -1444,4 +1447,71 @@ model BroadcastLog {
   createdAt  DateTime @default(now())
 
   @@index([createdAt])
+}
+
+/// A Google Business review chosen by an admin for the homepage "What our
+/// students say on Google" section (curated, not pulled live).
+model GoogleReview {
+  id          String    @id @default(cuid())
+  authorName  String
+  rating      Int       @default(5)
+  text        String
+  reviewedAt  DateTime? // when it was posted on Google (display only)
+  authorPhoto String? // /api/media/... upload, optional
+  sortOrder   Int       @default(0)
+  published   Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([published, sortOrder])
+}
+
+/// "Recent updates" on the homepage: short news articles managed in
+/// /admin/updates, with an optional cover image and optional video.
+model SiteUpdate {
+  id          String        @id @default(cuid())
+  title       String
+  slug        String        @unique
+  excerpt     String?
+  body        String // markdown, sanitized on render (lib/markdown)
+  imageUrl    String?
+  videoUrl    String?
+  status      ContentStatus @default(DRAFT)
+  publishedAt DateTime?
+  createdById String?
+  createdBy   User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status, publishedAt])
+}
+
+/// Idempotency ledger for membership fee reminders (lib/fee-reminders):
+/// one row per member, billing period and reminder stage.
+model FeeReminder {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  renewalDate DateTime
+  stage       String // 'due_3d' | 'due_today' | 'overdue_3d' | 'renews_3d'
+  sentAt      DateTime @default(now())
+
+  @@unique([userId, renewalDate, stage])
+  @@index([sentAt])
+}
+
+/// One day's value for one daily habit (water glasses, steps, mindful
+/// minutes). Steps can come from Apple Health / Health Connect.
+model HabitLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day       String // YYYY-MM-DD in the member's own timezone
+  kind      String // 'water' | 'steps' | 'mindful'
+  value     Int      @default(0)
+  source    String   @default("manual") // 'manual' | 'apple_health' | 'health_connect'
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, day, kind])
+  @@index([userId, day])
 }

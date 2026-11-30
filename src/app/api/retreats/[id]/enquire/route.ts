@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { notifyAdmin, emailLayout } from '@/lib/email';
+import { sendSubmitterConfirmation } from '@/lib/form-notify';
 
 function escapeHtml(s: string) {
     return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -44,6 +45,12 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
             ),
             email,
         ).catch(() => { });
+        sendSubmitterConfirmation(
+            name,
+            email,
+            `Your enquiry: ${retreat.name} — Shakti Yoga Kendra`,
+            `<p>Thank you for your interest in <strong>${escapeHtml(retreat.name)}</strong>. We've noted your enquiry for ${participantsCount} participant${participantsCount === 1 ? '' : 's'} and will be in touch shortly with dates, availability and next steps.</p>`,
+        );
 
         return NextResponse.json({ enquiry: { id: enquiry.id } });
     } catch (error) {

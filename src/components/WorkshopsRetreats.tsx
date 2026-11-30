@@ -1,7 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 
-export default function WorkshopsRetreats() {
+export default function WorkshopsRetreats({
+    workshopImage = "/workshops/workshop.webp",
+    retreatImage = "/workshops/retreat.webp",
+}: { workshopImage?: string; retreatImage?: string }) {
     return (
         <section className="py-12 sm:py-20 px-4 sm:px-8 bg-background">
             <div className="max-w-6xl mx-auto text-center">
@@ -21,7 +24,7 @@ export default function WorkshopsRetreats() {
                     >
                         <div className="relative h-56 sm:h-64 w-full overflow-hidden">
                             <Image
-                                src="/workshops/workshop.webp"
+                                src={workshopImage}
                                 alt="Yoga Workshops and Intensives"
                                 fill
                                 className="object-cover group-hover:scale-105 transition-transform duration-500"
@@ -52,7 +55,7 @@ export default function WorkshopsRetreats() {
                     >
                         <div className="relative h-56 sm:h-64 w-full overflow-hidden">
                             <Image
-                                src="/workshops/retreat.webp"
+                                src={retreatImage}
                                 alt="Himalayan Yoga Retreat"
                                 fill
                                 className="object-cover group-hover:scale-105 transition-transform duration-500"

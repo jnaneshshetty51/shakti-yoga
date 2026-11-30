@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { RetreatKind } from '@prisma/client';
+import { resolveRegion } from '@/lib/region';
+import { getUsdToInrRate, convertForDisplay } from '@/lib/fx';
 
 /** GET /api/retreats — published retreats/workshops/events that haven't ended, soonest first. */
 export async function GET(request: Request) {
@@ -18,7 +20,17 @@ export async function GET(request: Request) {
             },
             orderBy: { startDate: 'asc' },
         });
-        return NextResponse.json({ retreats });
+        // Retreats are priced in one currency by the admin; also give the
+        // visitor an approximate figure in their own ₹/$ region.
+        const target = (await resolveRegion()) === 'IN' ? 'INR' : 'USD';
+        const needsFx = retreats.some((r) => r.price != null && (r.currency === 'USD' ? 'USD' : 'INR') !== target);
+        const rate = needsFx ? await getUsdToInrRate() : 0;
+        return NextResponse.json({
+            retreats: retreats.map((r) => ({
+                ...r,
+                converted: r.price != null && needsFx ? convertForDisplay(Number(r.price), r.currency, target, rate) : null,
+            })),
+        });
     } catch (error) {
         console.error('Retreats GET error:', error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

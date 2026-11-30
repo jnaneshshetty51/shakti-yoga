@@ -5,6 +5,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { Screen, Heading, BodyText, Card, Button, LoadingView, EmptyState } from "@/components/ui";
 import { FeedCard } from "@/components/FeedCard";
 import { api } from "@/lib/api";
+import { mediaUri } from "@/lib/media";
+import { usePlayer } from "@/context/PlayerContext";
 import { useResource } from "@/lib/useResource";
 import { CONTENT_CATEGORIES, categoryLabel } from "@/lib/practice";
 import { colors, spacing, radius } from "@/theme";
@@ -35,7 +37,7 @@ function TakeAMoment() {
   if (short.length === 0) return null;
   return (
     <View style={{ marginBottom: spacing.lg }}>
-      <Heading size="sm" style={{ paddingHorizontal: spacing.lg, marginBottom: spacing.sm }}>Take a Moment</Heading>
+      <Heading size="sm" style={{ paddingHorizontal: spacing.lg, marginBottom: spacing.sm }}>Short practices</Heading>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
         {short.map((p) => (
           <Pressable key={p.id} onPress={() => router.push(`/practice/${p.id}`)}>
@@ -43,6 +45,66 @@ function TakeAMoment() {
               <Ionicons name="play-circle-outline" size={22} color={colors.primary} />
               <BodyText style={{ fontWeight: "700", marginTop: spacing.xs }} numberOfLines={2}>{p.title}</BodyText>
               <BodyText muted style={{ fontSize: 12, marginTop: 2 }}>{p.durationMin} min</BodyText>
+            </Card>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+/**
+ * Guided meditation — audio (and short video) from the Meditation / Sleep /
+ * Breathing topics. Audio plays straight into the shared player (keeps playing
+ * with the screen locked, with lock-screen controls); anything else opens its
+ * detail page.
+ */
+function GuidedMeditation() {
+  const { play, openFullPlayer } = usePlayer();
+  const { data } = useResource(async () => {
+    const [mind, sleep] = await Promise.all([
+      api.get<FeedResponse>("/api/content/feed?cursor=0&limit=10&type=audio&category=MINDFULNESS"),
+      api.get<FeedResponse>("/api/content/feed?cursor=0&limit=6&type=audio&category=SLEEP"),
+    ]);
+    return [...mind.items, ...sleep.items];
+  }, []);
+  const items = (data ?? []).filter((i) => i.audioUrl || i.videoUrl).slice(0, 12);
+  if (items.length === 0) return null;
+
+  const start = (item: FeedItem) => {
+    const uri = mediaUri(item.audioUrl ?? item.videoUrl);
+    if (!uri) return router.push(`/content/${item.id}`);
+    play({
+      id: item.id,
+      title: item.title,
+      subtitle: item.author,
+      uri,
+      mediaType: item.audioUrl ? "audio" : "video",
+      imageUrl: mediaUri(item.imageUrl),
+    });
+    openFullPlayer();
+  };
+
+  return (
+    <View style={{ marginBottom: spacing.lg }}>
+      <View style={styles.railHeader}>
+        <Heading size="sm">Guided meditation</Heading>
+        <Pressable onPress={() => router.push("/practices")} hitSlop={10}>
+          <BodyText style={{ color: colors.primary, fontSize: 13, fontWeight: "600" }}>Short practices</BodyText>
+        </Pressable>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
+        {items.map((item) => (
+          <Pressable
+            key={item.id}
+            onPress={() => start(item)}
+            accessibilityRole="button"
+            accessibilityLabel={`Play ${item.title}`}
+          >
+            <Card style={[styles.momentCard, { backgroundColor: colors.sage }]}>
+              <Ionicons name={item.audioUrl ? "headset-outline" : "play-circle-outline"} size={22} color={colors.primary} />
+              <BodyText style={{ fontWeight: "700", marginTop: spacing.xs }} numberOfLines={2}>{item.title}</BodyText>
+              <BodyText muted style={{ fontSize: 12, marginTop: 2 }}>{categoryLabel(item.category)}</BodyText>
             </Card>
           </Pressable>
         ))}
@@ -128,7 +190,12 @@ export default function ExploreScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListHeaderComponent={
           <>
-            {type === "all" && !category && <TakeAMoment />}
+            {type === "all" && !category && (
+              <>
+                <GuidedMeditation />
+                <TakeAMoment />
+              </>
+            )}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
               {FILTERS.map((f) => (
                 <Chip key={f.value} label={f.label} on={type === f.value} onPress={() => setType(f.value)} />
@@ -171,4 +238,5 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   momentCard: { width: 150 },
+  railHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
 });

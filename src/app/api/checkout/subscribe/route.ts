@@ -103,7 +103,15 @@ export async function POST(request: Request) {
 
         // Fully covered by referral credit — no gateway, activate immediately.
         if (totalDiscount > 0 && netAmount <= 0) {
-            await consumeCheckoutDiscount(user.id, discount);
+            // Atomic, all-or-nothing spend: a parallel checkout may have used the
+            // same balance since previewCheckoutDiscount read it.
+            const consumed = await consumeCheckoutDiscount(user.id, discount);
+            if (!consumed) {
+                return NextResponse.json(
+                    { error: 'Your referral credit changed while checking out. Please refresh and try again.' },
+                    { status: 409 },
+                );
+            }
             await prisma.payment.create({
                 data: {
                     userId: user.id,

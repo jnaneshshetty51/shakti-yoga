@@ -14,8 +14,10 @@ import { AdminFaqsContent } from "@/app/admin/faqs/page";
 import { AdminPagesContent } from "@/app/admin/pages/page";
 import { AdminSiteContentContent } from "@/app/admin/site-content/page";
 import { AdminSupportContent } from "@/app/admin/support/page";
+import { AdminUpdatesContent } from "@/app/admin/updates/page";
+import { AdminGoogleReviewsContent } from "@/app/admin/reviews/page";
 
-type ContentTab = "content" | "story" | "comments" | "community" | "messages" | "broadcast" | "whatsapp" | "faqs" | "pages" | "site-content" | "support";
+type ContentTab = "content" | "story" | "comments" | "community" | "messages" | "broadcast" | "whatsapp" | "faqs" | "pages" | "site-content" | "support" | "updates" | "reviews";
 type Subtype = (typeof CONTENT_TYPES)[number];
 
 type Story = {
@@ -280,7 +282,7 @@ export default function AdminContentPage() {
     useEffect(() => {
         if (typeof window !== "undefined") {
             const tabParam = new URLSearchParams(window.location.search).get("tab") as ContentTab | null;
-            if (tabParam && ["content", "story", "comments", "community", "messages", "broadcast", "whatsapp", "faqs", "pages", "site-content", "support"].includes(tabParam)) {
+            if (tabParam && ["content", "story", "comments", "community", "messages", "broadcast", "whatsapp", "faqs", "pages", "site-content", "support", "updates", "reviews"].includes(tabParam)) {
                 setActiveTab(tabParam);
             }
         }
@@ -470,6 +472,8 @@ export default function AdminContentPage() {
                         { key: "broadcast", label: "Push Broadcast" },
                         { key: "whatsapp", label: "WhatsApp" },
                         { key: "faqs", label: "FAQ" },
+                        { key: "updates", label: "Recent Updates" },
+                        { key: "reviews", label: "Google Reviews" },
                         { key: "pages", label: "Pages CMS" },
                         { key: "site-content", label: "Site Content" },
                         { key: "support", label: "Support" },
@@ -484,6 +488,8 @@ export default function AdminContentPage() {
             {activeTab === 'pages' && <AdminPagesContent embedded />}
             {activeTab === 'site-content' && <AdminSiteContentContent embedded />}
             {activeTab === 'support' && <AdminSupportContent embedded />}
+            {activeTab === 'updates' && <AdminUpdatesContent embedded />}
+            {activeTab === 'reviews' && <AdminGoogleReviewsContent embedded />}
 
             {activeTab === 'content' && (
                 <>

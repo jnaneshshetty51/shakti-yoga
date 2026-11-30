@@ -21,6 +21,9 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Publish scheduled content (reels / posts / blogs) every 10 min
 */10 * * * * root cd /var/www/shaktiyoga && set -a && . ./.env.production && set +a && node_modules/.bin/tsx scripts/publish-scheduled-content.ts >> /var/log/shakti-cron.log 2>&1
 
+# Membership fee reminders (push + email) — 04:00 UTC = 09:30 IST, idempotent
+0 4 * * * root cd /var/www/shaktiyoga && set -a && . ./.env.production && set +a && node_modules/.bin/tsx scripts/send-fee-reminders.ts >> /var/log/shakti-cron.log 2>&1
+
 # Reconcile family seats + apply scheduled plan downgrades — hourly
 17 * * * * root cd /var/www/shaktiyoga && set -a && . ./.env.production && set +a && node_modules/.bin/tsx scripts/reconcile-subscriptions.ts >> /var/log/shakti-cron.log 2>&1
 

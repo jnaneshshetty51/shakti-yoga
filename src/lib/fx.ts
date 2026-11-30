@@ -59,3 +59,20 @@ export async function sumAsInr(rows: { amount: number; currency: string }[]): Pr
     const rate = rows.some((r) => r.currency === 'USD') ? await getUsdToInrRate() : 1;
     return rows.reduce((s, r) => s + convertToInr(r.amount, r.currency, rate), 0);
 }
+
+/**
+ * Display conversion between ₹ and $ for prices the business set in only one
+ * currency (retreats, workshops, events). Rounded for a "≈" label — never used
+ * to charge anyone. Returns null when no conversion is needed.
+ */
+export function convertForDisplay(
+    amount: number,
+    from: string,
+    to: 'INR' | 'USD',
+    usdToInrRate: number,
+): { amount: number; currency: 'INR' | 'USD' } | null {
+    const src = from === 'USD' ? 'USD' : 'INR';
+    if (src === to || !Number.isFinite(amount) || usdToInrRate <= 0) return null;
+    if (to === 'INR') return { amount: Math.round((amount * usdToInrRate) / 100) * 100, currency: 'INR' };
+    return { amount: Math.round(amount / usdToInrRate), currency: 'USD' };
+}

@@ -97,7 +97,20 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         playerRef.current.release();
       }
 
-      const player = createVideoPlayer(item.uri);
+      const player = createVideoPlayer({
+        uri: item.uri,
+        // Lock-screen / Control Center / notification-shade title + controls.
+        metadata: {
+          title: item.title,
+          artist: item.subtitle ?? "Shakti Yoga Kendra",
+          ...(item.imageUrl ? { artwork: item.imageUrl } : {}),
+        },
+      });
+      // Guided meditations and audio practices must keep playing with the screen
+      // locked (app.json enables expo-video's supportsBackgroundPlayback; the
+      // player still has to opt in) and show now-playing controls.
+      player.staysActiveInBackground = true;
+      player.showNowPlayingNotification = true;
       player.playbackRate = playbackRate;
       player.play();
 
