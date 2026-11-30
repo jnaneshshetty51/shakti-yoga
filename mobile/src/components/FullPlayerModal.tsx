@@ -76,7 +76,7 @@ export function FullPlayerModal() {
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
-          <Pressable onPress={closeFullPlayer} hitSlop={12} style={styles.minimizeBtn}>
+          <Pressable accessibilityLabel="Close player" accessibilityRole="button" onPress={closeFullPlayer} hitSlop={12} style={styles.minimizeBtn}>
             <Ionicons name="chevron-down" size={28} color={colors.text} />
           </Pressable>
 
@@ -188,12 +188,12 @@ export function FullPlayerModal() {
 
         {/* Primary Controls */}
         <View style={styles.primaryControls}>
-          <Pressable onPress={() => skipBy(-15)} hitSlop={12} style={styles.skipBtn}>
+          <Pressable accessibilityLabel="Back 15 seconds" accessibilityRole="button" onPress={() => skipBy(-15)} hitSlop={12} style={styles.skipBtn}>
             <Ionicons name="play-back" size={26} color={colors.primary} />
             <BodyText style={styles.skipSecLabel}>15</BodyText>
           </Pressable>
 
-          <Pressable onPress={togglePlayPause} style={styles.mainPlayBtn}>
+          <Pressable onPress={togglePlayPause} style={styles.mainPlayBtn} accessibilityRole="button" accessibilityLabel={isPlaying ? "Pause" : "Play"}>
             <Ionicons
               name={isPlaying ? "pause" : "play"}
               size={36}
@@ -202,7 +202,7 @@ export function FullPlayerModal() {
             />
           </Pressable>
 
-          <Pressable onPress={() => skipBy(15)} hitSlop={12} style={styles.skipBtn}>
+          <Pressable accessibilityLabel="Forward 15 seconds" accessibilityRole="button" onPress={() => skipBy(15)} hitSlop={12} style={styles.skipBtn}>
             <Ionicons name="play-forward" size={26} color={colors.primary} />
             <BodyText style={styles.skipSecLabel}>15</BodyText>
           </Pressable>

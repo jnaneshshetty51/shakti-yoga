@@ -1,13 +1,22 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ScrollView, View, StyleSheet, Alert } from "react-native";
+import { ScrollView, View, StyleSheet, Alert, Platform, Text } from "react-native";
 import { router } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import type { PurchasesPackage } from "react-native-purchases";
 import { Screen, Heading, BodyText, Card, Button, LoadingView, EmptyState } from "@/components/ui";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { api } from "@/lib/api";
 import { getCurrentOfferingPackages, purchase, purchasesReady, restorePurchases } from "@/lib/purchases";
-import { spacing } from "@/theme";
+import { colors, spacing } from "@/theme";
+import { openLegal } from "@/lib/legal";
+
+/** "P1M" / "P1Y" (ISO 8601, from the store) → "per month" / "per year". */
+function periodLabel(period: string | null | undefined): string | null {
+  const m = /^P(\d+)([DWMY])$/.exec(period ?? "");
+  if (!m) return null;
+  const n = Number(m[1]);
+  const unit = { D: "day", W: "week", M: "month", Y: "year" }[m[2] as "D" | "W" | "M" | "Y"];
+  return n === 1 ? `per ${unit}` : `every ${n} ${unit}s`;
+}
 
 interface BillingResponse {
   subscription: { status: string } | null;
@@ -31,15 +40,6 @@ export default function SubscribeScreen() {
   const [restoring, setRestoring] = useState(false);
   const [waitingForWebhook, setWaitingForWebhook] = useState(false);
 
-  // Authenticated handoff to web checkout if in-app billing is not set up
-  const openWeb = useCallback(async (path: string) => {
-    try {
-      const { url } = await api.post<{ url: string }>("/api/auth/web-handoff", { path });
-      await WebBrowser.openBrowserAsync(url);
-    } catch {
-      await WebBrowser.openBrowserAsync(`https://shaktiyoga.in${path}`);
-    }
-  }, []);
 
   useEffect(() => {
     getCurrentOfferingPackages().then(setPackages);
@@ -112,15 +112,9 @@ export default function SubscribeScreen() {
         <ScreenHeader title="Subscribe" />
         <View style={{ padding: spacing.lg }}>
           <EmptyState
-            title="In-app purchases aren't set up yet"
-            subtitle="For now, subscribe on the website — open shaktiyoga.in/programs in your browser."
+            title="Plans are unavailable right now"
+            subtitle="We couldn't connect to the store. Please check your connection and try again shortly."
           />
-          <Button
-            style={{ marginTop: spacing.md }}
-            onPress={() => openWeb("/programs")}
-          >
-            Open web checkout
-          </Button>
         </View>
       </Screen>
     );
@@ -135,14 +129,14 @@ export default function SubscribeScreen() {
         <View style={{ padding: spacing.lg }}>
           <EmptyState
             title="No plans available right now"
-            subtitle="Check back shortly, or subscribe on the website instead."
+            subtitle="Please check back shortly."
           />
           <Button
             style={{ marginTop: spacing.md }}
             variant="outline"
-            onPress={() => openWeb("/programs")}
+            onPress={() => getCurrentOfferingPackages().then(setPackages)}
           >
-            Open web checkout
+            Try again
           </Button>
         </View>
       ) : (
@@ -155,7 +149,11 @@ export default function SubscribeScreen() {
               ) : null}
               <BodyText style={{ marginTop: spacing.sm, fontWeight: "700", fontSize: 18 }}>
                 {pkg.product.priceString}
+                {periodLabel(pkg.product.subscriptionPeriod) ? (
+                  <BodyText muted style={{ fontSize: 14, fontWeight: "400" }}> {periodLabel(pkg.product.subscriptionPeriod)}</BodyText>
+                ) : null}
               </BodyText>
+              <BodyText muted style={{ fontSize: 12, marginTop: 2 }}>Auto-renewing subscription</BodyText>
               <Button
                 style={{ marginTop: spacing.md }}
                 loading={buyingId === pkg.identifier}
@@ -170,6 +168,18 @@ export default function SubscribeScreen() {
           <Button variant="ghost" loading={restoring} onPress={restore} style={{ marginTop: spacing.sm }}>
             Restore purchases
           </Button>
+
+          {/* App Store 3.1.2 / Play subscription disclosure */}
+          <BodyText muted style={styles.disclosure}>
+            Payment is charged to your {Platform.OS === "ios" ? "Apple ID" : "Google Play"} account when you confirm. Subscriptions renew
+            automatically at the same price unless cancelled at least 24 hours before the end of the current period. Manage or cancel
+            any time in your {Platform.OS === "ios" ? "App Store account settings" : "Google Play subscriptions"}.
+          </BodyText>
+          <BodyText muted style={[styles.disclosure, { marginTop: spacing.xs }]}>
+            <Text style={styles.link} onPress={() => openLegal("terms")} accessibilityRole="link">Terms of Service</Text>
+            {"  ·  "}
+            <Text style={styles.link} onPress={() => openLegal("privacy")} accessibilityRole="link">Privacy Policy</Text>
+          </BodyText>
         </ScrollView>
       )}
     </Screen>
@@ -178,4 +188,6 @@ export default function SubscribeScreen() {
 
 const styles = StyleSheet.create({
   card: { marginBottom: spacing.md },
+  disclosure: { fontSize: 12, lineHeight: 17, textAlign: "center", marginTop: spacing.md },
+  link: { fontSize: 12, color: colors.primary, textDecorationLine: "underline" },
 });

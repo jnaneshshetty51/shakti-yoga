@@ -67,17 +67,21 @@ export default function MembershipScreen() {
   const sub = data?.subscription ?? null;
   const storeManaged = sub?.provider === "apple" || sub?.provider === "google";
 
-  // Opens a web page already signed in — otherwise the web session (cookie)
-  // has no way to recognize this app's bearer-token user, forcing whoever
-  // taps "Change plan" to log in a second time in the browser.
-  const openWeb = useCallback(async (path: string) => {
+
+  // App Store 3.1.1 / Play Payments: memberships are only bought in-app (IAP) —
+  // never link out to web checkout. Resume is a plain API call.
+  const resume = useCallback(async () => {
+    setBusy("resume");
     try {
-      const { url } = await api.post<{ url: string }>("/api/auth/web-handoff", { path });
-      await WebBrowser.openBrowserAsync(url);
-    } catch {
-      await WebBrowser.openBrowserAsync(`https://shaktiyoga.in${path}`);
+      const res = await api.post<{ message?: string }>("/api/billing/resume");
+      Alert.alert("Membership resumed", res.message ?? "Welcome back — your membership is active again.");
+      reload();
+    } catch (e) {
+      Alert.alert("Couldn't resume", e instanceof ApiError ? e.message : "Please try again.");
+    } finally {
+      setBusy(null);
     }
-  }, []);
+  }, [reload]);
 
   const act = useCallback(async (intent: "cancel" | "pause") => {
     setBusy(intent);
@@ -168,11 +172,11 @@ export default function MembershipScreen() {
               </>
             ) : (
               <View style={{ gap: spacing.sm }}>
-                <Button variant="secondary" onPress={() => openWeb("/programs")}>
-                  Change plan
-                </Button>
+                <BodyText muted style={{ fontSize: 13 }}>
+                  Your membership is billed directly by Shakti Yoga Kendra. You can pause, resume or cancel it here.
+                </BodyText>
                 {sub.status === "PAUSED" ? (
-                  <Button variant="outline" onPress={() => openWeb("/dashboard/billing")}>
+                  <Button variant="outline" loading={busy === "resume"} onPress={resume}>
                     Resume membership
                   </Button>
                 ) : (

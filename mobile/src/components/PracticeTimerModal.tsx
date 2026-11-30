@@ -174,7 +174,7 @@ export function PracticeTimerModal({
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
-          <Pressable onPress={onClose} hitSlop={10} style={styles.closeBtn}>
+          <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} hitSlop={10} style={styles.closeBtn}>
             <Ionicons name="close" size={24} color={colors.text} />
           </Pressable>
 
@@ -185,7 +185,7 @@ export function PracticeTimerModal({
             </Heading>
           </View>
 
-          <Pressable onPress={resetAll} hitSlop={8} style={styles.resetBtn}>
+          <Pressable accessibilityLabel="Reset timer" accessibilityRole="button" onPress={resetAll} hitSlop={8} style={styles.resetBtn}>
             <Ionicons name="refresh" size={20} color={colors.muted} />
           </Pressable>
         </View>

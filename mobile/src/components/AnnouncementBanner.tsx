@@ -67,7 +67,7 @@ export function AnnouncementBanner({ announcement }: { announcement: FeedItem | 
       </BodyText>
       {/* Important announcements stay on top and can't be dismissed. */}
       {!important && (
-        <Pressable onPress={dismiss} hitSlop={10}>
+        <Pressable accessibilityLabel="Dismiss announcement" accessibilityRole="button" onPress={dismiss} hitSlop={10}>
           <Ionicons name="close" size={16} color={colors.muted} />
         </Pressable>
       )}

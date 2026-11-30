@@ -8,7 +8,7 @@ import { colors, spacing } from "@/theme";
 export function ScreenHeader({ title, rightAction }: { title: string; rightAction?: React.ReactNode }) {
   return (
     <View style={styles.row}>
-      <Pressable onPress={() => router.back()} hitSlop={12} style={styles.back}>
+      <Pressable accessibilityLabel="Go back" accessibilityRole="button" onPress={() => router.back()} hitSlop={12} style={styles.back}>
         <Ionicons name="chevron-back" size={24} color={colors.primary} />
       </Pressable>
       <Heading size="md" style={{ flex: 1 }}>{title}</Heading>

@@ -74,7 +74,7 @@ export function MemberProfileModal({ memberId, onClose, onSelectPost }: MemberPr
         <View style={styles.sheet}>
           <View style={styles.headerBar}>
             <View style={styles.dragIndicator} />
-            <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={8}>
+            <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} style={styles.closeBtn} hitSlop={8}>
               <Ionicons name="close" size={20} color={colors.text} />
             </Pressable>
           </View>

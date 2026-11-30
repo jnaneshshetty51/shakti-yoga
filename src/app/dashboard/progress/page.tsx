@@ -6,6 +6,7 @@ import { PageHeader, PageLoading, Card, CardHeader, Badge, EmptyState, ErrorStat
 import { StatCard } from "@/components/admin/StatCard";
 import { TrendChart } from "@/components/admin/TrendChart";
 import { CHART_PRIMARY } from "@/components/admin/Sparkline";
+import HabitsCard from "@/components/dashboard/HabitsCard";
 
 interface SessionBalance {
     remaining: number;
@@ -88,6 +89,8 @@ export default function ProgressPage() {
                 title="My Progress"
                 subtitle={data.memberSince ? `On the mat with Shakti since ${fmtDate(data.memberSince)}.` : "Your practice at a glance."}
             />
+
+            <HabitsCard />
 
             <div className={`grid grid-cols-1 sm:grid-cols-2 ${(data.sessionCredits || data.starter) ? "xl:grid-cols-5" : "xl:grid-cols-4"} gap-4 mb-8`}>
                 <StatCard

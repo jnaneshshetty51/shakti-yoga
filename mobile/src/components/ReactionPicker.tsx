@@ -88,7 +88,7 @@ export function ReactionPills({
       </Pressable>
 
       {/* Choose reaction popover opener */}
-      <Pressable onPress={onOpenPicker} style={styles.addReactionBtn} hitSlop={6}>
+      <Pressable accessibilityLabel="Add reaction" accessibilityRole="button" onPress={onOpenPicker} style={styles.addReactionBtn} hitSlop={6}>
         <Ionicons name="add-circle-outline" size={16} color={colors.muted} />
       </Pressable>
 

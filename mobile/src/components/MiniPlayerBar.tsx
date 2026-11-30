@@ -48,7 +48,7 @@ export function MiniPlayerBar() {
 
         {/* Controls */}
         <View style={styles.actions}>
-          <Pressable onPress={togglePlayPause} hitSlop={8} style={styles.playBtn}>
+          <Pressable onPress={togglePlayPause} hitSlop={8} style={styles.playBtn} accessibilityRole="button" accessibilityLabel={isPlaying ? "Pause" : "Play"}>
             <Ionicons
               name={isPlaying ? "pause" : "play"}
               size={22}
@@ -56,7 +56,7 @@ export function MiniPlayerBar() {
             />
           </Pressable>
 
-          <Pressable onPress={stop} hitSlop={8} style={styles.closeBtn}>
+          <Pressable accessibilityLabel="Stop playback" accessibilityRole="button" onPress={stop} hitSlop={8} style={styles.closeBtn}>
             <Ionicons name="close" size={20} color={colors.muted} />
           </Pressable>
         </View>

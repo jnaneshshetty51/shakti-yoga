@@ -217,7 +217,7 @@ export default function CommunityScreen() {
       <ScreenHeader
         title="Community"
         rightAction={
-          <Pressable onPress={() => setComposerVisible(true)} hitSlop={8} style={styles.headerShareBtn}>
+          <Pressable accessibilityLabel="Write a post" accessibilityRole="button" onPress={() => setComposerVisible(true)} hitSlop={8} style={styles.headerShareBtn}>
             <Ionicons name="create-outline" size={22} color={colors.primary} />
           </Pressable>
         }
@@ -295,11 +295,11 @@ export default function CommunityScreen() {
 
                 <View style={styles.headerRightActions}>
                   {item.mine ? (
-                    <Pressable onPress={() => handleDeletePost(item.id)} hitSlop={8} style={styles.menuIconBtn}>
+                    <Pressable accessibilityLabel="Delete post" accessibilityRole="button" onPress={() => handleDeletePost(item.id)} hitSlop={8} style={styles.menuIconBtn}>
                       <Ionicons name="trash-outline" size={16} color={colors.danger} />
                     </Pressable>
                   ) : (
-                    <Pressable onPress={() => handleReportPost(item.id)} hitSlop={8} style={styles.menuIconBtn}>
+                    <Pressable accessibilityLabel="Report post" accessibilityRole="button" onPress={() => handleReportPost(item.id)} hitSlop={8} style={styles.menuIconBtn}>
                       <Ionicons name="flag-outline" size={15} color={colors.muted} />
                     </Pressable>
                   )}

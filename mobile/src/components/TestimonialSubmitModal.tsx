@@ -78,7 +78,7 @@ export function TestimonialSubmitModal({ visible, onClose, onSubmitted }: Props)
         {/* Header */}
         <View style={styles.header}>
           <Heading size="md" style={{ flex: 1 }}>Share Your Story</Heading>
-          <Pressable onPress={handleClose} style={styles.closeBtn}>
+          <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={handleClose} style={styles.closeBtn}>
             <Ionicons name="close" size={24} color={colors.text} />
           </Pressable>
         </View>

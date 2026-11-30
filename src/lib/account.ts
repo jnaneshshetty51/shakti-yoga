@@ -14,6 +14,7 @@ import { cancelSubscription } from '@/lib/razorpay';
  *  - UserProfile (goals / medical history) deleted
  *  - avatar file removed from object storage
  *  - push tokens deleted
+ *  - daily habit logs (incl. Apple Health / Health Connect steps) deleted
  *  - testimonials detached (kept, author name retained as already public)
  *  - User PII cleared, password removed, role reset to VISITOR
  *  - tokenVersion bumped → every outstanding session (web + mobile) is revoked
@@ -56,6 +57,10 @@ export async function deleteAccount(userId: string): Promise<void> {
 
     await prisma.$transaction([
         prisma.pushToken.deleteMany({ where: { userId } }),
+        // Daily habits include step counts read from Apple Health / Health
+        // Connect — health data that must go with the account.
+        prisma.habitLog.deleteMany({ where: { userId } }),
+        prisma.feeReminder.deleteMany({ where: { userId } }),
         prisma.userProfile.deleteMany({ where: { userId } }),
         prisma.subscription.deleteMany({ where: { userId } }),
         prisma.booking.updateMany({
@@ -76,6 +81,7 @@ export async function deleteAccount(userId: string): Promise<void> {
                 passwordHash: null,
                 role: 'VISITOR',
                 credits: 0,
+                referralCreditBalance: 0,
                 tokenVersion: { increment: 1 },
             },
         }),

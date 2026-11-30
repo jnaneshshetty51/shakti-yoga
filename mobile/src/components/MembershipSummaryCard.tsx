@@ -2,9 +2,7 @@ import React from "react";
 import { View, Pressable, StyleSheet } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import * as WebBrowser from "expo-web-browser";
 import { BodyText, Card, Button } from "@/components/ui";
-import { api } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import { colors, spacing, radius } from "@/theme";
 import type { HomeMembership } from "@/lib/types";
@@ -13,15 +11,6 @@ function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
-/** Opens Plan & Billing on the website already signed in (same handoff as the Membership screen). */
-async function openBilling() {
-  try {
-    const { url } = await api.post<{ url: string }>("/api/auth/web-handoff", { path: "/dashboard/billing" });
-    await WebBrowser.openBrowserAsync(url);
-  } catch {
-    await WebBrowser.openBrowserAsync("https://shaktiyoga.in/dashboard/billing");
-  }
-}
 
 /**
  * Home-screen membership summary: classes attended this month (every plan,
@@ -71,8 +60,9 @@ export function MembershipSummaryCard({ membership, style }: { membership: HomeM
       </Pressable>
 
       {due && (
-        <Button onPress={openBilling} style={{ marginTop: spacing.md }}>
-          {overdue ? "Renew membership" : "Pay fee now"}
+        // Renewal is an in-app purchase (App Store / Play billing) — never a web link.
+        <Button onPress={() => router.push("/subscribe")} style={{ marginTop: spacing.md }}>
+          {overdue ? "Renew membership" : "Renew now"}
         </Button>
       )}
     </Card>

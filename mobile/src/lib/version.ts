@@ -9,3 +9,8 @@ export function isVersionBelow(current: string, minimum: string): boolean {
   }
   return false;
 }
+
+import Constants from "expo-constants";
+
+/** "Version 1.1.0" for the More screen footer (store reviewers and support ask for it). */
+export const APP_VERSION_LABEL = `Shakti Yoga Kendra · Version ${Constants.expoConfig?.version ?? "1.0.0"}`;

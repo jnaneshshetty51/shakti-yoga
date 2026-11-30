@@ -11,6 +11,7 @@ import {
   healthAppName,
   healthSource,
   connectHealth,
+  disconnectHealth,
   isHealthConnected,
   readTodaySteps,
 } from "@/lib/health";
@@ -175,9 +176,26 @@ export default function HabitsScreen() {
           </View>
           <ProgressBar value={steps.value} goal={steps.goal} />
           {canHealth && healthOn ? (
-            <Pressable onPress={syncSteps} disabled={busy === "steps"} style={styles.linkRow} accessibilityRole="button">
+            <Pressable accessibilityLabel="Refresh steps" onPress={syncSteps} disabled={busy === "steps"} style={styles.linkRow} accessibilityRole="button">
               <Ionicons name="sync" size={16} color={colors.primary} />
               <BodyText style={styles.link}>{busy === "steps" ? "Syncing…" : `Synced from ${healthAppName} · tap to refresh`}</BodyText>
+            </Pressable>
+          ) : null}
+          {canHealth && healthOn ? (
+            <Pressable
+              onPress={async () => {
+                await disconnectHealth();
+                setHealthOn(false);
+                Alert.alert(
+                  `${healthAppName} disconnected`,
+                  `Shakti Yoga will stop reading your steps. To remove access completely, turn it off in ${healthAppName} settings.`,
+                );
+              }}
+              style={styles.linkRow}
+              accessibilityRole="button"
+              accessibilityLabel={`Disconnect ${healthAppName}`}
+            >
+              <BodyText muted style={{ fontSize: 13 }}>{`Disconnect ${healthAppName}`}</BodyText>
             </Pressable>
           ) : canHealth ? (
             <Button variant="outline" onPress={connect} style={{ marginTop: spacing.md }}>
@@ -235,8 +253,8 @@ export default function HabitsScreen() {
         {/* Badges + rewards */}
         <Heading size="sm" style={{ marginTop: spacing.md, marginBottom: spacing.sm }}>Badges & rewards</Heading>
         <BodyText muted style={{ fontSize: 13, marginBottom: spacing.md }}>
-          Earn up to ₹{data.maxRewardInr} off your membership. Rewards go to your wallet and come off your next payment
-          {data.walletInr > 0 ? ` — you have ₹${data.walletInr} now.` : "."}
+          Earn up to ₹{data.maxRewardInr} in wallet rewards. They are applied automatically to memberships billed by Shakti Yoga Kendra
+          {data.walletInr > 0 ? ` — your wallet holds ₹${data.walletInr}.` : "."}
         </BodyText>
         <View style={styles.badgeGrid}>
           {data.badges.map((b) => {
