@@ -31,7 +31,8 @@ These values are secrets, so they must be added by you:
 Without the RevenueCat keys the Subscribe screen shows "Plans are unavailable"
 and App Review will reject the app (no way to subscribe).
 
-**Server `/var/www/shaktiyoga/.env.local` (and `.env.production`)** — then `pm2 reload shaktiyoga --update-env`:
+**Server keys** — easiest: on the server run `cd /var/www/shaktiyoga && ./deploy/set-production-env.sh`
+(prompts for each missing key with hidden input, backs up the env files, reloads the app). The keys:
 - `REVENUECAT_WEBHOOK_SECRET` — same value you type into RevenueCat → Integrations → Webhooks → Authorization header. Webhook URL: `https://shaktiyoga.in/api/webhooks/revenuecat`. **Without it, in-app purchases never activate the membership on the website (no sync).**
 - `APPLE_TEAM_ID` (10 characters, Apple Developer → Membership) — enables `https://shaktiyoga.in/.well-known/apple-app-site-association` so links open in the app.
 - `ANDROID_SHA256_CERT_FINGERPRINTS` — Play Console → Setup → App signing → SHA-256 of the *app signing key* — enables Android App Links.
@@ -63,6 +64,9 @@ npx eas-cli@latest build --platform all --profile production
 npx eas-cli@latest submit --platform ios --latest
 npx eas-cli@latest submit --platform android --latest
 ```
+
+A production build stops early with a clear message if the RevenueCat key
+for that platform is missing (`mobile/scripts-check-store-env.js`).
 
 EAS creates the signing certificates and enables the HealthKit / push /
 associated-domains capabilities on the App ID automatically (say "yes" when
