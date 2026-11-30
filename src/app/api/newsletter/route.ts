@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { notifyFormSubmission } from '@/lib/form-notify';
 import { prisma } from '@/lib/prisma';
 import { readJson, email as emailField, ValidationError, handleValidationError } from '@/lib/validation';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
@@ -20,6 +21,16 @@ export async function POST(request: Request) {
             where: { email },
             create: { email },
             update: {},
+        });
+        notifyFormSubmission({
+            form: 'Newsletter signup',
+            name: email.split('@')[0],
+            email,
+            fields: [],
+            confirmation: {
+                subject: "You're on the Shakti Yoga Kendra list",
+                bodyHtml: '<p>Thank you for subscribing. You\'ll receive occasional notes on practice, upcoming workshops and retreats — never spam, and you can unsubscribe any time.</p>',
+            },
         });
 
         return NextResponse.json({ success: true });

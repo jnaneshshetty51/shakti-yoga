@@ -79,7 +79,7 @@ export default function MembershipScreen() {
     }
   }, []);
 
-  const act = useCallback(async (intent: "cancel" | "pause" | "downgrade") => {
+  const act = useCallback(async (intent: "cancel" | "pause") => {
     setBusy(intent);
     try {
       const res = await api.post<{ storeManaged?: boolean; manageUrl?: string; scheduled?: boolean; message?: string }>(
@@ -89,7 +89,7 @@ export default function MembershipScreen() {
       if (res.storeManaged && res.manageUrl) {
         await WebBrowser.openBrowserAsync(res.manageUrl);
       } else {
-        Alert.alert(intent === "downgrade" ? "Scheduled" : "Done", res.message ?? "Your membership was updated.");
+        Alert.alert("Done", res.message ?? "Your membership was updated.");
         reload();
       }
     } catch (e) {
@@ -120,7 +120,7 @@ export default function MembershipScreen() {
     }
   }, []);
 
-  const confirm = (intent: "cancel" | "pause" | "downgrade", title: string, body: string) =>
+  const confirm = (intent: "cancel" | "pause", title: string, body: string) =>
     Alert.alert(title, body, [
       { text: "Not now", style: "cancel" },
       { text: "Continue", style: intent === "cancel" ? "destructive" : "default", onPress: () => act(intent) },
@@ -171,12 +171,6 @@ export default function MembershipScreen() {
                 <Button variant="secondary" onPress={() => openWeb("/programs")}>
                   Change plan
                 </Button>
-                {sub.planType === "EVERYDAY_YOGA" && (
-                  <Button variant="outline" loading={busy === "downgrade"}
-                    onPress={() => confirm("downgrade", "Downgrade to Starter?", "Applies at your next renewal. You keep full access until then.")}>
-                    Downgrade to Starter
-                  </Button>
-                )}
                 {sub.status === "PAUSED" ? (
                   <Button variant="outline" onPress={() => openWeb("/dashboard/billing")}>
                     Resume membership

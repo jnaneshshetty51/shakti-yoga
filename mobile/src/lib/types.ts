@@ -172,6 +172,34 @@ export interface Achievement {
   earnedAt: string | null;
 }
 
+export interface HabitView {
+  kind: "water" | "steps" | "mindful";
+  label: string;
+  unit: string;
+  goal: number;
+  max: number;
+  icon: string;
+  value: number;
+  source: string | null;
+  done: boolean;
+  streak: number;
+}
+
+export interface HabitBadge extends Achievement {
+  rewardInr?: number;
+}
+
+export interface HabitsResponse {
+  today: string;
+  habits: HabitView[];
+  week: { day: string; goalsMet: number }[];
+  perfectDays: number;
+  badges: HabitBadge[];
+  walletInr: number;
+  maxRewardInr: number;
+  newBadges?: HabitBadge[];
+}
+
 export interface AchievementsResponse {
   achievements: Achievement[];
   earnedCount: number;
@@ -235,4 +263,17 @@ export interface HomeResponse {
     completed: number;
     creditsRemaining: number;
   } | null;
+  membership?: HomeMembership | null;
+}
+
+export interface HomeMembership {
+  planName: string;
+  status: string;
+  renewalDate: string;
+  daysToRenewal: number;
+  amount: number;
+  currency: string;
+  /** due_soon / overdue drive the fee reminder banner; auto = renews by itself; store = App Store / Play. */
+  feeStatus: "ok" | "due_soon" | "overdue" | "auto" | "store";
+  attendedThisMonth: number;
 }

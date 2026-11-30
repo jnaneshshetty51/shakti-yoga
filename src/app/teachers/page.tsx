@@ -4,6 +4,11 @@ import PageHeader from "@/components/PageHeader";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
 
+// Teacher profiles are edited live in /admin/staff. Without this, Next.js
+// prerenders the roster once at build time and admin edits (new teachers,
+// photos, bios, visibility) never reach the public page until a redeploy.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
     title: "Meet Our Teachers",
     description: "The teachers behind Shakti Yoga Kendra's live classes and 1:1 yoga therapy.",

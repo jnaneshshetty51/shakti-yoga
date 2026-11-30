@@ -10,7 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { useResource } from "@/lib/useResource";
 import { colors, spacing } from "@/theme";
-import type { ProgressResponse, AchievementsResponse } from "@/lib/types";
+import type { ProgressResponse, AchievementsResponse, HabitsResponse } from "@/lib/types";
 
 function monthYear(iso: string | null): string {
   if (!iso) return "—";
@@ -39,6 +39,7 @@ export default function ProgressScreen() {
   const { user } = useAuth();
   const progress = useResource(() => api.get<ProgressResponse>("/api/progress"), []);
   const badges = useResource(() => api.get<AchievementsResponse>("/api/me/achievements").catch(() => null), []);
+  const habits = useResource(() => api.get<HabitsResponse>("/api/me/habits").catch(() => null), []);
 
   const data = progress.data;
   const isTherapy = user?.role === "member_therapy";
@@ -61,11 +62,31 @@ export default function ProgressScreen() {
           refreshControl={
             <RefreshControl
               refreshing={progress.loading}
-              onRefresh={() => { progress.reload(); badges.reload(); }}
+              onRefresh={() => { progress.reload(); badges.reload(); habits.reload(); }}
             />
           }
         >
           <SessionBalanceCard balance={data.sessionCredits} style={{ marginBottom: spacing.md }} />
+
+          {/* Daily habits — water, steps (Apple Health / Health Connect), mindful minutes */}
+          <Pressable onPress={() => router.push("/habits")} accessibilityRole="button" accessibilityLabel="Open daily habits">
+            <Card style={{ marginBottom: spacing.md }}>
+              <View style={styles.linkRow}>
+                <View style={{ flex: 1 }}>
+                  <BodyText muted style={styles.eyebrow}>Daily habits</BodyText>
+                  <BodyText style={{ fontWeight: "700", fontSize: 16 }}>
+                    {habits.data
+                      ? habits.data.habits.map((h) => `${h.icon} ${h.done ? "✓" : `${h.value}/${h.goal}`}`).join("   ")
+                      : "💧 Water · 🚶 Steps · 🧘 Mindful"}
+                  </BodyText>
+                  <BodyText muted style={{ fontSize: 12, marginTop: 2 }}>
+                    Build streaks, earn badges and money off your membership
+                  </BodyText>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+              </View>
+            </Card>
+          </Pressable>
 
           <View style={styles.grid}>
             <StatTile

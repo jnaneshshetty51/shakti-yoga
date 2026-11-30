@@ -29,5 +29,5 @@ export async function GET() {
         yearsExperience: s.staffProfile?.yearsExperience ?? null,
     }));
 
-    return NextResponse.json({ teachers }, { headers: { 'Cache-Control': 'public, max-age=300' } });
+    return NextResponse.json({ teachers }, { headers: { 'Cache-Control': 'public, max-age=60' } });
 }

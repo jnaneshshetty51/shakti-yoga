@@ -66,7 +66,7 @@ export default async function AboutPage() {
                         </div>
                         <div className="relative h-[360px] sm:h-[420px] rounded-3xl overflow-hidden shadow-xl border border-primary/10">
                             <Image
-                                src="/philosophy.webp"
+                                src={cms.philosophy_image}
                                 alt="Philosophy of Shakti Yoga Kendra"
                                 fill
                                 className="object-cover"
@@ -103,7 +103,7 @@ export default async function AboutPage() {
                         </div>
                         <div className="relative aspect-[4/5] w-full max-w-md mx-auto rounded-3xl overflow-hidden shadow-2xl border-4 border-white">
                             <Image
-                                src="/founder.webp"
+                                src={cms.founder_image}
                                 alt="Acharya Swasthik, Founder of Shakti Yoga Kendra"
                                 fill
                                 className="object-cover"

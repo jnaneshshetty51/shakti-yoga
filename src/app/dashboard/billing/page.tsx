@@ -42,7 +42,7 @@ const PLAN_LABEL: Record<string, string> = {
     TRIAL: "Free Trial",
 };
 
-type Intent = "cancel" | "pause" | "downgrade";
+type Intent = "cancel" | "pause";
 
 export default function BillingPage() {
     const [subscription, setSubscription] = useState<Subscription | null>(null);
@@ -133,7 +133,6 @@ export default function BillingPage() {
 
     const isPaused = subscription?.status === "PAUSED";
     const canManage = subscription && subscription.status !== "CANCELLED" && !isPaused && subscription.amount > 0;
-    const canDowngrade = subscription?.planType === "EVERYDAY_YOGA";
     const whatsAtStake = [
         credits > 0 ? `${credits} 1:1 session credit${credits === 1 ? "" : "s"}` : null,
         sessionCredits && sessionCredits.remaining > 0 ? `${sessionCredits.remaining} class credit${sessionCredits.remaining === 1 ? "" : "s"} this cycle` : null,
@@ -262,22 +261,6 @@ export default function BillingPage() {
                                     {busy === "pause" ? "Pausing…" : "Pause my plan"}
                                 </button>
                             </div>
-
-                            {canDowngrade && (
-                                <div className="p-4 rounded-xl border border-gray-100">
-                                    <p className="font-semibold text-gray-800 text-sm">Downgrade to Starter</p>
-                                    <p className="text-xs text-gray-500 mt-0.5 mb-2">
-                                        Takes effect at your next renewal — you keep full Everyday access until then.
-                                    </p>
-                                    <button
-                                        onClick={() => runIntent("downgrade")}
-                                        disabled={busy !== ""}
-                                        className="text-sm font-semibold text-primary hover:text-primary/80 disabled:opacity-60"
-                                    >
-                                        {busy === "downgrade" ? "Scheduling…" : "Downgrade at renewal"}
-                                    </button>
-                                </div>
-                            )}
 
                             <div className="p-4 rounded-xl border border-red-100 bg-red-50/40">
                                 <p className="font-semibold text-red-700 text-sm">Cancel</p>

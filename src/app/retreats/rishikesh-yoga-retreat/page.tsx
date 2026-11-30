@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import RishikeshRetreatClient from "@/components/retreats/RishikeshRetreatClient";
+import { resolveRegion } from "@/lib/region";
+
+// Prices follow the visitor's ₹/$ region (cookie / GeoIP), so render per request.
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
     title: "7-Day Rishikesh Yoga & Wellness Retreat in India | Shakti Yoga Kendra",
@@ -44,7 +48,7 @@ export const metadata: Metadata = {
     },
 };
 
-export default function RishikeshYogaRetreatPage() {
+export default async function RishikeshYogaRetreatPage() {
     const jsonLd = {
         "@context": "https://schema.org",
         "@type": "Event",
@@ -72,7 +76,7 @@ export default function RishikeshYogaRetreatPage() {
         },
         "performer": {
             "@type": "Person",
-            "name": "Acharya Swastik",
+            "name": "Acharya Swasthik",
             "jobTitle": "Founder & Lead Teacher"
         },
         "offers": [
@@ -101,7 +105,7 @@ export default function RishikeshYogaRetreatPage() {
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
             />
-            <RishikeshRetreatClient />
+            <RishikeshRetreatClient initialCurrency={(await resolveRegion()) === "IN" ? "INR" : "USD"} />
         </main>
     );
 }

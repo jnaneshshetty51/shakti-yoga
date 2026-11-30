@@ -7,6 +7,7 @@ import { getPracticeConsistency } from '@/lib/practice-consistency';
 import { getClassFeed } from '@/lib/class-feed';
 import { buildMemberActivity } from '@/lib/member-activity';
 import { getNotificationState, isRead, isDismissed } from '@/lib/notifications';
+import { getPlan } from '@/lib/pricing';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,6 +32,41 @@ async function classesBlock(userId: string) {
         next,
         restToday,
         sessionBalance: feed.access.sessionBalance ?? null,
+    };
+}
+
+/**
+ * Plan + billing summary for the app's membership card: classes attended this
+ * month (shown to every plan, including uncapped ones), the next fee date and
+ * whether it is due soon / overdue (website-paid plans only — store
+ * subscriptions renew on their own).
+ */
+async function membershipBlock(userId: string) {
+    const sub = await prisma.subscription.findUnique({ where: { userId } });
+    if (!sub) return null;
+    const now = new Date();
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const attendedThisMonth = await prisma.classAttendance.count({
+        where: { userId, joinedAt: { gte: monthStart } },
+    });
+    const daysToRenewal = Math.ceil((sub.renewalDate.getTime() - now.getTime()) / 86_400_000);
+    const selfPay = sub.provider === 'razorpay' && !sub.familyOwnerId && sub.amount > 0 && sub.interval !== 'trial';
+    const feeStatus: 'ok' | 'due_soon' | 'overdue' | 'auto' | 'store' =
+        sub.provider !== 'razorpay' ? 'store'
+        : !selfPay ? 'ok'
+        : sub.recurring ? 'auto'
+        : daysToRenewal < 0 ? 'overdue'
+        : daysToRenewal <= 3 ? 'due_soon'
+        : 'ok';
+    return {
+        planName: getPlan(sub.planKey).name,
+        status: sub.status,
+        renewalDate: sub.renewalDate.toISOString(),
+        daysToRenewal,
+        amount: sub.amount,
+        currency: sub.currency,
+        feeStatus,
+        attendedThisMonth,
     };
 }
 
@@ -86,12 +122,13 @@ export async function GET() {
     const isTherapy = role === 'member_therapy';
     const isMember = isEveryday || isTherapy;
 
-    const [content, unread, classes, practice, therapy] = await Promise.all([
+    const [content, unread, classes, practice, therapy, membership] = await Promise.all([
         getHomeContent(session.id),
         unreadActivityCount(session.id).catch(() => 0),
         isEveryday ? classesBlock(session.id).catch(() => null) : Promise.resolve(undefined),
         isMember ? getPracticeConsistency(session.id).catch(() => null) : Promise.resolve(undefined),
         isTherapy ? therapyBlock(session.id).catch(() => null) : Promise.resolve(undefined),
+        isMember ? membershipBlock(session.id).catch(() => null) : Promise.resolve(undefined),
     ]);
 
     return NextResponse.json(
@@ -108,6 +145,7 @@ export async function GET() {
             ...(classes !== undefined ? { classes } : {}),
             ...(practice !== undefined ? { practice } : {}),
             ...(therapy !== undefined ? { therapy } : {}),
+            ...(membership !== undefined ? { membership } : {}),
         },
         { headers: { 'Cache-Control': 'no-store' } },
     );

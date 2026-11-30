@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { notifyFormSubmission } from '@/lib/form-notify';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 
@@ -39,6 +40,21 @@ export async function POST(request: Request) {
         },
         include: { messages: { orderBy: { createdAt: 'asc' } } },
     });
+
+    const member = await prisma.user.findUnique({ where: { id: session.id }, select: { name: true, email: true } });
+    if (member) {
+        notifyFormSubmission({
+            form: 'Support request',
+            adminSubject: `Support: ${subject || 'New conversation'} — ${member.name}`,
+            name: member.name,
+            email: member.email,
+            fields: [['Subject', subject], ['Message', message.slice(0, 4000)]],
+            confirmation: {
+                subject: 'We received your support request — Shakti Yoga Kendra',
+                bodyHtml: '<p>Thanks for getting in touch. Our team will reply in your Support inbox (on the website and in the app) as soon as possible — usually within one working day.</p>',
+            },
+        });
+    }
 
     return NextResponse.json({ conversation });
 }

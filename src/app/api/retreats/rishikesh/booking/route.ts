@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { notifyAdmin, emailLayout } from '@/lib/email';
+import { sendSubmitterConfirmation } from '@/lib/form-notify';
 import { LeadStatus, LeadSource } from '@prisma/client';
 
 function escapeHtml(s: string) {
@@ -116,6 +117,13 @@ export async function POST(request: Request) {
             ),
             email,
         ).catch(() => {});
+        sendSubmitterConfirmation(
+            name,
+            email,
+            'Your 7-Day Rishikesh Retreat reservation — Shakti Yoga Kendra',
+            `<p>Thank you for reserving your place on the <strong>7-Day Rishikesh Yoga &amp; Wellness Retreat</strong> (${escapeHtml(cohortDate)}, ${escapeHtml(roomType)}).</p>
+             <p>Our retreat director will contact you on WhatsApp or email within 12 hours with your welcome kit, confirmed dates and a secure payment link. No payment has been taken yet.</p>`,
+        );
 
         return NextResponse.json({
             success: true,

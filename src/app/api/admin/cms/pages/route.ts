@@ -6,6 +6,7 @@ import {
     getHomePageContent,
     getCorporatePageContent,
     saveCmsValues,
+    cmsValueError,
 } from '@/lib/cms';
 
 export const dynamic = 'force-dynamic';
@@ -46,14 +47,30 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: `Unknown page: ${page}` }, { status: 400 });
     }
 
-    await saveCmsValues(page, data);
+    // Only accept fields the page actually has, as capped strings, and reject
+    // bad media paths / links before anything is written.
+    const current = (page === 'about'
+        ? await getAboutPageContent()
+        : page === 'home'
+            ? await getHomePageContent()
+            : await getCorporatePageContent()) as unknown as Record<string, string>;
+    const clean: Record<string, string> = {};
+    for (const [field, raw] of Object.entries(data as Record<string, unknown>)) {
+        if (!(field in current)) continue;
+        const value = (typeof raw === 'string' ? raw : raw == null ? '' : String(raw)).slice(0, 5000);
+        const err = cmsValueError(field, value);
+        if (err) return NextResponse.json({ error: err }, { status: 400 });
+        clean[field] = value.trim();
+    }
+
+    await saveCmsValues(page, clean);
 
     const audit = auditAs({ id: admin.id, email: admin.email }, request);
     await audit({
         action: `cms.page.${page}.update`,
         entity: 'CmsPageContent',
         entityId: page,
-        after: data,
+        after: clean,
     });
 
     return NextResponse.json({ success: true });

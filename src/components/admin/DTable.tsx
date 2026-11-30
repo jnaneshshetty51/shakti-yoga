@@ -262,8 +262,52 @@ export default function DTable<T extends { id: string | number;[key: string]: un
                 )}
             </div>
 
+            {/* Phones: one card per row (label → value) instead of a table that
+                has to be scrolled sideways. Tablets and up keep the table. */}
+            <ul className="md:hidden divide-y divide-hairline">
+                {paginatedData.length > 0 ? (
+                    paginatedData.map((item) => (
+                        <li
+                            key={item.id}
+                            className={`px-4 py-3.5 ${selectedItems.includes(String(item.id)) ? 'bg-brand/[0.04]' : ''}`}
+                        >
+                            <div className="flex items-start gap-3">
+                                {enableBulkActions && (
+                                    <input
+                                        type="checkbox"
+                                        className="accent-brand mt-1 h-4 w-4 shrink-0"
+                                        aria-label="Select row"
+                                        checked={selectedItems.includes(String(item.id))}
+                                        onChange={() => handleSelectItem(String(item.id))}
+                                    />
+                                )}
+                                <dl className="min-w-0 flex-1 space-y-1.5">
+                                    {columns.map((col, idx) => {
+                                        const value = typeof col.accessor === 'function'
+                                            ? col.accessor(item)
+                                            : (item[col.accessor] as React.ReactNode);
+                                        if (value === null || value === undefined || value === '') return null;
+                                        return idx === 0 ? (
+                                            <dd key={idx} className="text-sm font-medium text-ink break-words">{value}</dd>
+                                        ) : (
+                                            <div key={idx} className="flex items-baseline justify-between gap-3 text-sm">
+                                                <dt className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">{col.header}</dt>
+                                                <dd className="min-w-0 text-right text-ink-muted break-words">{value}</dd>
+                                            </div>
+                                        );
+                                    })}
+                                </dl>
+                            </div>
+                            {actions && <div className="mt-3 flex flex-wrap justify-end gap-2">{actions(item)}</div>}
+                        </li>
+                    ))
+                ) : (
+                    <li className="px-4 py-12 text-center text-sm text-ink-subtle">Nothing to show yet.</li>
+                )}
+            </ul>
+
             {/* Table */}
-            <div className="overflow-x-auto">
+            <div className="hidden md:block overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left text-sm">
                     <thead className="bg-black/[0.02] text-ink-subtle font-semibold uppercase tracking-wider text-[11px]">
                         <tr>

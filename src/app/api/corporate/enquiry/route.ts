@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { readJson, str, optStr, email as emailField, ValidationError, handleValidationError } from '@/lib/validation';
 import { notifyAdmin, emailLayout } from '@/lib/email';
+import { sendSubmitterConfirmation } from '@/lib/form-notify';
 import { getCampaignFromRequest } from '@/lib/attribution';
 
 function escapeHtml(s: string) {
@@ -49,6 +50,12 @@ export async function POST(request: Request) {
             ),
             contactEmail,
         ).catch(() => { });
+        sendSubmitterConfirmation(
+            contactName,
+            contactEmail,
+            'Your corporate wellness enquiry — Shakti Yoga Kendra',
+            `<p>Thank you for your interest in a corporate wellness programme for <strong>${escapeHtml(companyName)}</strong>. Our team will contact you within one working day to understand your team's needs and share a proposal.</p>`,
+        );
 
         return NextResponse.json({ success: true });
     } catch (error) {

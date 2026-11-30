@@ -15,6 +15,7 @@ interface Retreat {
     description: string | null;
     price: number | null;
     currency: string;
+    converted?: { amount: number; currency: "INR" | "USD" } | null;
 }
 
 const KIND_LABEL: Record<string, string> = { RETREAT: "Retreat", WORKSHOP: "Workshop", EVENT: "Event" };
@@ -131,7 +132,13 @@ export default function RetreatsPage() {
                                 {r.location && <p className="text-sm text-text/70 mt-1">📍 {r.location}</p>}
                                 {r.price != null && (
                                     <p className="text-base font-bold text-primary mt-4">
-                                        {r.currency === "USD" ? "$" : "₹"}{r.price.toLocaleString("en-IN")}
+                                        {r.currency === "USD" ? "$" : "₹"}{r.price.toLocaleString(r.currency === "USD" ? "en-US" : "en-IN")}
+                                        {r.converted && (
+                                            <span className="ml-2 text-sm font-normal text-text/55">
+                                                ≈ {r.converted.currency === "USD" ? "$" : "₹"}
+                                                {r.converted.amount.toLocaleString(r.converted.currency === "USD" ? "en-US" : "en-IN")}
+                                            </span>
+                                        )}
                                     </p>
                                 )}
                             </Link>

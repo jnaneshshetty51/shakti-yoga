@@ -6,6 +6,7 @@ import { useToast } from "@/components/admin/Toast";
 import type { AboutPageContent, HomePageContent, CorporatePageContent } from "@/lib/cms";
 import Link from "next/link";
 import { LuExternalLink, LuSave } from "react-icons/lu";
+import CmsMediaField from "@/components/admin/CmsMediaField";
 
 type CmsTab = "about" | "home" | "corporate";
 
@@ -46,7 +47,10 @@ export function AdminPagesContent({ embedded = false }: { embedded?: boolean } =
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ page, data: data[page] }),
             });
-            if (!res.ok) throw new Error("Failed to save changes.");
+            if (!res.ok) {
+                const json = await res.json().catch(() => ({}));
+                throw new Error(json.error || "Failed to save changes.");
+            }
             showToast("success", `${page.charAt(0).toUpperCase() + page.slice(1)} page updated successfully.`);
         } catch (err) {
             showToast("error", err instanceof Error ? err.message : "Error saving page content.");
@@ -302,6 +306,25 @@ export function AdminPagesContent({ embedded = false }: { embedded?: boolean } =
                         </div>
                     </Card>
 
+                    <Card padded className="space-y-5">
+                        <div className="border-b border-border-subtle pb-3">
+                            <h3 className="font-serif text-lg font-bold text-ink-base">Section Images</h3>
+                            <p className="text-xs text-ink-subtle">Photos used on the About page. Upload a replacement, then save.</p>
+                        </div>
+                        <CmsMediaField
+                            label="Founder portrait (Acharya Swasthik)"
+                            kind="image"
+                            value={data.about.founder_image}
+                            onChange={(v) => setData({ ...data, about: { ...data.about, founder_image: v } })}
+                        />
+                        <CmsMediaField
+                            label="Philosophy section image"
+                            kind="image"
+                            value={data.about.philosophy_image}
+                            onChange={(v) => setData({ ...data, about: { ...data.about, philosophy_image: v } })}
+                        />
+                    </Card>
+
                     <div className="flex justify-end pt-2">
                         <button
                             onClick={() => handleSave("about")}
@@ -418,6 +441,129 @@ export function AdminPagesContent({ embedded = false }: { embedded?: boolean } =
                         </div>
                     </Card>
 
+                    <Card padded className="space-y-5">
+                        <div className="border-b border-border-subtle pb-3">
+                            <h3 className="font-serif text-lg font-bold text-ink-base">Section Images &amp; Video</h3>
+                            <p className="text-xs text-ink-subtle">Replace the photos and the class preview video on the homepage. Upload, then save.</p>
+                        </div>
+                        <CmsMediaField
+                            label="Hero background image"
+                            hint="Wide landscape photo, at least 1920px across."
+                            kind="image"
+                            value={data.home.hero_image}
+                            onChange={(v) => setData({ ...data, home: { ...data.home, hero_image: v } })}
+                        />
+                        <CmsMediaField
+                            label="“Experience a Shakti Yoga Class” video"
+                            hint="The single class preview clip. MP4 or WebM, up to 100MB."
+                            kind="video"
+                            value={data.home.class_video}
+                            onChange={(v) => setData({ ...data, home: { ...data.home, class_video: v } })}
+                        />
+                        <div>
+                            <label className={labelClass}>Class video title</label>
+                            <input
+                                type="text"
+                                value={data.home.class_video_title}
+                                onChange={(e) => setData({ ...data, home: { ...data.home, class_video_title: e.target.value } })}
+                                className="w-full px-3.5 py-2 text-sm rounded-control border border-border-default bg-surface-base focus:border-brand focus:outline-none"
+                            />
+                        </div>
+                        <CmsMediaField
+                            label="Meet Acharya Swasthik — founder photo"
+                            hint="Portrait orientation (4:5)."
+                            kind="image"
+                            value={data.home.founder_image}
+                            onChange={(v) => setData({ ...data, home: { ...data.home, founder_image: v } })}
+                        />
+                        <CmsMediaField
+                            label="Yoga Therapy section image"
+                            kind="image"
+                            value={data.home.therapy_image}
+                            onChange={(v) => setData({ ...data, home: { ...data.home, therapy_image: v } })}
+                        />
+                        <CmsMediaField
+                            label="Workshops thumbnail"
+                            kind="image"
+                            value={data.home.workshop_image}
+                            onChange={(v) => setData({ ...data, home: { ...data.home, workshop_image: v } })}
+                        />
+                        <CmsMediaField
+                            label="Retreats thumbnail"
+                            kind="image"
+                            value={data.home.retreat_image}
+                            onChange={(v) => setData({ ...data, home: { ...data.home, retreat_image: v } })}
+                        />
+                    </Card>
+
+                    <Card padded className="space-y-4">
+                        <div className="border-b border-border-subtle pb-3">
+                            <h3 className="font-serif text-lg font-bold text-ink-base">Mobile App Download Links</h3>
+                            <p className="text-xs text-ink-subtle">Shown in the homepage “Get the app” section. Leave blank to show “Coming soon”.</p>
+                        </div>
+                        <div>
+                            <label className={labelClass}>App Store link (iPhone)</label>
+                            <input
+                                type="url"
+                                placeholder="https://apps.apple.com/app/…"
+                                value={data.home.app_store_url}
+                                onChange={(e) => setData({ ...data, home: { ...data.home, app_store_url: e.target.value } })}
+                                className="w-full px-3.5 py-2 text-sm rounded-control border border-border-default bg-surface-base focus:border-brand focus:outline-none"
+                            />
+                        </div>
+                        <div>
+                            <label className={labelClass}>Google Play link (Android)</label>
+                            <input
+                                type="url"
+                                placeholder="https://play.google.com/store/apps/details?id=…"
+                                value={data.home.play_store_url}
+                                onChange={(e) => setData({ ...data, home: { ...data.home, play_store_url: e.target.value } })}
+                                className="w-full px-3.5 py-2 text-sm rounded-control border border-border-default bg-surface-base focus:border-brand focus:outline-none"
+                            />
+                        </div>
+                    </Card>
+
+                    <Card padded className="space-y-4">
+                        <div className="border-b border-border-subtle pb-3">
+                            <h3 className="font-serif text-lg font-bold text-ink-base">Google Reviews Header</h3>
+                            <p className="text-xs text-ink-subtle">Shown above the reviews on the homepage. Add the reviews themselves under Content → Google Reviews.</p>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label className={labelClass}>Overall Google rating</label>
+                                <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    placeholder="4.9"
+                                    value={data.home.google_rating}
+                                    onChange={(e) => setData({ ...data, home: { ...data.home, google_rating: e.target.value } })}
+                                    className="w-full px-3.5 py-2 text-sm rounded-control border border-border-default bg-surface-base focus:border-brand focus:outline-none"
+                                />
+                            </div>
+                            <div>
+                                <label className={labelClass}>Number of Google reviews</label>
+                                <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    placeholder="120"
+                                    value={data.home.google_review_count}
+                                    onChange={(e) => setData({ ...data, home: { ...data.home, google_review_count: e.target.value } })}
+                                    className="w-full px-3.5 py-2 text-sm rounded-control border border-border-default bg-surface-base focus:border-brand focus:outline-none"
+                                />
+                            </div>
+                        </div>
+                        <div>
+                            <label className={labelClass}>Google Business reviews link</label>
+                            <input
+                                type="url"
+                                placeholder="https://g.page/r/…/review or your Google Maps listing"
+                                value={data.home.google_reviews_url}
+                                onChange={(e) => setData({ ...data, home: { ...data.home, google_reviews_url: e.target.value } })}
+                                className="w-full px-3.5 py-2 text-sm rounded-control border border-border-default bg-surface-base focus:border-brand focus:outline-none"
+                            />
+                        </div>
+                    </Card>
+
                     <div className="flex justify-end pt-2">
                         <button
                             onClick={() => handleSave("home")}
@@ -425,7 +571,7 @@ export function AdminPagesContent({ embedded = false }: { embedded?: boolean } =
                             className="inline-flex items-center gap-2 px-6 py-2.5 rounded-control bg-brand text-white text-xs font-semibold uppercase tracking-widest hover:bg-brand-hover transition-colors disabled:opacity-50"
                         >
                             <LuSave className="text-sm" />
-                            {saving ? "Saving Changes…" : "Save Homepage Copy"}
+                            {saving ? "Saving Changes…" : "Save Homepage"}
                         </button>
                     </div>
                 </div>

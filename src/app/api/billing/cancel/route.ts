@@ -2,8 +2,6 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { cancelSubscription } from '@/lib/razorpay';
-import { priceFor, regionFor } from '@/lib/pricing';
-import { resolvedPlan } from '@/lib/plans';
 import { recordEvent } from '@/lib/analytics';
 import { posthogCapture } from '@/lib/posthog';
 
@@ -16,7 +14,7 @@ const IAP_MANAGE = {
  * POST /api/billing/cancel { intent?: 'cancel' | 'pause' | 'downgrade', reason? }
  *  - cancel: stop at cycle end (access runs to renewalDate)
  *  - pause: same, but marks pausedAt so the app can offer a one-tap resume
- *  - downgrade: schedule Everyday → Starter at the next renewal
+ *  - downgrade: retired with the Starter plan (410)
  * Store-billed (Apple/Google) subs can't be changed server-side — returns a
  * manageUrl for the app to open.
  */
@@ -40,17 +38,12 @@ export async function POST(request: Request) {
     }
 
     if (intent === 'downgrade') {
-        if (sub.planType !== 'EVERYDAY_YOGA') {
-            return NextResponse.json({ error: 'Only Everyday plans can switch to Starter.' }, { status: 400 });
-        }
-        const starter = await resolvedPlan('starter');
-        const price = priceFor(starter, regionFor(sub.currency));
-        await prisma.subscription.update({ where: { userId: session.id }, data: { pendingPlanKey: 'starter' } });
-        recordEvent('subscription_cancelled', { userId: session.id, metadata: { intent, reason, to: 'starter' } });
-        return NextResponse.json({
-            scheduled: true,
-            message: `You'll move to Starter (${price.currency === 'USD' ? '$' : '₹'}${price.amount}/mo, ${starter.weeklyClassLimit} live classes a week) when your current period ends on ${sub.renewalDate.toISOString().slice(0, 10)}.`,
-        });
+        // The Starter plan was retired (2026-11-30), so there is nothing to
+        // downgrade to. Downgrades scheduled before that still apply at renewal.
+        return NextResponse.json(
+            { error: 'The Starter plan is no longer offered. You can pause or cancel instead.' },
+            { status: 410 },
+        );
     }
 
     if (sub.recurring && sub.billingProviderId) {

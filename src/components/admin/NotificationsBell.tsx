@@ -128,7 +128,7 @@ export function NotificationsBell() {
         <div ref={rootRef} className="relative">
             <button
                 onClick={() => setOpen((o) => !o)}
-                className="relative p-2 text-gray-500 hover:bg-gray-100 rounded-full transition-colors"
+                className="relative p-2.5 text-gray-500 hover:bg-gray-100 rounded-full transition-colors"
                 aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
                 aria-expanded={open}
             >
@@ -141,7 +141,7 @@ export function NotificationsBell() {
             </button>
 
             {open && (
-                <div className="absolute right-0 mt-2 w-[360px] max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-gray-100 shadow-xl z-50 animate-slide-up overflow-hidden">
+                <div className="fixed inset-x-3 top-[4.25rem] sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-[360px] bg-white rounded-2xl border border-gray-100 shadow-xl z-50 animate-slide-up overflow-hidden">
                     <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
                         <div className="font-bold text-gray-800 text-sm">
                             Notifications
@@ -156,7 +156,7 @@ export function NotificationsBell() {
                         </button>
                     </div>
 
-                    <div className="max-h-[420px] overflow-y-auto">
+                    <div className="max-h-[min(420px,calc(100dvh-10rem))] overflow-y-auto overscroll-contain">
                         {items.length === 0 ? (
                             <div className="flex flex-col items-center justify-center text-center py-12 px-6">
                                 <div className="w-11 h-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-xl mb-2">
@@ -170,7 +170,7 @@ export function NotificationsBell() {
                                 {items.map((n) => (
                                     <li
                                         key={n.id}
-                                        className={`group relative flex gap-3 px-4 py-3 hover:bg-gray-50/70 transition-colors ${n.read ? "" : "bg-primary/[0.025]"}`}
+                                        className={`group relative flex gap-3 pl-4 pr-10 sm:pr-4 py-3 hover:bg-gray-50/70 transition-colors ${n.read ? "" : "bg-primary/[0.025]"}`}
                                     >
                                         <span className="mt-1 shrink-0">
                                             {n.kind === "alert" ? (
@@ -200,7 +200,7 @@ export function NotificationsBell() {
                                         {!n.read && <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${SEV_DOT[n.severity]}`} />}
                                         <button
                                             onClick={() => dismiss(n.id)}
-                                            className="absolute right-2 top-2 p-1 rounded-full text-gray-300 hover:text-gray-600 hover:bg-gray-100 opacity-0 group-hover:opacity-100 transition"
+                                            className="absolute right-1.5 top-1.5 p-2 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition"
                                             aria-label="Dismiss"
                                         >
                                             <LuX className="w-3.5 h-3.5" />

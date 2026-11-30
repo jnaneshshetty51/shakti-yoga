@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { notifyAdmin, emailLayout } from '@/lib/email';
+import { SITE_URL } from '@/lib/site';
+import { sendSubmitterConfirmation } from '@/lib/form-notify';
 import { LeadStatus, LeadSource } from '@prisma/client';
 
 function escapeHtml(s: string) {
@@ -59,6 +61,14 @@ export async function POST(request: Request) {
             ),
             email,
         ).catch(() => {});
+        sendSubmitterConfirmation(
+            name,
+            email,
+            'Your Rishikesh Retreat & Travel Guide — Shakti Yoga Kendra',
+            `<p>Thank you for requesting the Rishikesh Retreat &amp; Travel Guide. Everything you need — itinerary, rooms, food, travel and what to pack — is here:</p>
+             <p><a href="${SITE_URL}/retreats/rishikesh-yoga-retreat" style="display:inline-block;padding:10px 18px;background:#4A6741;color:#fff;border-radius:6px;text-decoration:none">Open the retreat guide</a></p>
+             <p>Questions about dates, rooms or travel? Just reply to this email — our retreat team will help.</p>`,
+        );
 
         return NextResponse.json({
             success: true,

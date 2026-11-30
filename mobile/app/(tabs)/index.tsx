@@ -8,6 +8,7 @@ import { HomeHeader } from "@/components/HomeHeader";
 import { HeroClassCard } from "@/components/HeroClassCard";
 import { TodaysScheduleCard } from "@/components/TodaysScheduleCard";
 import { SessionBalanceCard } from "@/components/SessionBalanceCard";
+import { MembershipSummaryCard } from "@/components/MembershipSummaryCard";
 import { YourPracticeCard } from "@/components/YourPracticeCard";
 import { TakeAMomentSection } from "@/components/TakeAMomentSection";
 import { FromShaktiCard } from "@/components/FromShaktiCard";
@@ -125,6 +126,7 @@ function EverydayHome({
         </Card>
 
         <SessionBalanceCard balance={c.sessionBalance} style={{ marginBottom: spacing.lg }} />
+        <MembershipSummaryCard membership={data.membership} style={{ marginBottom: spacing.lg }} />
         <YourPracticeCard practice={data.practice} />
         <TakeAMomentSection />
         <FromShaktiCard item={fromShakti} />
@@ -159,6 +161,7 @@ function EverydayHome({
       {!isTrial && (
         <SessionBalanceCard balance={c.sessionBalance} planLabel={planLabel} style={{ marginBottom: spacing.lg }} />
       )}
+      {!isTrial && <MembershipSummaryCard membership={data.membership} style={{ marginBottom: spacing.lg }} />}
 
       <YourPracticeCard practice={data.practice} />
 
@@ -219,6 +222,8 @@ function TherapyHome({
           </View>
         </Card>
       </Pressable>
+
+      <MembershipSummaryCard membership={data.membership} style={{ marginBottom: spacing.lg }} />
 
       <YourPracticeCard practice={data.practice} />
 

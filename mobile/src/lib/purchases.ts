@@ -18,8 +18,10 @@ import { Platform } from "react-native";
  * src/lib/pricing.ts's `rcProductId`, and configured into RevenueCat
  * Offerings on the RevenueCat dashboard — this file doesn't hardcode them,
  * it just displays whatever the dashboard's "current" offering returns):
- *   sy_starter_monthly, sy_everyday_monthly, sy_everyday_annual,
+ *   sy_everyday_monthly, sy_everyday_annual,
  *   sy_therapy_monthly, sy_therapy_annual, sy_family_monthly, sy_family_annual
+ *   (sy_starter_monthly is retired — existing subscribers keep it, but it is
+ *   never offered for sale; see RETIRED_PRODUCTS below.)
  *
  * IMPORTANT: react-native-purchases is a native module — it will NOT run in
  * plain Expo Go. Building/running the app after this change needs a custom
@@ -71,12 +73,17 @@ export async function logoutPurchases(): Promise<void> {
   }
 }
 
+/** Store products no longer sold (Starter retired 2026-11-30) — hidden even if still in the dashboard Offering. */
+const RETIRED_PRODUCTS = new Set(["sy_starter_monthly"]);
+
 /** Packages in the dashboard's current Offering — empty if not configured or nothing's set up yet. */
 export async function getCurrentOfferingPackages(): Promise<PurchasesPackage[]> {
   if (!configured) return [];
   try {
     const offerings = await Purchases.getOfferings();
-    return offerings.current?.availablePackages ?? [];
+    return (offerings.current?.availablePackages ?? []).filter(
+      (p) => !RETIRED_PRODUCTS.has(p.product.identifier.split(":")[0]),
+    );
   } catch (e) {
     console.warn("[purchases] getOfferings failed", e);
     return [];
