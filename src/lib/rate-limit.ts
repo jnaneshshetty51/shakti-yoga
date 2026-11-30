@@ -111,9 +111,29 @@ export async function rateLimit(
     return inMemoryRateLimit(key, limit, windowMs);
 }
 
-/** Best-effort client IP from the reverse proxy's X-Forwarded-For header. */
+/**
+ * Client IP as seen by our own reverse proxy.
+ *
+ * Never trust the FIRST X-Forwarded-For entry: a client can send any value
+ * there, and nginx's $proxy_add_x_forwarded_for appends to it rather than
+ * replacing it — so the first entry is attacker-controlled and would let
+ * anyone dodge every IP-keyed rate limit by rotating it per request.
+ *
+ * Order of trust:
+ *  1. X-Real-IP — nginx overwrites it with $remote_addr (deploy/nginx.conf).
+ *  2. The LAST X-Forwarded-For entry — the hop our proxy itself appended.
+ *
+ * If a CDN (e.g. Cloudflare) is ever put in front of nginx, configure nginx's
+ * real_ip module (set_real_ip_from + real_ip_header) so $remote_addr is the
+ * visitor again; otherwise every visitor would share the CDN's IP here.
+ */
 export function getClientIp(request: Request): string {
+    const realIp = request.headers.get('x-real-ip')?.trim();
+    if (realIp) return realIp;
     const forwarded = request.headers.get('x-forwarded-for');
-    if (forwarded) return forwarded.split(',')[0].trim();
+    if (forwarded) {
+        const hops = forwarded.split(',').map((h) => h.trim()).filter(Boolean);
+        if (hops.length) return hops[hops.length - 1];
+    }
     return 'unknown';
 }
