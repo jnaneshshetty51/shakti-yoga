@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-export default function Founder({ image = "/founder.webp" }: { image?: string }) {
+export default function Founder({ image = "/founder-swasthik.webp" }: { image?: string }) {
     return (
         <section className="py-12 sm:py-20 px-4 sm:px-8 bg-background">
             <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center gap-8 md:gap-16">
@@ -10,7 +10,7 @@ export default function Founder({ image = "/founder.webp" }: { image?: string })
                     <div className="relative aspect-[4/5] w-full max-w-md mx-auto rounded-3xl overflow-hidden shadow-2xl border-4 border-white">
                         <Image
                             src={image}
-                            alt="Acharya Swasthik, Founder of Shakti Yoga Kendra"
+                            alt="Acharya Swasthik, founder of Shakti Yoga Kendra, meditating on a boulder above the hills"
                             fill
                             className="object-cover"
                             sizes="(min-width: 768px) 40vw, 90vw"
