@@ -79,7 +79,7 @@ export const CMS_DEFAULTS = {
     home_hero_image: "/hero.webp",
     home_class_video: "/videos/practice-preview.webm",
     home_class_video_title: "Morning Vinyasa & Wake-Up Flow",
-    home_founder_image: "/founder.webp",
+    home_founder_image: "/founder-swasthik.webp",
     home_therapy_image: "/therapy.webp",
     home_workshop_image: "/workshops/workshop.webp",
     home_retreat_image: "/workshops/retreat.webp",
