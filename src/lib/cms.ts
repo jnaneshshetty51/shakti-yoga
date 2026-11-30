@@ -76,7 +76,7 @@ export const CMS_DEFAULTS = {
     home_target_audience_title: "Who This Is For",
     home_difference_title: "From Udupi → To the World",
     home_difference_subtitle: "We believe authentic yoga should be accessible beyond borders.",
-    home_hero_image: "/hero.webp",
+    home_hero_image: "/hero-swasthik.webp",
     home_class_video: "/videos/practice-preview.webm",
     home_class_video_title: "Morning Vinyasa & Wake-Up Flow",
     home_founder_image: "/founder-swasthik.webp",
