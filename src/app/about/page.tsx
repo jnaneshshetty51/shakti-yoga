@@ -104,7 +104,7 @@ export default async function AboutPage() {
                         <div className="relative aspect-[4/5] w-full max-w-md mx-auto rounded-3xl overflow-hidden shadow-2xl border-4 border-white">
                             <Image
                                 src={cms.founder_image}
-                                alt="Acharya Swasthik, Founder of Shakti Yoga Kendra"
+                                alt="Acharya Swasthik, founder of Shakti Yoga Kendra, meditating on a boulder above the hills"
                                 fill
                                 className="object-cover"
                                 sizes="(min-width: 768px) 40vw, 90vw"

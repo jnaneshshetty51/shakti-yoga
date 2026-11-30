@@ -66,7 +66,7 @@ export const CMS_DEFAULTS = {
     about_founder_bio_p1: "Acharya Swasthik’s path to yoga began far from a mat — in the demanding field of engineering. Experiencing firsthand the cognitive strain, physical stagnation, and inner restlessness of modern work, a deeper calling led him to walk away from corporate life and dedicate himself fully to the traditional yogic sciences.",
     about_founder_bio_p2: "He earned his Master of Science (M.Sc.) in Yogic Science from Mangalore University, immersing himself in classical texts, human anatomy, therapeutic yoga protocols, and Sanskrit scriptures.",
     about_founder_bio_p3: "Steeped in the coastal Devi tradition, Acharya Swasthik established Shakti Yoga Kendra as a sanctuary where seekers are recognized, corrected, and nurtured through disciplined, compassionate daily sadhana.",
-    about_founder_image: "/founder.webp",
+    about_founder_image: "/founder-swasthik.webp",
     about_philosophy_image: "/philosophy.webp",
 
     // Home
