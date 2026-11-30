@@ -15,6 +15,8 @@ export default function Hero({ content }: { content?: HomePageContent }) {
     const [isVideoOpen, setIsVideoOpen] = useState(false);
     const headline = content?.hero_headline || "Authentic Yoga & Personalized Therapy, Guided Live from India to the World";
     const subtext = content?.hero_subtext || "Daily live classes across global time zones + dedicated 1:1 clinical yoga therapy.";
+    const heroImage = content?.hero_image || "/hero-swasthik.webp";
+    const isDefaultHero = heroImage === "/hero-swasthik.webp";
     const badge = content?.hero_badge || "Live from India · Batches for US, UK, Europe & Asia · Direct teacher corrections";
 
     const isMember =
@@ -29,10 +31,12 @@ export default function Hero({ content }: { content?: HomePageContent }) {
         <section className="relative min-h-[85vh] py-16 sm:py-20 w-full flex items-center justify-center text-center text-white overflow-hidden">
             <div className="absolute top-0 left-0 w-full h-full -z-10">
                 <Image
-                    src={content?.hero_image || "/hero.webp"}
-                    alt="Peaceful yoga studio"
+                    src={heroImage}
+                    alt={isDefaultHero ? "Acharya Swasthik meditating on a rock above a river valley" : "Shakti Yoga Kendra"}
                     fill
-                    className="object-cover"
+                    // The default photo has the subject right of centre; anchor the
+                    // crop on him so tall phone screens don't cut him off.
+                    className={`object-cover ${isDefaultHero ? "object-[72%_50%]" : ""}`}
                     sizes="100vw"
                     priority
                     fetchPriority="high"
