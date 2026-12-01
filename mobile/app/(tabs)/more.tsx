@@ -4,6 +4,8 @@ import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Screen, Heading, BodyText, Card } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
+import { openLegal } from "@/lib/legal";
+import { APP_VERSION_LABEL } from "@/lib/version";
 import { colors, spacing } from "@/theme";
 
 function Row({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
@@ -58,6 +60,7 @@ export default function MoreScreen() {
 
         <Card style={styles.section}>
           <Row icon="notifications-outline" label="Notifications" onPress={() => router.push("/activity")} />
+          <Row icon="newspaper-outline" label="News & updates" onPress={() => router.push("/updates")} />
           <Row icon="chatbubbles-outline" label="Community Feed" onPress={() => router.push("/community")} />
           <Row icon="leaf-outline" label="Practices" onPress={() => router.push("/practices")} />
           <Row icon="water-outline" label="Daily habits" onPress={() => router.push("/habits")} />
@@ -85,12 +88,19 @@ export default function MoreScreen() {
         </Card>
 
         <Card style={styles.section}>
+          <Row icon="document-lock-outline" label="Privacy Policy" onPress={() => openLegal("privacy")} />
+          <Row icon="document-text-outline" label="Terms of Service" onPress={() => openLegal("terms")} />
+          <Row icon="receipt-outline" label="Refund Policy" onPress={() => openLegal("refund")} />
+        </Card>
+
+        <Card style={styles.section}>
           {user && user.role !== "visitor" ? (
             <Row icon="log-out-outline" label="Log out" onPress={confirmLogout} />
           ) : (
             <Row icon="log-in-outline" label="Log in / Create account" onPress={() => router.push("/(auth)/welcome")} />
           )}
         </Card>
+        <BodyText muted style={styles.version}>{APP_VERSION_LABEL}</BodyText>
       </ScrollView>
     </Screen>
   );
@@ -98,6 +108,7 @@ export default function MoreScreen() {
 
 const styles = StyleSheet.create({
   header: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
+  version: { textAlign: "center", fontSize: 12, marginTop: spacing.sm, marginBottom: spacing.lg },
   section: { marginBottom: spacing.md, padding: 0, overflow: "hidden" },
   row: {
     flexDirection: "row",

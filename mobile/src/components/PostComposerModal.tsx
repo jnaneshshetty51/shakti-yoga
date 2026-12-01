@@ -103,7 +103,7 @@ export function PostComposerModal({ visible, onClose, onPostCreated }: PostCompo
           {/* Header */}
           <View style={styles.header}>
             <Heading size="sm">Share with Community</Heading>
-            <Pressable onPress={onClose} hitSlop={8} style={styles.closeBtn}>
+            <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} hitSlop={8} style={styles.closeBtn}>
               <Ionicons name="close" size={22} color={colors.text} />
             </Pressable>
           </View>
@@ -125,7 +125,7 @@ export function PostComposerModal({ visible, onClose, onPostCreated }: PostCompo
             {selectedImageUri && (
               <View style={styles.imagePreviewContainer}>
                 <Image source={{ uri: selectedImageUri }} style={styles.imagePreview} />
-                <Pressable onPress={handleRemoveImage} style={styles.removeImageBtn} hitSlop={6}>
+                <Pressable accessibilityLabel="Remove image" accessibilityRole="button" onPress={handleRemoveImage} style={styles.removeImageBtn} hitSlop={6}>
                   <Ionicons name="close-circle" size={24} color={colors.danger} />
                 </Pressable>
               </View>

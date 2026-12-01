@@ -138,7 +138,7 @@ export async function checkAchievements(userId: string): Promise<AchievementDef[
         void sendPush(userId, {
             title: `${rewarded[0].icon} Badge earned: ${rewarded[0].title}`,
             body: `₹${total} has been added to your wallet — it comes off your next membership payment.`,
-            url: '/progress',
+            url: '/habits',
             channelId: 'default',
         }).catch(() => {});
     }

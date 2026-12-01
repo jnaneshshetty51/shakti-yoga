@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { View, TextInput, Image, StyleSheet, ScrollView, Pressable } from "react-native";
+import { View, Text, TextInput, Image, StyleSheet, ScrollView, Pressable } from "react-native";
 import { router, Link, useLocalSearchParams } from "expo-router";
 import { Screen, Heading, BodyText, Button } from "@/components/ui";
 import { useAuth, ApiError } from "@/context/AuthContext";
+import { openLegal } from "@/lib/legal";
 import { colors, spacing, radius } from "@/theme";
 
 const logo = require("../../assets/splash.png");
@@ -97,7 +98,10 @@ export default function SignupScreen() {
         ) : null}
 
         <BodyText muted style={{ fontSize: 12, marginTop: spacing.xs }}>
-          By continuing you agree to Shakti&rsquo;s Terms, Privacy Policy and Refund Policy.
+          By continuing you agree to Shakti&rsquo;s{" "}
+          <Text style={styles.legalLink} onPress={() => openLegal("terms")} accessibilityRole="link">Terms</Text>,{" "}
+          <Text style={styles.legalLink} onPress={() => openLegal("privacy")} accessibilityRole="link">Privacy Policy</Text> and{" "}
+          <Text style={styles.legalLink} onPress={() => openLegal("refund")} accessibilityRole="link">Refund Policy</Text>.
         </BodyText>
 
         <Button onPress={submit} loading={loading} disabled={!canSubmit} style={{ marginTop: spacing.md }}>
@@ -113,6 +117,7 @@ export default function SignupScreen() {
 }
 
 const styles = StyleSheet.create({
+  legalLink: { fontSize: 12, color: colors.primary, textDecorationLine: "underline" },
   screen: { padding: spacing.lg },
   logo: { width: 72, height: 72, alignSelf: "center", marginBottom: spacing.md },
   row: { flexDirection: "row", gap: spacing.sm },

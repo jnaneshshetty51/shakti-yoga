@@ -406,7 +406,7 @@ function Comments({ contentId }: { contentId: string }) {
             <View style={styles.actionRow}>
               <BodyText style={{ fontWeight: "700", flex: 1 }}>{c.author}</BodyText>
               {!c.mine && (
-                <Pressable onPress={() => report(c.id)} hitSlop={8}>
+                <Pressable accessibilityLabel="Report comment" accessibilityRole="button" onPress={() => report(c.id)} hitSlop={8}>
                   <Ionicons name="flag-outline" size={14} color={colors.muted} />
                 </Pressable>
               )}

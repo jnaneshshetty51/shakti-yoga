@@ -203,7 +203,7 @@ export default function PracticeDetailScreen() {
             )}
 
             {p.videoUrl ? (
-              <Pressable onPress={handlePlayPress} style={styles.playOverlayBtn} hitSlop={12}>
+              <Pressable onPress={handlePlayPress} style={styles.playOverlayBtn} hitSlop={12} accessibilityRole="button" accessibilityLabel="Play practice">
                 <Ionicons
                   name={isCurrentPlaying ? "pause" : "play"}
                   size={32}

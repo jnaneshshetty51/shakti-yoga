@@ -29,6 +29,11 @@ export function resolveNotificationPath(url?: string | null): string {
     "/dashboard/refer": "/refer",
     "/dashboard/family": "/family",
     "/activity": "/activity",
+    "/progress": "/(tabs)/progress",
+    "/habits": "/habits",
+    "/updates": "/updates",
+    "/membership": "/membership",
+    "/subscribe": "/subscribe",
   };
   return map[clean] ?? "/(tabs)";
 }

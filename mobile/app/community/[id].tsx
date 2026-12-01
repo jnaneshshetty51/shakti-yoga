@@ -313,11 +313,11 @@ export default function PostDetailScreen() {
 
                 <View style={styles.menuActions}>
                   {post.mine ? (
-                    <Pressable onPress={handleDeletePost} hitSlop={8} style={styles.menuBtn}>
+                    <Pressable accessibilityLabel="Delete comment" accessibilityRole="button" onPress={handleDeletePost} hitSlop={8} style={styles.menuBtn}>
                       <Ionicons name="trash-outline" size={18} color={colors.danger} />
                     </Pressable>
                   ) : (
-                    <Pressable onPress={handleReportPost} hitSlop={8} style={styles.menuBtn}>
+                    <Pressable accessibilityLabel="Report comment" accessibilityRole="button" onPress={handleReportPost} hitSlop={8} style={styles.menuBtn}>
                       <Ionicons name="flag-outline" size={17} color={colors.muted} />
                     </Pressable>
                   )}
@@ -458,7 +458,7 @@ export default function PostDetailScreen() {
                 <BodyText style={styles.replyingText}>
                   Replying to <BodyText style={{ fontWeight: "700" }}>{replyingTo.author}</BodyText>
                 </BodyText>
-                <Pressable onPress={() => setReplyingTo(null)} hitSlop={6}>
+                <Pressable accessibilityLabel="Remove image" accessibilityRole="button" onPress={() => setReplyingTo(null)} hitSlop={6}>
                   <Ionicons name="close-circle" size={18} color={colors.muted} />
                 </Pressable>
               </View>

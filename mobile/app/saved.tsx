@@ -192,7 +192,7 @@ export default function SavedScreen() {
               renderItem={({ item }) => (
                 <View style={{ marginBottom: spacing.md }}>
                   <FeedCard item={item} />
-                  <Pressable onPress={() => unsave(item.id)} hitSlop={10} style={styles.unsave}>
+                  <Pressable accessibilityLabel="Remove from saved" accessibilityRole="button" onPress={() => unsave(item.id)} hitSlop={10} style={styles.unsave}>
                     <Ionicons name="bookmark" size={18} color={colors.primary} />
                   </Pressable>
                 </View>

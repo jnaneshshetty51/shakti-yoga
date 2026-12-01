@@ -172,10 +172,10 @@ export default function ExploreScreen() {
       <View style={styles.header}>
         <Heading size="lg">Explore</Heading>
         <View style={{ flexDirection: "row", gap: spacing.md }}>
-          <Pressable onPress={() => router.push("/practices")} hitSlop={10}>
+          <Pressable accessibilityLabel="Practices" accessibilityRole="button" onPress={() => router.push("/practices")} hitSlop={10}>
             <Ionicons name="leaf-outline" size={22} color={colors.primary} />
           </Pressable>
-          <Pressable onPress={() => router.push("/saved")} hitSlop={10}>
+          <Pressable accessibilityLabel="Saved" accessibilityRole="button" onPress={() => router.push("/saved")} hitSlop={10}>
             <Ionicons name="bookmark-outline" size={22} color={colors.primary} />
           </Pressable>
         </View>

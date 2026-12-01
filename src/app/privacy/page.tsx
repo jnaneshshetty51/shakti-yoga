@@ -9,7 +9,7 @@ export default function PrivacyPage() {
                 <div className="prose prose-lg max-w-none space-y-8 text-text">
                     <section>
                         <p className="text-sm text-gray-600 mb-8">
-                            Last Updated: {new Date().toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' })}
+                            Last Updated: 1 December 2026
                         </p>
                     </section>
 
@@ -78,6 +78,33 @@ export default function PrivacyPage() {
                         </ul>
                         <p className="leading-relaxed mt-4">
                             However, no method of transmission over the internet is 100% secure, and we cannot guarantee absolute security.
+                        </p>
+                    </section>
+
+                    <section id="mobile-app">
+                        <h2 className="font-serif text-2xl font-bold text-primary mb-4">5A. Mobile App, Apple Health &amp; Health Connect</h2>
+                        <p className="leading-relaxed mb-4">
+                            The Shakti Yoga Kendra app for iPhone and Android uses the same account and data as this website. In addition to the information above, the app may process:
+                        </p>
+                        <ul className="list-disc pl-6 space-y-2">
+                            <li>
+                                <strong>Step count (optional):</strong> only if you tap &ldquo;Connect Apple Health&rdquo; (iPhone) or &ldquo;Connect Health Connect&rdquo; (Android), the app reads your total steps for today. We store one daily step total per day to power the Daily Habits feature, streaks and badges. We do not read any other health data, and we never write to Apple Health or Health Connect.
+                            </li>
+                            <li>
+                                <strong>Habits you log:</strong> glasses of water and mindful minutes you enter, stored with your account.
+                            </li>
+                            <li>
+                                <strong>Push notification token:</strong> to send class reminders, fee reminders and announcements you can turn off in your phone&rsquo;s settings.
+                            </li>
+                            <li>
+                                <strong>In-app purchases:</strong> subscriptions bought in the app are processed by Apple or Google; we receive the purchase status (via RevenueCat), never your card details.
+                            </li>
+                            <li>
+                                <strong>Crash reports:</strong> technical error details (device model, OS version, the error) to fix bugs. They do not include your health data.
+                            </li>
+                        </ul>
+                        <p className="leading-relaxed mt-4">
+                            Data from Apple Health and Health Connect is used only to show your own progress and award badges. It is never used for advertising or marketing, never sold, and never shared with third parties or used for any purpose other than providing the Daily Habits feature to you. You can disconnect at any time in iPhone Settings &rarr; Health &rarr; Data Access &amp; Devices, or in the Health Connect app, and you can delete your account and all associated data from the app (Profile &rarr; Delete account) or at <a href="/delete-account" className="text-secondary underline">shaktiyoga.in/delete-account</a>.
                         </p>
                     </section>
 
