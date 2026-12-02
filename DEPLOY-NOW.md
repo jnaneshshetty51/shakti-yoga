@@ -3,7 +3,7 @@
 **Status:** verified locally — `next build` and `tsc --noEmit` both green, `prisma
 migrate status` clean, and the rewritten referral migration (see §3) stress-tested
 against populated data in a scratch DB. Not yet committed/pushed. Deploy must run
-**on the VPS** (`31.97.235.53`, `/root/shaktiyoga/app`) — no CI, no remote trigger.
+**on the VPS** (`187.127.167.26`, `/root/shaktiyoga/app`) — no CI, no remote trigger.
 
 ## 0. How far behind is prod?
 
@@ -90,7 +90,7 @@ non-zero `referralCreditDays` balance is still dropped as-is, same as the
 original migration. Before deploying, check whether this matters at all:
 
 ```bash
-ssh root@31.97.235.53
+ssh root@187.127.167.26
 cd /root/shaktiyoga/app
 # read-only — safe to run against the live DB before touching anything
 docker exec shakti-postgres psql -U shaktiyoga -d shaktiyoga \
@@ -107,7 +107,7 @@ money already charged), or have someone hand-write a one-off backfill for
 ## 4. Deploy
 
 ```bash
-ssh root@31.97.235.53
+ssh root@187.127.167.26
 cd /root/shaktiyoga/app
 ./deploy/deploy.sh
 ```

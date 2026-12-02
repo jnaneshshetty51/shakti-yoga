@@ -129,8 +129,8 @@ echo
 echo -e "${G}=== remaining manual steps ===${N}"
 cat <<'EOF'
   SSH key-only auth (do NOT skip the test step — lockout risk):
-    1. from your laptop:  ssh-copy-id root@31.97.235.53
-    2. open a SECOND terminal and confirm  ssh root@31.97.235.53  works with the key
+    1. from your laptop:  ssh-copy-id root@187.127.167.26
+    2. open a SECOND terminal and confirm  ssh root@187.127.167.26  works with the key
     3. only then:  sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication no/;s/^#*PermitRootLogin.*/PermitRootLogin prohibit-password/' /etc/ssh/sshd_config && systemctl reload ssh
 
   Env keys — edit /root/shaktiyoga/app/.env.local, then  pm2 reload shaktiyoga --update-env :
