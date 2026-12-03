@@ -63,7 +63,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const clearSessionMessage = useCallback(() => setSessionMessage(null), []);
 
   const restore = useCallback(async () => {
-    const token = await getToken();
+    // A keychain read can fail (device locked during a background launch,
+    // missing entitlement). Treat it as signed out — if this throws, isLoading
+    // never clears and the app sits on the splash screen forever.
+    let token: string | null = null;
+    try {
+      token = await getToken();
+    } catch {
+      token = null;
+    }
     if (!token) {
       setUser(null);
       setIsLoading(false);
