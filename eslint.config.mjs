@@ -9,6 +9,12 @@ const eslintConfig = defineConfig([
     rules: {
       // Purely cosmetic in JSX text ( " and ' render fine ), no runtime impact.
       "react/no-unescaped-entities": "off",
+      // React-Compiler-era rules added by eslint-config-next 16.5. The codebase
+      // uses the common fetch-on-mount / Date.now-in-client-page patterns, which
+      // work at runtime; surface them as warnings to burn down, not as errors.
+      "react-hooks/set-state-in-effect": "warn",
+      "react-hooks/purity": "warn",
+      "react-hooks/immutability": "warn",
       // Allow intentionally-unused bindings when prefixed with "_"
       // (e.g. destructuring to omit a field, unimplemented stub params).
       "@typescript-eslint/no-unused-vars": [
