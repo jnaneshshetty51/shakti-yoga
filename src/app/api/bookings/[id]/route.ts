@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { cancelBooking, bookingInstant, availableSlots } from '@/lib/booking';
 import { readJson, str, optStr, ValidationError, handleValidationError } from '@/lib/validation';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@/generated/prisma/client';
 
 const SESSION_MINUTES = 45;
 

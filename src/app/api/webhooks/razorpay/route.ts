@@ -11,7 +11,7 @@ import { markLeadConverted } from '@/lib/leads';
 import { sendEmail, emailLayout } from '@/lib/email';
 import { sendPush } from '@/lib/push';
 import { pushTemplates } from '@/lib/push-templates';
-import { Prisma, type PlanType } from '@prisma/client';
+import { Prisma, type PlanType } from '@/generated/prisma/client';
 
 function planFrom(planKey: string | null, planType: PlanType | null) {
     if (planKey) return getPlan(planKey);

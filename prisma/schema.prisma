@@ -1,10 +1,26 @@
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  runtime  = "cloudflare"
 }
 
+// Same client for Node (seed + scripts/test-*), which can't load the
+// Workers build. See scripts/lib/db.ts.
+generator nodeClient {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma-node"
+  runtime  = "nodejs"
+}
+
+// Types the Json list columns below as string[] (SQLite has no scalar lists).
+generator json {
+  provider = "prisma-json-types-generator"
+}
+
+// Cloudflare D1 (SQLite). Connection comes from the DB binding at runtime
+// (src/lib/prisma.ts) and from prisma.config.ts for the CLI.
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider = "sqlite"
 }
 
 // Enums
@@ -179,7 +195,7 @@ model User {
   trialStartedAt        DateTime? // set once, the first time the user activates a free trial
   tokenVersion          Int              @default(0) // bump to invalidate all outstanding sessions (e.g. on password reset)
   referralCode          String?          @unique // this user's own shareable code
-  referralCreditBalance Decimal          @default(0) @db.Decimal(10, 2) // ₹ wallet, redeemable at checkout (any plan, any renewal) — Decimal, not Float: repeatedly incremented/decremented over the account's lifetime, and binary float arithmetic drifts under repeated addition
+  referralCreditBalance Decimal          @default(0) // ₹ wallet, redeemable at checkout (any plan, any renewal) — Decimal, not Float: repeatedly incremented/decremented over the account's lifetime, and binary float arithmetic drifts under repeated addition
   adminDepartment       AdminDepartment? // null = full admin access; set = scoped to one admin department
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
@@ -307,7 +323,8 @@ model StaffProfile {
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   title           String? // "Senior Yoga Therapist"
   bio             String? // longer description
-  specialties     String[] // ["Prenatal", "Back pain", "Pranayama"]
+  /// ![string[]]
+  specialties     Json     @default("[]")     // ["Prenatal", "Back pain", "Pranayama"]
   yearsExperience Int?
   classRate       Float? // ₹/class taught — overrides the studio-wide `teacher_rate_class` Setting when set
   sessionRate     Float? // ₹/1:1 session taught — overrides `teacher_rate_session` when set
@@ -416,7 +433,7 @@ model Payment {
   providerSignature      String?
   creditApplied          Float         @default(0) // ₹ of the payer's own referral-credit wallet spent on this payment
   refereeDiscountApplied Float         @default(0) // ₹ one-time new-referee discount spent on this payment
-  refundedAmount         Decimal       @default(0) @db.Decimal(10, 2) // ₹ refunded so far (cumulative across possibly multiple partial refunds) — Decimal, not Float, for the same reason as User.referralCreditBalance
+  refundedAmount         Decimal       @default(0) // ₹ refunded so far (cumulative across possibly multiple partial refunds) — Decimal, not Float, for the same reason as User.referralCreditBalance
   discountConsumedAt     DateTime? // set once consumeCheckoutDiscount() has spent this payment's creditApplied/refereeDiscountApplied — confirmAndActivate has no idempotency guard of its own and can run twice for the same payment (webhook + client verify racing), so this is the claim that stops a double wallet-decrement
   createdAt              DateTime      @default(now())
   updatedAt              DateTime      @updatedAt
@@ -426,7 +443,8 @@ model ClassBatch {
   id          String   @id @default(cuid())
   name        String
   planType    PlanType
-  daysOfWeek  String[] // ["Mon", "Wed", "Fri"]
+  /// ![string[]]
+  daysOfWeek  Json     @default("[]")     // ["Mon", "Wed", "Fri"]
   timeSlot    String // "06:00 AM"
   durationMin Int      @default(60) // class length, used for the join window
   teacherId   String
@@ -599,21 +617,24 @@ model Content {
   instagramUrl String? // optional "View on Instagram" external link
   imageUrl     String? // thumbnail / hero (as /api/media/<key>)
   videoUrl     String? // self-hosted, plays natively (as /api/media/<key>)
-  mediaUrls    String[] @default([]) // extra gallery images
+  /// ![string[]]
+  mediaUrls    Json     @default("[]") // extra gallery images
 
   ctaType             String? // 'join_next_class' | 'view_classes' | 'book_therapy' | 'open_content' | 'open_practice' | 'none'
   ctaLabel            String?
   relatedClassBatchId String? // loose pointer to a ClassBatch (resolved at read)
 
   author String   @default("Shakti Yoga")
-  tags   String[] @default([])
+  /// ![string[]]
+  tags   Json     @default("[]")
 
   publishedAt DateTime?
   scheduledAt DateTime? // future -> publish-scheduled cron flips it to PUBLISHED (Phase 3)
   expiresAt   DateTime? // after this the item drops out of the feed/home
   pinned      Boolean   @default(false)
   important   Boolean   @default(false) // ANNOUNCEMENT: highlighted + always-on-top
-  audience    String[]  @default([]) // plan-tier keys it targets; empty = everyone
+  /// ![string[]]
+  audience    Json     @default("[]") // plan-tier keys it targets; empty = everyone
 
   likeCount       Int @default(0)
   saveCount       Int @default(0)
@@ -967,7 +988,8 @@ model Plan {
   price       Float
   currency    String        @default("INR")
   period      String // "month", "week", "once"
-  features    String[] // Array of feature strings
+  /// ![string[]]
+  features    Json     @default("[]")     // Array of feature strings
   description String?
   status      ContentStatus @default(DRAFT)
   sortOrder   Int           @default(0)
@@ -1264,7 +1286,8 @@ model Retreat {
   startDate   DateTime
   endDate     DateTime
   description String?
-  images      String[]
+  /// ![string[]]
+  images      Json     @default("[]")    
   capacity    Int?
   price       Float?
   currency    String        @default("INR")
@@ -1514,4 +1537,11 @@ model HabitLog {
 
   @@unique([userId, day, kind])
   @@index([userId, day])
+}
+
+/// Fixed-window rate limit counters (src/lib/rate-limit.ts writes these with raw SQL).
+model RateLimit {
+  key     String @id
+  count   Int
+  resetAt BigInt // epoch ms
 }

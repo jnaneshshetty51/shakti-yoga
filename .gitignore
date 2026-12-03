@@ -47,3 +47,11 @@ db-backup-*.sql.gz
 /*.png
 mobile/*.aab
 mobile/*.apk
+/src/generated/
+
+# Cloudflare
+.open-next/
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+prisma/dev.sqlite*

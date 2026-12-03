@@ -1,4 +1,5 @@
 import { prisma } from '../src/lib/prisma';
+import { withScriptDb } from './lib/db';
 import { hashPassword, signToken, verifyToken, sessionClaims, getSession } from '../src/lib/auth';
 import { deleteAccount } from '../src/lib/account';
 
@@ -88,9 +89,8 @@ async function main() {
     console.log('\n🎉 ALL SESSION LOGOUT AND ACCOUNT DELETION CHECKS PASSED 100%!');
 }
 
-main()
+withScriptDb(main)
     .catch((err) => {
         console.error('Test failed:', err);
         process.exit(1);
-    })
-    .finally(() => prisma.$disconnect());
+    });

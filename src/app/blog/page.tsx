@@ -3,9 +3,8 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { readMinutes, CATEGORY_LABEL } from "@/lib/content";
 import { publishScheduledContent } from "@/lib/content-schedule";
-import type { ContentCategory } from "@prisma/client";
-
-export const revalidate = 300;
+import { contentIdsWithListValue } from "@/lib/content-audience";
+import type { ContentCategory } from "@/generated/prisma/client";
 
 export const metadata: Metadata = {
     title: "The Shakti Journal",
@@ -41,7 +40,7 @@ export default async function BlogPage(props: { searchParams: Promise<{ category
                 where: {
                     type: "ARTICLE", status: "PUBLISHED", access: "PUBLIC",
                     ...(activeCategory ? { category: activeCategory } : {}),
-                    ...(tag ? { tags: { has: tag } } : {}),
+                    ...(tag ? { id: { in: await contentIdsWithListValue("tags", tag) } } : {}),
                 },
                 orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
             }),

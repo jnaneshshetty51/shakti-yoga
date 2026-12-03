@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { auditAs } from '@/lib/audit';
 import { prisma } from '@/lib/prisma';
-import { RetreatStatus } from '@prisma/client';
+import { RetreatStatus } from '@/generated/prisma/client';
 
 export async function PUT(request: Request, context: { params: Promise<{ id: string }> }) {
     const admin = await requireAdmin();

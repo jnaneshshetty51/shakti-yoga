@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-auth';
-import { SubscriptionStatus, PlanType, Role, Prisma } from '@prisma/client';
+import { SubscriptionStatus, PlanType, Role, Prisma } from '@/generated/prisma/client';
 
 /**
  * RESUME/EXTEND read renewalDate then write it back — a classic lost-update race under

@@ -35,7 +35,7 @@ export async function GET() {
 
     const integrations = {
         razorpay: isRazorpayConfigured(),
-        minio: Boolean(process.env.MINIO_ENDPOINT && process.env.MINIO_ACCESS_KEY),
+        minio: true, // R2 binding, always present on Workers
     };
 
     return NextResponse.json({ settings, integrations });

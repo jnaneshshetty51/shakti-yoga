@@ -2,7 +2,7 @@ import Image from "next/image";
 import type { Metadata } from "next";
 import PageHeader from "@/components/PageHeader";
 import { prisma } from "@/lib/prisma";
-import { Role } from "@prisma/client";
+import { Role } from "@/generated/prisma/client";
 
 // Teacher profiles are edited live in /admin/staff. Without this, Next.js
 // prerenders the roster once at build time and admin edits (new teachers,

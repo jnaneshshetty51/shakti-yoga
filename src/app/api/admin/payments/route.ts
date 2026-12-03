@@ -7,7 +7,7 @@ import { activatePlan } from '@/lib/subscription';
 import { getPlan, isPlanKey } from '@/lib/pricing';
 import { markLeadConverted } from '@/lib/leads';
 import { markReferralConverted } from '@/lib/referral';
-import { PaymentStatus, PlanType, Prisma } from '@prisma/client';
+import { PaymentStatus, PlanType, Prisma } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,8 +48,8 @@ export async function GET(request: Request) {
                 ? {
                       user: {
                           OR: [
-                              { name: { contains: q, mode: 'insensitive' } },
-                              { email: { contains: q, mode: 'insensitive' } },
+                              { name: { contains: q } },
+                              { email: { contains: q } },
                           ],
                       },
                   }

@@ -1,7 +1,7 @@
-import { prisma } from '@/lib/prisma';
+import { prisma, getDb } from '@/lib/prisma';
 import { getPlan } from '@/lib/pricing';
 import { syncSubscriptionState, hasLiveAccess } from '@/lib/subscription';
-import type { Prisma, PlanType, Role } from '@prisma/client';
+import type { Prisma, PlanType, Role } from '@/generated/prisma/client';
 
 const TIER_BY_PLAN_TYPE: Record<PlanType, string> = {
     EVERYDAY_YOGA: 'everyday',
@@ -16,6 +16,19 @@ const TIER_BY_ROLE: Partial<Record<Role, string>> = {
     MEMBER_THERAPY: 'therapy',
     TRIAL: 'trial',
 };
+
+/**
+ * Ids of Content rows whose JSON-array column (tags / audience) holds `value`.
+ * SQLite has no list columns and Prisma can't filter inside a JSON array, so
+ * this uses json_each; callers filter with `{ id: { in: ids } }`.
+ */
+export async function contentIdsWithListValue(column: 'tags' | 'audience', value: string): Promise<string[]> {
+    const { results } = await getDb()
+        .prepare(`SELECT c."id" FROM "Content" c, json_each(c."${column}") j WHERE j.value = ?`)
+        .bind(value)
+        .all<{ id: string }>();
+    return results.map((r) => r.id);
+}
 
 export const PLAN_TIERS = ['starter', 'everyday', 'family', 'therapy', 'trial'];
 
@@ -60,12 +73,13 @@ export async function audienceWhere(userId: string | null): Promise<Prisma.Conte
     };
 
     const tier = await memberTier(userId);
+    const tierIds = tier ? await contentIdsWithListValue('audience', tier) : [];
     const accessOk: Prisma.ContentWhereInput = {
         OR: [
             { access: 'PUBLIC' },
             ...(userId ? [{ access: 'ACCOUNT_REQUIRED' as const }] : []),
             ...(tier
-                ? [{ access: 'MEMBERSHIP_REQUIRED' as const, OR: [{ audience: { isEmpty: true } }, { audience: { has: tier } }] }]
+                ? [{ access: 'MEMBERSHIP_REQUIRED' as const, OR: [{ audience: { equals: [] } }, { id: { in: tierIds } }] }]
                 : []),
             ...(tier === 'therapy' ? [{ access: 'THERAPY_ONLY' as const }] : []),
         ],

@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { Role, SubscriptionStatus, PlanType, type Prisma } from '@prisma/client';
+import { Role, SubscriptionStatus, PlanType, type Prisma } from '@/generated/prisma/client';
 
 /**
  * Audience segments for admin-initiated push broadcasts and retention actions.

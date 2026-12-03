@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireDepartment } from '@/lib/admin-auth';
 import { auditAs } from '@/lib/audit';
 import { applyAttendance } from '@/lib/sessionCredits';
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -66,10 +66,10 @@ export async function GET(request: Request) {
         ...(q
             ? {
                   OR: [
-                      { user: { name: { contains: q, mode: 'insensitive' } } },
-                      { user: { email: { contains: q, mode: 'insensitive' } } },
-                      { classInstance: { batch: { name: { contains: q, mode: 'insensitive' } } } },
-                      { classInstance: { batch: { teacher: { name: { contains: q, mode: 'insensitive' } } } } },
+                      { user: { name: { contains: q } } },
+                      { user: { email: { contains: q } } },
+                      { classInstance: { batch: { name: { contains: q } } } },
+                      { classInstance: { batch: { teacher: { name: { contains: q } } } } },
                   ],
               }
             : {}),

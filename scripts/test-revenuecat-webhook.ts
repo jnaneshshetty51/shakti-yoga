@@ -1,6 +1,7 @@
 import { prisma } from '../src/lib/prisma';
+import { withScriptDb } from './lib/db';
 import { applyRcEvent, type RcEvent } from '../src/lib/revenuecat';
-import { Role, SubscriptionStatus } from '@prisma/client';
+import { Role, SubscriptionStatus } from '../src/generated/prisma/client';
 
 /**
  * End-to-End Verification script for RevenueCat Mobile In-App Purchase integration.
@@ -139,7 +140,7 @@ async function main() {
     }
 }
 
-main().catch((err) => {
+withScriptDb(main).catch((err) => {
     console.error('Test failed:', err);
     process.exit(1);
 });

@@ -5,7 +5,7 @@ import { auditAs } from '@/lib/audit';
 import { toStorageKey, mediaSrc, deleteFile } from '@/lib/storage';
 import { toChallengeGoal } from '@/lib/challenges';
 import { truncate as cap, enumOrDefault } from '@/lib/validation';
-import { ContentStatus } from '@prisma/client';
+import { ContentStatus } from '@/generated/prisma/client';
 
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 

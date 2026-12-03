@@ -4,7 +4,7 @@ import { planByProductId, regionFor } from '@/lib/pricing';
 import { recordEvent, recordRevenue } from '@/lib/analytics';
 import { posthogCapture, posthogIdentify } from '@/lib/posthog';
 import { markReferralConverted } from '@/lib/referral';
-import { Role, SubscriptionStatus } from '@prisma/client';
+import { Role, SubscriptionStatus } from '@/generated/prisma/client';
 
 /**
  * RevenueCat webhook handling. RevenueCat is the source of truth for App Store /

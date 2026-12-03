@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createHash } from 'node:crypto';
 import { verifyToken } from '@/lib/jwt';
 import { issueSession, SESSION_MAX_AGE } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { countryForIp } from '@/lib/geoip';
 
 const REGION_COOKIE = 'sy_region';
 const REGION_MAX_AGE = 60 * 60 * 24 * 180; // 180 days
@@ -36,7 +34,8 @@ export async function middleware(request: NextRequest) {
         const clean = new URL(pathname + request.nextUrl.search, request.url);
         clean.searchParams.delete('handoff');
 
-        const tokenHash = createHash('sha256').update(handoffToken).digest('hex');
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(handoffToken));
+        const tokenHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
         const row = await prisma.webHandoffToken.findUnique({ where: { tokenHash } });
         if (row && !row.usedAt && row.expiresAt.getTime() > Date.now()) {
             const user = await prisma.user.findUnique({ where: { id: row.userId } });
@@ -69,14 +68,8 @@ export async function middleware(request: NextRequest) {
         region = regionFromCountry(override);
     }
     if (region !== 'IN' && region !== 'INTL') {
-        const country =
-            request.headers.get('x-geo-country') ||       // nginx GeoIP2, if configured
-            request.headers.get('x-vercel-ip-country') ||
-            request.headers.get('cf-ipcountry') ||
-            (await countryForIp(
-                request.headers.get('x-forwarded-for') ||
-                request.headers.get('x-real-ip'),
-            ));
+        // Cloudflare sets cf-ipcountry on every request.
+        const country = request.headers.get('cf-ipcountry');
         region = regionFromCountry(country);
     }
 
@@ -153,9 +146,6 @@ export async function middleware(request: NextRequest) {
     if (isApi) return NextResponse.next();
     return finish(NextResponse.next({ request: { headers: forwarded } }));
 }
-
-// Node runtime so the GeoIP lookup (maxmind + a local .mmdb) can read the file.
-export const runtime = 'nodejs';
 
 export const config = {
     // Everything except API routes, Next internals, and static files.

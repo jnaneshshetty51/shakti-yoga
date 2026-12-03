@@ -2,7 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { issueSession, mapDatabaseRole, setSessionCookie } from '@/lib/auth';
 import { type PlanConfig, type Region, priceFor } from '@/lib/pricing';
 import { grantCycleCredits } from '@/lib/sessionCredits';
-import { Role, SubscriptionStatus } from '@prisma/client';
+import { Role, SubscriptionStatus } from '@/generated/prisma/client';
 
 /**
  * Thrown by activatePlan() when a user already has a live subscription on a

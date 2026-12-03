@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireAdmin, requireDepartment } from '@/lib/admin-auth';
 import { auditAs } from '@/lib/audit';
 import { toStorageKey, mediaSrc, deleteFile } from '@/lib/storage';
-import { Prisma, Role, ContentStatus, ContentType } from '@prisma/client';
+import { Prisma, Role, ContentStatus, ContentType } from '@/generated/prisma/client';
 import { isCtaType, toContentCategory, toContentDifficulty, toContentAccess, serializeContent, isFeedType } from '@/lib/content';
 import { notifyContentPublished } from '@/lib/content-notify';
 import { truncate as cap } from '@/lib/validation';
@@ -82,10 +82,10 @@ export async function GET(request: Request) {
             ...(q
                 ? {
                       OR: [
-                          { title: { contains: q, mode: 'insensitive' } },
-                          { body: { contains: q, mode: 'insensitive' } },
-                          { caption: { contains: q, mode: 'insensitive' } },
-                          { author: { contains: q, mode: 'insensitive' } },
+                          { title: { contains: q } },
+                          { body: { contains: q } },
+                          { caption: { contains: q } },
+                          { author: { contains: q } },
                       ],
                   }
                 : {}),

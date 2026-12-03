@@ -1,4 +1,5 @@
 import { prisma } from '../src/lib/prisma';
+import { withScriptDb } from './lib/db';
 import { PLANS, priceFor } from '../src/lib/pricing';
 import { activatePlan, syncSubscriptionState } from '../src/lib/subscription';
 import {
@@ -10,7 +11,7 @@ import {
 } from '../src/lib/sessionCredits';
 import { canJoinGroupClass } from '../src/lib/class-access';
 import { resolveMeetingLink } from '../src/lib/class-schedule';
-import { AttendanceStatus, Role } from '@prisma/client';
+import { AttendanceStatus, Role } from '../src/generated/prisma/client';
 
 async function main() {
     console.log('================================================================');
@@ -289,9 +290,8 @@ async function main() {
     console.log('\n🎉 EVERY SINGLE STEP IN THE EVERYDAY YOGA REVENUE FLOW PASSED 100%!');
 }
 
-main()
+withScriptDb(main)
     .catch((err) => {
         console.error('Test failed:', err);
         process.exit(1);
-    })
-    .finally(() => prisma.$disconnect());
+    });

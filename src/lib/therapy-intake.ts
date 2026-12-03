@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { ValidationError } from '@/lib/validation';
-import { TherapyIntakeStatus, type TherapyIntake } from '@prisma/client';
+import { TherapyIntakeStatus, type TherapyIntake } from '@/generated/prisma/client';
 import { sendEmail, emailLayout } from '@/lib/email';
 import { sendPush } from '@/lib/push';
 import { SITE_URL } from '@/lib/site';

@@ -7,7 +7,7 @@ import { eligibleEverydayMembers } from '@/lib/class-access';
 import { assertNoInstanceConflict } from '@/lib/class-schedule';
 import { sendEmail, emailLayout } from '@/lib/email';
 import { sendPush } from '@/lib/push';
-import { Role } from '@prisma/client';
+import { Role } from '@/generated/prisma/client';
 
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 const INSTANCE_STATUSES = ['Scheduled', 'Completed', 'Cancelled'];

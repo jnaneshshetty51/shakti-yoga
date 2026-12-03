@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { prisma } from '@/lib/prisma';
-import { LeadStatus, CorporateLeadStatus, RetreatEnquiryStatus, ReferralStatus } from '@prisma/client';
+import { LeadStatus, CorporateLeadStatus, RetreatEnquiryStatus, ReferralStatus } from '@/generated/prisma/client';
 
 export async function GET() {
     try {

@@ -6,7 +6,7 @@ import { activatePlan } from '@/lib/subscription';
 import { issueInvoiceForPayment } from '@/lib/invoice';
 import { auditAs } from '@/lib/audit';
 import type { PlanConfig } from '@/lib/pricing';
-import { PaymentStatus } from '@prisma/client';
+import { PaymentStatus } from '@/generated/prisma/client';
 
 export const PAYMENT_METHODS = ['cash', 'upi', 'bank_transfer'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];

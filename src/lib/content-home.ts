@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { serializeContent, type FeedItem } from '@/lib/content';
 import { audienceWhere } from '@/lib/content-audience';
-import type { ContentCategory } from '@prisma/client';
+import type { ContentCategory } from '@/generated/prisma/client';
 
 export interface HomeContent {
     featured: FeedItem | null;

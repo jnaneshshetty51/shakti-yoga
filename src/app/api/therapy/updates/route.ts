@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { rateLimit } from '@/lib/rate-limit';
 import { sendPush } from '@/lib/push';
-import { PatientUpdateStatus } from '@prisma/client';
+import { PatientUpdateStatus } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
 

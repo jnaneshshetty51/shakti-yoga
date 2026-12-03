@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
-import type { PlanType } from '@prisma/client';
-import { ReferralStatus, TherapyIntakeStatus } from '@prisma/client';
+import type { PlanType } from '@/generated/prisma/client';
+import { ReferralStatus, TherapyIntakeStatus } from '@/generated/prisma/client';
 import { recordEvent } from '@/lib/analytics';
 import { posthogCapture } from '@/lib/posthog';
 import { recordAudit } from '@/lib/audit';
@@ -57,7 +57,7 @@ export async function redeemReferral(refereeId: string, rawCode: string | null |
     if (!code || code.length < 4 || code.length > 24) return false;
 
     const referrer = await prisma.user.findFirst({
-        where: { referralCode: { equals: code, mode: 'insensitive' } },
+        where: { referralCode: { equals: code } },
         select: { id: true },
     });
     if (!referrer || referrer.id === refereeId) return false;
@@ -204,7 +204,16 @@ export async function consumeCheckoutDiscount(
                     data: { refereeDiscountAmount: payment.refereeDiscountApplied },
                 });
                 if (claimed.count === 0) {
-                    if (strict) throw new DiscountUnavailable();
+                    if (strict) {
+                        // D1 has no rollback: return the wallet credit spent above.
+                        if (payment.creditApplied > 0) {
+                            await tx.user.update({
+                                where: { id: userId },
+                                data: { referralCreditBalance: { increment: payment.creditApplied } },
+                            });
+                        }
+                        throw new DiscountUnavailable();
+                    }
                     complete = false;
                     console.warn(`[referral] referee discount already used for user ${userId} (payment ${paymentId})`);
                 }
@@ -287,16 +296,16 @@ export async function reverseReferral(referralId: string, adminId: string, admin
         return { ok: false, error: 'Only a successful (rewarded) referral can be reversed.' };
     }
 
-    await prisma.$transaction([
-        prisma.referral.update({
-            where: { id: referralId },
-            data: { status: ReferralStatus.REVERSED, reversedAt: new Date() },
-        }),
-        prisma.user.update({
-            where: { id: ref.referrerId },
-            data: { referralCreditBalance: { decrement: ref.rewardAmount } },
-        }),
-    ]);
+    // Claim the reversal first so two concurrent clicks can't both debit the wallet.
+    const claimed = await prisma.referral.updateMany({
+        where: { id: referralId, status: ReferralStatus.SUCCESSFUL },
+        data: { status: ReferralStatus.REVERSED, reversedAt: new Date() },
+    });
+    if (claimed.count === 0) return { ok: false, error: 'Only a successful (rewarded) referral can be reversed.' };
+    await prisma.user.update({
+        where: { id: ref.referrerId },
+        data: { referralCreditBalance: { decrement: ref.rewardAmount } },
+    });
 
     await recordAudit({
         actorId: adminId,

@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireAdmin, requireSuperAdmin, assertUserDeletable } from '@/lib/admin-auth';
 import { recordAudit } from '@/lib/audit';
 import { getClientIp } from '@/lib/rate-limit';
-import { Role, Prisma } from '@prisma/client';
+import { Role, Prisma } from '@/generated/prisma/client';
 
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
         const sortDir: Prisma.SortOrder = url.searchParams.get('sortDir') === 'asc' ? 'asc' : 'desc';
 
         const where: Prisma.UserWhereInput = {
-            ...(q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { email: { contains: q, mode: 'insensitive' } }] } : {}),
+            ...(q ? { OR: [{ name: { contains: q } }, { email: { contains: q } }] } : {}),
             ...(roleFilter && ROLE_FILTER[roleFilter] ? { role: ROLE_FILTER[roleFilter] } : {}),
             ...(statusFilter === 'Active' ? { subscription: { status: 'ACTIVE' } }
                 : statusFilter === 'Trial' ? { OR: [{ subscription: { status: 'TRIAL' } }, { role: 'TRIAL', subscription: null }] }

@@ -5,7 +5,7 @@ import { recordAudit } from '@/lib/audit';
 import { getClientIp } from '@/lib/rate-limit';
 import { toMinutes, rangesOverlap } from '@/lib/timeOverlap';
 import { ensureInstances } from '@/lib/class-schedule';
-import { PlanType } from '@prisma/client';
+import { PlanType } from '@/generated/prisma/client';
 
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 

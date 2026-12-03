@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
-import { AttendanceStatus, SessionCreditReason } from '@prisma/client';
-import type { Prisma } from '@prisma/client';
+import { AttendanceStatus, SessionCreditReason } from '@/generated/prisma/client';
+import type { Prisma } from '@/generated/prisma/client';
 import { getPlan, type PlanConfig } from '@/lib/pricing';
 import { localDayKey } from '@/lib/timezone';
 

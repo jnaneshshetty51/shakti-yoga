@@ -1,5 +1,6 @@
 import { prisma } from '../src/lib/prisma';
-import { Role, PlanType, SubscriptionStatus, PaymentStatus, LeadStatus, ContentStatus, ContentType, ContentCategory } from '@prisma/client';
+import { withScriptDb } from './lib/db';
+import { Role, PlanType, SubscriptionStatus, PaymentStatus, LeadStatus, ContentStatus, ContentType, ContentCategory } from '../src/generated/prisma/client';
 
 async function main() {
     console.log('================================================================');
@@ -400,9 +401,8 @@ async function main() {
     console.log('\n🎉 ALL 26 ADMIN DASHBOARD MODULES VERIFIED 100% FUNCTIONAL!');
 }
 
-main()
+withScriptDb(main)
     .catch((err) => {
         console.error('Admin verification failed:', err);
         process.exit(1);
-    })
-    .finally(() => prisma.$disconnect());
+    });

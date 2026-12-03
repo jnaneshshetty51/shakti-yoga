@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { PLANS } from '@/lib/pricing';
 import { issueInvoiceForPayment, renderInvoicePdf } from '@/lib/invoice';
-import type { PlanType } from '@prisma/client';
+import type { PlanType } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
 

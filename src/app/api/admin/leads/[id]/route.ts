@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { prisma } from '@/lib/prisma';
-import { LeadStatus } from '@prisma/client';
+import { LeadStatus } from '@/generated/prisma/client';
 import { auditAs } from '@/lib/audit';
 
 const ACTIVITY_TYPES = ['CALL', 'EMAIL', 'WHATSAPP', 'NOTE', 'MEETING'];

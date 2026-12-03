@@ -9,7 +9,7 @@ import { recordEvent, recordRevenue } from '@/lib/analytics';
 import { posthogCapture, posthogIdentify } from '@/lib/posthog';
 import { markReferralConverted, consumeCheckoutDiscount } from '@/lib/referral';
 import { markLeadConverted } from '@/lib/leads';
-import type { PlanType, Payment } from '@prisma/client';
+import type { PlanType, Payment } from '@/generated/prisma/client';
 
 export function planForPayment(p: Payment) {
     if (p.planKey) return getPlan(p.planKey);

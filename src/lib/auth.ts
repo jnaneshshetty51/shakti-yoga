@@ -9,7 +9,7 @@ import {
 } from '@/lib/jwt';
 import { adminTier } from '@/lib/permissions';
 import { prisma } from '@/lib/prisma';
-import type { Role } from '@prisma/client';
+import type { Role } from '@/generated/prisma/client';
 
 export { signToken, verifyToken, SESSION_MAX_AGE, SESSION_MAX_AGE_REMEMBER };
 export type { SessionPayload };

@@ -2,8 +2,6 @@ import PageHeader from "@/components/PageHeader";
 import { getCorporatePageContent } from "@/lib/cms";
 import CorporateForm from "./CorporateForm";
 
-export const revalidate = 60;
-
 const PROGRAMS = [
     {
         title: "Desk Ergonomics & Spinal Reset",

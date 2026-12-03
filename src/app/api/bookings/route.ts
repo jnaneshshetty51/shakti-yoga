@@ -7,7 +7,7 @@ import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { recordEvent } from '@/lib/analytics';
 import { bookingInstant, availableSlots } from '@/lib/booking';
 import { getIntake } from '@/lib/therapy-intake';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@/generated/prisma/client';
 
 const INTAKE_ELIGIBLE = new Set(['RECOMMENDED', 'RECOMMENDED_WITH_CONDITIONS']);
 
@@ -168,16 +168,22 @@ export async function POST(request: Request) {
                     });
                     if (debit.count === 0) throw new ValidationError('You have no session credits left.');
                 }
-                return tx.booking.create({
-                    data: {
-                        userId: user.id,
-                        teacherId,
-                        type: isTherapy ? 'THERAPY_SESSION' : 'CONSULTATION',
-                        status: 'CONFIRMED',
-                        date: when,
-                        notes: notes ?? null,
-                    },
-                });
+                try {
+                    return await tx.booking.create({
+                        data: {
+                            userId: user.id,
+                            teacherId,
+                            type: isTherapy ? 'THERAPY_SESSION' : 'CONSULTATION',
+                            status: 'CONFIRMED',
+                            date: when,
+                            notes: notes ?? null,
+                        },
+                    });
+                } catch (e) {
+                    // D1 has no rollback: hand the credit back if the slot was taken.
+                    if (isTherapy) await tx.user.update({ where: { id: user.id }, data: { credits: { increment: 1 } } });
+                    throw e;
+                }
             });
         } catch (e) {
             if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {

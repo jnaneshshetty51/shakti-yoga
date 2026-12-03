@@ -1,9 +1,10 @@
 import { prisma } from '../src/lib/prisma';
+import { withScriptDb } from './lib/db';
 import { PLANS, priceFor, regionFor } from '../src/lib/pricing';
 import { activatePlan, syncSubscriptionState, SubscriptionProviderConflictError } from '../src/lib/subscription';
 import { issueInvoiceForPayment, renderInvoicePdf } from '../src/lib/invoice';
 import { confirmAndActivate } from '../src/lib/checkoutConfirm';
-import { Role, PaymentStatus, SubscriptionStatus } from '@prisma/client';
+import { Role, PaymentStatus, SubscriptionStatus } from '../src/generated/prisma/client';
 import crypto from 'crypto';
 
 async function main() {
@@ -272,9 +273,8 @@ async function main() {
     console.log('\n🎉 ALL 15 RAZORPAY & BILLING CHECKS PASSED 100%!');
 }
 
-main()
+withScriptDb(main)
     .catch((err) => {
         console.error('Billing test failed:', err);
         process.exit(1);
-    })
-    .finally(() => prisma.$disconnect());
+    });

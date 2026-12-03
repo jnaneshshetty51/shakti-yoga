@@ -1,0 +1,31 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"main": "worker.ts",
+	"name": "shaktiyoga",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"services": [
+		{ "binding": "WORKER_SELF_REFERENCE", "service": "shaktiyoga" }
+	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "shaktiyoga",
+			// Fill in after: npx wrangler d1 create shaktiyoga
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "prisma/d1"
+		}
+	],
+	"r2_buckets": [
+		{ "binding": "MEDIA", "bucket_name": "shaktiyoga-media" },
+		{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "shaktiyoga-opennext-cache" }
+	],
+	"images": { "binding": "IMAGES" },
+	"observability": { "enabled": true },
+	// Scheduled jobs, dispatched in worker.ts (UTC).
+	"triggers": { "crons": ["*/5 * * * *", "30 0 * * *", "0 4 * * *"] }
+}

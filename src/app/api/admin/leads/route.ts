@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { prisma } from '@/lib/prisma';
-import { LeadSource, LeadStatus, Prisma } from '@prisma/client';
+import { LeadSource, LeadStatus, Prisma } from '@/generated/prisma/client';
 import { auditAs } from '@/lib/audit';
 import { offsetMinutesFor } from '@/lib/timezone';
 
@@ -75,9 +75,9 @@ export async function GET(request: Request) {
 
         if (search) {
             whereClause.OR = [
-                { name: { contains: search, mode: 'insensitive' } },
-                { email: { contains: search, mode: 'insensitive' } },
-                { phone: { contains: search, mode: 'insensitive' } },
+                { name: { contains: search } },
+                { email: { contains: search } },
+                { phone: { contains: search } },
             ];
         }
 
@@ -163,9 +163,9 @@ export async function POST(request: Request) {
 
         if (!confirmDuplicate) {
             const [existingUser, existingLead] = await Promise.all([
-                prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true, name: true, role: true } }),
+                prisma.user.findFirst({ where: { email: { equals: email } }, select: { id: true, name: true, role: true } }),
                 prisma.lead.findFirst({
-                    where: { email: { equals: email, mode: 'insensitive' } },
+                    where: { email: { equals: email } },
                     select: { id: true, name: true, status: true, createdAt: true },
                     orderBy: { createdAt: 'desc' },
                 }),

@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { Role } from '@prisma/client';
+import { Role } from '@/generated/prisma/client';
 import { PLANS } from '@/lib/pricing';
 import { getSessionBalance, type SessionBalance } from '@/lib/sessionCredits';
 import { hasLiveAccess, LIVE_ACCESS_STATUSES } from '@/lib/subscription';

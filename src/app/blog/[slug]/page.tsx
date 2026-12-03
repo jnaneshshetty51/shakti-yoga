@@ -9,24 +9,6 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import ShareButtons from "@/components/blog/ShareButtons";
 import type { Metadata } from "next";
 
-// Rendered once then served from cache, refreshed at most every 5 min.
-export const revalidate = 300;
-
-export const dynamicParams = true;
-
-export async function generateStaticParams() {
-    try {
-        const posts = await prisma.content.findMany({
-            where: { type: "ARTICLE", status: "PUBLISHED", access: "PUBLIC", slug: { not: null } },
-            select: { slug: true },
-        });
-        return posts.map((p) => ({ slug: p.slug as string }));
-    } catch {
-        // DB unavailable at build — fall back to fully on-demand ISR.
-        return [];
-    }
-}
-
 export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
     const { slug } = await props.params;
     try {
@@ -91,7 +73,7 @@ export default async function BlogPostPage(props: { params: Promise<{ slug: stri
         try {
             const matchingTeacher = await prisma.user.findFirst({
                 where: {
-                    name: { equals: post.author, mode: "insensitive" },
+                    name: { equals: post.author },
                     role: { in: ["TEACHER", "STAFF_ADMIN", "SUPER_ADMIN"] },
                 },
                 select: {

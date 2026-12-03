@@ -4,7 +4,7 @@ import { getSession } from '@/lib/auth';
 import { serializeContent, feedSortValue, toContentCategory, type FeedItem } from '@/lib/content';
 import { audienceWhere } from '@/lib/content-audience';
 import { publishScheduledContent } from '@/lib/content-schedule';
-import type { ContentCategory, ContentType, Prisma } from '@prisma/client';
+import type { ContentCategory, ContentType, Prisma } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
 
