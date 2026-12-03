@@ -34,6 +34,16 @@ export default function Navbar() {
         return () => window.removeEventListener("keydown", handleKeyDown);
     }, []);
 
+    // Close the drawer if the window grows to the desktop layout (which has no
+    // drawer) while it is open — otherwise the page stays scroll-locked behind
+    // an invisible menu. (Drawer links close it themselves on click.)
+    useEffect(() => {
+        const mq = window.matchMedia("(min-width: 1280px)");
+        const onChange = () => { if (mq.matches) setIsMenuOpen(false); };
+        mq.addEventListener("change", onChange);
+        return () => mq.removeEventListener("change", onChange);
+    }, []);
+
     const isActive = (href: string) => {
         if (href === "/") return pathname === "/";
         return pathname?.startsWith(href);
@@ -46,7 +56,7 @@ export default function Navbar() {
             <Link
                 href="/"
                 onClick={() => setIsMenuOpen(false)}
-                className="group flex items-center z-10"
+                className="group flex items-center z-10 min-w-0 shrink"
             >
                 <Image
                     src="/logo.png"
@@ -54,12 +64,12 @@ export default function Navbar() {
                     width={1200}
                     height={263}
                     priority
-                    className="h-9 sm:h-11 w-auto group-hover:opacity-85 transition-opacity"
+                    className="h-8 min-[360px]:h-9 sm:h-11 w-auto max-w-full group-hover:opacity-85 transition-opacity"
                 />
             </Link>
 
             {/* Desktop Navigation Links (Visible on xl screens: >= 1280px) */}
-            <div className="hidden xl:flex items-center gap-7 2xl:gap-8">
+            <div className="hidden xl:flex items-center gap-6 2xl:gap-8">
                 {[
                     { label: "Home", href: "/" },
                     { label: "Everyday Yoga", href: "/everyday-yoga" },
@@ -74,7 +84,7 @@ export default function Navbar() {
                         <Link
                             key={item.href}
                             href={item.href}
-                            className={`font-sans text-xs uppercase tracking-widest transition-colors py-1 relative ${
+                            className={`whitespace-nowrap font-sans text-xs uppercase tracking-widest transition-colors py-1 relative ${
                                 active
                                     ? "text-primary font-bold"
                                     : "text-text/80 hover:text-primary"
@@ -116,7 +126,7 @@ export default function Navbar() {
                         </Link>
                         <Link
                             href="/trial"
-                            className="px-5 py-2.5 bg-secondary text-white font-sans text-xs font-bold uppercase tracking-widest rounded-xl hover:bg-primary transition-all duration-200 shadow-sm hover:shadow-md active:scale-95"
+                            className="whitespace-nowrap px-5 py-2.5 bg-secondary text-white font-sans text-xs font-bold uppercase tracking-widest rounded-xl hover:bg-primary transition-all duration-200 shadow-sm hover:shadow-md active:scale-95"
                         >
                             Free Trial Class
                         </Link>
@@ -143,7 +153,7 @@ export default function Navbar() {
                         </Link>
                         <Link
                             href="/trial"
-                            className="px-4 py-2 rounded-xl bg-secondary text-white text-xs font-bold uppercase tracking-widest hover:bg-primary transition-colors shadow-sm"
+                            className="whitespace-nowrap px-4 py-2 rounded-xl bg-secondary text-white text-xs font-bold uppercase tracking-widest hover:bg-primary transition-colors shadow-sm"
                         >
                             Free Trial
                         </Link>
@@ -153,6 +163,8 @@ export default function Navbar() {
                 {/* Tablet Menu Trigger Button */}
                 <button
                     onClick={() => setIsMenuOpen(true)}
+                    aria-expanded={isMenuOpen}
+                    aria-controls="site-menu"
                     className="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-primary/20 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-bold uppercase tracking-widest transition-all duration-200 active:scale-95"
                     aria-label="Open navigation menu"
                 >
@@ -162,11 +174,11 @@ export default function Navbar() {
             </div>
 
             {/* Mobile Bar Controls (Visible on screens < 768px) */}
-            <div className="flex md:hidden items-center gap-2">
+            <div className="flex md:hidden items-center gap-1 min-[360px]:gap-2 shrink-0">
                 {!user && (
                     <Link
                         href="/trial"
-                        className="px-3 py-1.5 rounded-full bg-secondary text-white text-[11px] font-bold uppercase tracking-wider shadow-sm"
+                        className="whitespace-nowrap px-2.5 min-[360px]:px-3 py-1.5 rounded-full bg-secondary text-white text-[10px] min-[360px]:text-[11px] font-bold uppercase tracking-wide min-[360px]:tracking-wider shadow-sm"
                     >
                         Free Trial
                     </Link>
@@ -176,6 +188,8 @@ export default function Navbar() {
                     className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-primary rounded-lg active:bg-primary/10 transition-colors touch-manipulation cursor-pointer"
                     onClick={() => setIsMenuOpen((prev) => !prev)}
                     aria-label="Open menu"
+                    aria-expanded={isMenuOpen}
+                    aria-controls="site-menu"
                 >
                     <LuMenu className="w-6 h-6" />
                 </button>
@@ -193,15 +207,17 @@ export default function Navbar() {
 
         {/* Slide-out Sheet (Full width on phone, 420px elegant right drawer on tablet) */}
         <div
-            className={`fixed inset-y-0 right-0 w-full sm:max-w-md bg-[#FAF8F5] z-[101] shadow-2xl border-l border-primary/15 flex flex-col p-6 sm:p-8 overflow-y-auto transform transition-transform duration-300 ease-out ${
-                isMenuOpen ? "translate-x-0" : "translate-x-full pointer-events-none"
+            id="site-menu"
+            className={`fixed top-0 right-0 h-[100dvh] w-full sm:max-w-md bg-[#FAF8F5] z-[101] shadow-2xl border-l border-primary/15 flex flex-col px-5 pb-6 sm:px-8 sm:pb-8 overflow-y-auto overscroll-contain transform transition-[transform,visibility] duration-300 ease-out ${
+                isMenuOpen ? "translate-x-0 visible" : "translate-x-full invisible pointer-events-none"
             }`}
             aria-modal="true"
+            aria-label="Site menu"
             role="dialog"
         >
                 {/* Drawer Header */}
-                <div className="flex items-center justify-between pb-5 border-b border-primary/10">
-                    <div>
+                <div className="sticky top-0 z-10 -mx-5 sm:-mx-8 px-5 sm:px-8 pt-5 sm:pt-8 pb-4 bg-[#FAF8F5] flex items-center justify-between gap-3 border-b border-primary/10">
+                    <div className="min-w-0">
                         <span className="font-serif text-2xl font-bold text-primary tracking-wide block">
                             Shakti Yoga
                         </span>
@@ -211,7 +227,7 @@ export default function Navbar() {
                     </div>
                     <button
                         onClick={() => setIsMenuOpen(false)}
-                        className="w-10 h-10 rounded-full bg-primary/5 hover:bg-primary/10 text-primary flex items-center justify-center transition-colors"
+                        className="w-11 h-11 shrink-0 rounded-full bg-primary/5 hover:bg-primary/10 text-primary flex items-center justify-center transition-colors"
                         aria-label="Close menu"
                     >
                         <LuX className="w-5 h-5" />
@@ -223,12 +239,12 @@ export default function Navbar() {
                     {isLoading ? null : user ? (
                         <div className="space-y-2">
                             <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2.5">
-                                    <div className="w-8 h-8 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                    <div className="w-8 h-8 shrink-0 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center">
                                         {user.name ? user.name[0].toUpperCase() : "U"}
                                     </div>
-                                    <div>
-                                        <p className="text-xs font-bold text-text truncate max-w-[150px]">{user.name || "Member"}</p>
+                                    <div className="min-w-0">
+                                        <p className="text-xs font-bold text-text truncate">{user.name || "Member"}</p>
                                         <p className="text-[10px] text-secondary font-semibold uppercase tracking-wider">
                                             {user.role === "admin" ? "Admin" : user.role === "member_therapy" ? "1:1 Therapy" : "Member"}
                                         </p>
@@ -239,7 +255,7 @@ export default function Navbar() {
                                         setIsMenuOpen(false);
                                         logout();
                                     }}
-                                    className="text-[11px] font-bold text-red-600 uppercase tracking-wider flex items-center gap-1 hover:underline"
+                                    className="shrink-0 text-[11px] font-bold text-red-600 uppercase tracking-wider flex items-center gap-1 hover:underline"
                                 >
                                     <LuLogOut className="text-xs" /> Logout
                                 </button>
@@ -254,7 +270,7 @@ export default function Navbar() {
                         </div>
                     ) : (
                         <div className="space-y-3">
-                            <div className="flex items-center justify-between">
+                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                                 <span className="text-xs font-serif font-bold text-text">New to Shakti Yoga?</span>
                                 <Link
                                     href="/login"
@@ -267,7 +283,7 @@ export default function Navbar() {
                             <Link
                                 href="/trial"
                                 onClick={() => setIsMenuOpen(false)}
-                                className="block w-full py-3 text-center rounded-xl bg-secondary text-white text-xs font-bold uppercase tracking-widest hover:bg-primary transition-colors shadow-sm"
+                                className="block w-full py-3 px-3 text-center rounded-xl bg-secondary text-white text-xs font-bold uppercase tracking-wider sm:tracking-widest hover:bg-primary transition-colors shadow-sm"
                             >
                                 Book Free Live Trial Class ✦
                             </Link>
@@ -321,6 +337,7 @@ export default function Navbar() {
                                 { label: "Corporate Wellness", href: "/corporate", desc: "Desk recovery & vitality for global teams" },
                                 { label: "About Shakti Yoga", href: "/about", desc: "Ancient roots, philosophy, and Acharya Swasthik" },
                                 { label: "The Journal (Blog)", href: "/blog", desc: "Asana science, pranayama, and healing articles" },
+                                { label: "Contact Us", href: "/contact", desc: "Questions, batch timings & support" },
                             ].map((item) => (
                                 <Link
                                     key={item.href}
@@ -349,7 +366,7 @@ export default function Navbar() {
                         href="https://wa.me/917760222478?text=Hello%20Shakti%20Yoga%20Kendra,%20I%20would%20like%20to%20know%20more%20about%20your%20classes."
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center justify-center gap-2.5 w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-sans text-xs font-bold uppercase tracking-widest transition-all shadow-md active:scale-95"
+                        className="flex items-center justify-center gap-2.5 w-full py-3 px-4 text-center rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-sans text-xs font-bold uppercase tracking-widest transition-all shadow-md active:scale-95"
                     >
                         <LuPhoneCall className="text-sm" />
                         <span>Chat on WhatsApp Sangha</span>
