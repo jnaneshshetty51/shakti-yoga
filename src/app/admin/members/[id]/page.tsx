@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { LuArrowLeft, LuClock, LuCalendar, LuSparkles } from "react-icons/lu";
+import { LuArrowLeft, } from "react-icons/lu";
 import { PageHeader, PageLoading, Card, Badge, StatusBadge, Button, useConfirmDialog } from "@/components/admin/ui";
 import EntityFormModal, { type EntityValues } from "@/components/admin/EntityFormModal";
 import { MeasurementsPanel } from "@/components/admin/MeasurementsPanel";

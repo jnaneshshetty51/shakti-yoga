@@ -49,4 +49,4 @@ npx tsx prisma/seed.ts
   every run.
 - Passwords are hashed with bcryptjs.
 - Subscriptions are created for MEMBER_EVERYDAY (₹2,000), MEMBER_THERAPY (₹5,000,
-  with 4 session credits) and TRIAL (₹0, 1 credit), matching `src/lib/pricing.ts`.
+  with 4 session credits) and TRIAL (₹0, 1 live group class, 0 consultation credits), matching `src/lib/pricing.ts`.

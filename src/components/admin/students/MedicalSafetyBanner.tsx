@@ -5,11 +5,8 @@ import {
     LuTriangleAlert,
     LuHeartPulse,
     LuPhone,
-    LuChevronDown,
-    LuChevronUp,
     LuCircleCheck,
     LuFileText,
-    LuUser,
     LuStethoscope,
     LuX
 } from "react-icons/lu";

@@ -63,7 +63,7 @@ async function main() {
     if (!trialUser?.trialStartedAt) throw new Error('trialStartedAt was not set on trial activation');
     if (trialUser.role !== 'TRIAL') throw new Error(`Expected role TRIAL, got ${trialUser.role}`);
     if (trialUser.subscription?.status !== 'TRIAL') throw new Error('Subscription status should be TRIAL');
-    if (trialUser.credits !== 1) throw new Error('Trial user should get 1 consultation credit');
+    if (trialUser.credits !== PLANS.trial.credits) throw new Error(`Trial user should get ${PLANS.trial.credits} consultation credits, got ${trialUser.credits}`);
     console.log(`✓ Free trial activated: role=${trialUser.role}, trialStartedAt=${trialUser.trialStartedAt.toISOString()}, credits=${trialUser.credits}`);
 
     // Verify class access during trial

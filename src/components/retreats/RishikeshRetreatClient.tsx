@@ -5,27 +5,17 @@ import Image from "next/image";
 import Link from "next/link";
 import {
     LuCalendar,
-    LuClock,
     LuUsers,
     LuMapPin,
     LuCheck,
     LuX,
     LuSparkles,
-    LuArrowRight,
     LuHeart,
     LuCompass,
-    LuSun,
-    LuShieldCheck,
     LuChevronDown,
-    LuPlane,
     LuDownload,
-    LuMessageCircle,
-    LuBookOpen,
-    LuCoffee,
-    LuMoon,
     LuActivity,
-    LuAward
-} from "react-icons/lu";
+    } from "react-icons/lu";
 import RishikeshBookingModal from "./RishikeshBookingModal";
 import RishikeshGuideModal from "./RishikeshGuideModal";
 

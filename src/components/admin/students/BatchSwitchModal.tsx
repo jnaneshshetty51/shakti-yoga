@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LuClock, LuUsers, LuCheck, LuX, LuCalendar, LuSparkles } from "react-icons/lu";
+import { LuClock, LuUsers, LuCheck, LuX, LuCalendar, } from "react-icons/lu";
 import { useToast } from "@/components/admin/Toast";
 
 export type BatchOption = {

@@ -8,7 +8,6 @@ import {
     LuUser, 
     LuHeart, 
     LuPlane, 
-    LuCreditCard, 
     LuSparkles, 
     LuArrowRight, 
     LuArrowLeft,
@@ -78,7 +77,7 @@ export default function RishikeshBookingModal({
             return;
         }
 
-        setStep((prev) => (prev + 1) as any);
+        setStep((prev) => (prev + 1) as 1 | 2 | 3 | 4 | 5);
     };
 
     const handleSubmit = async () => {
@@ -98,8 +97,8 @@ export default function RishikeshBookingModal({
             }
 
             setStep(5);
-        } catch (err: any) {
-            setErrorMsg(err.message || "An unexpected error occurred. Please try again.");
+        } catch (err) {
+            setErrorMsg(err instanceof Error && err.message ? err.message : "An unexpected error occurred. Please try again.");
         } finally {
             setIsSubmitting(false);
         }
@@ -476,7 +475,7 @@ export default function RishikeshBookingModal({
                             {step > 1 ? (
                                 <button
                                     type="button"
-                                    onClick={() => setStep((prev) => (prev - 1) as any)}
+                                    onClick={() => setStep((prev) => (prev - 1) as 1 | 2 | 3 | 4 | 5)}
                                     className="px-4 py-2.5 rounded-xl border border-gray-200 text-xs font-bold uppercase tracking-wider text-gray-600 hover:bg-gray-50 flex items-center gap-1.5"
                                 >
                                     <LuArrowLeft className="w-3.5 h-3.5" /> Back

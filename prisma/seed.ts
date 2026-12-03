@@ -304,7 +304,7 @@ async function main() {
       email: 'trial@shaktiyoga.com',
       passwordHash: hashedPassword,
       role: Role.TRIAL,
-      credits: 1,
+      credits: 0,
       phone: '+1234567895',
       country: 'USA',
       timezone: 'America/Chicago',

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { LuX, LuDownload, LuCheck, LuBookOpen, LuSparkles } from "react-icons/lu";
+import { LuX, LuDownload, LuCheck, LuBookOpen, } from "react-icons/lu";
 
 interface RishikeshGuideModalProps {
     isOpen: boolean;
@@ -38,8 +38,8 @@ export default function RishikeshGuideModal({ isOpen, onClose }: RishikeshGuideM
             }
 
             setSuccess(true);
-        } catch (err: any) {
-            setErrorMsg(err.message || "An error occurred. Please try again.");
+        } catch (err) {
+            setErrorMsg(err instanceof Error && err.message ? err.message : "An error occurred. Please try again.");
         } finally {
             setLoading(false);
         }

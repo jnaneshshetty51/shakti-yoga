@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-auth';
 
@@ -77,7 +78,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
                 action: 'student.batch.switch',
                 entity: 'User',
                 entityId: id,
-                ...(previous?.after ? { before: previous.after as any } : {}),
+                ...(previous?.after ? { before: previous.after as Prisma.InputJsonValue } : {}),
                 after: {
                     batchId: targetBatch.id,
                     batchName: targetBatch.name,

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { LuPlus, LuArrowLeft, LuArrowRight } from "react-icons/lu";
+import { LuPlus, } from "react-icons/lu";
 
 export type KanbanColumn<TId extends string = string> = {
     id: TId;

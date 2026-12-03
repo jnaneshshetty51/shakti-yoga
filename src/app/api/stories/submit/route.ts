@@ -23,12 +23,16 @@ export async function POST(request: Request) {
         );
     }
 
-    const body = await request.json();
-    const { quote, rating, imageUrl, videoUrl } = body as {
+    let body: unknown;
+    try {
+        body = await request.json();
+    } catch {
+        return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 });
+    }
+    const { quote, rating, imageUrl } = (body ?? {}) as {
         quote?: string;
         rating?: number;
         imageUrl?: string;
-        videoUrl?: string;
     };
 
     if (!quote || typeof quote !== 'string' || quote.trim().length < 10) {

@@ -20,7 +20,6 @@ export default function HabitsCard() {
         const res = await fetch("/api/me/habits", { cache: "no-store" });
         if (res.ok) setData(await res.json());
     }, []);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- standard fetch-on-mount
     useEffect(() => { load(); }, [load]);
 
     const save = async (kind: Habit["kind"], value: number) => {
