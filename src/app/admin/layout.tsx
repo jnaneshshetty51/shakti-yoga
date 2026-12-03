@@ -202,7 +202,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                                     </button>
 
                                     {/* Everywhere Student Dropdown */}
-                                    <div className="shrink-0">
+                                    {/* On phones it lives in the side menu, so search keeps room */}
+                                    <div className="shrink-0 hidden sm:block">
                                         <GlobalStudentSelector />
                                     </div>
 
