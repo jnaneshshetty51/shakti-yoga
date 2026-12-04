@@ -1,3 +1,5 @@
+> **Superseded:** the site now runs on Cloudflare Workers + D1 + R2. Follow [deploy/CLOUDFLARE.md](deploy/CLOUDFLARE.md). This VPS guide is kept only for the old server.
+
 # Production deploy — backend hardening + 9 pending migrations
 
 **Status:** verified locally — `next build` and `tsc --noEmit` both green, `prisma

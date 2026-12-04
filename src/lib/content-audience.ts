@@ -18,16 +18,20 @@ const TIER_BY_ROLE: Partial<Record<Role, string>> = {
 };
 
 /**
- * Ids of Content rows whose JSON-array column (tags / audience) holds `value`.
+ * The distinct `audience` arrays that include `tier`, for an `equals` filter.
  * SQLite has no list columns and Prisma can't filter inside a JSON array, so
- * this uses json_each; callers filter with `{ id: { in: ids } }`.
+ * this finds them with json_each. Filtering on the arrays (subsets of the five
+ * plan tiers) rather than on matching Content ids keeps the bound-parameter
+ * count small: D1 rejects statements with more than 100. `equals` compares
+ * the stored JSON text, which is compact everywhere (Prisma and
+ * scripts/pg-dump-to-d1.py both write it without spaces).
  */
-export async function contentIdsWithListValue(column: 'tags' | 'audience', value: string): Promise<string[]> {
+export async function audienceArraysWith(tier: string): Promise<string[][]> {
     const { results } = await getDb()
-        .prepare(`SELECT c."id" FROM "Content" c, json_each(c."${column}") j WHERE j.value = ?`)
-        .bind(value)
-        .all<{ id: string }>();
-    return results.map((r) => r.id);
+        .prepare('SELECT DISTINCT c."audience" AS a FROM "Content" c, json_each(c."audience") j WHERE j.value = ?')
+        .bind(tier)
+        .all<{ a: string }>();
+    return results.map((r) => JSON.parse(r.a) as string[]);
 }
 
 export const PLAN_TIERS = ['starter', 'everyday', 'family', 'therapy', 'trial'];
@@ -73,13 +77,13 @@ export async function audienceWhere(userId: string | null): Promise<Prisma.Conte
     };
 
     const tier = await memberTier(userId);
-    const tierIds = tier ? await contentIdsWithListValue('audience', tier) : [];
+    const tierAudiences = tier ? await audienceArraysWith(tier) : [];
     const accessOk: Prisma.ContentWhereInput = {
         OR: [
             { access: 'PUBLIC' },
             ...(userId ? [{ access: 'ACCOUNT_REQUIRED' as const }] : []),
             ...(tier
-                ? [{ access: 'MEMBERSHIP_REQUIRED' as const, OR: [{ audience: { equals: [] } }, { id: { in: tierIds } }] }]
+                ? [{ access: 'MEMBERSHIP_REQUIRED' as const, OR: [{ audience: { equals: [] } }, ...tierAudiences.map((a) => ({ audience: { equals: a } }))] }]
                 : []),
             ...(tier === 'therapy' ? [{ access: 'THERAPY_ONLY' as const }] : []),
         ],

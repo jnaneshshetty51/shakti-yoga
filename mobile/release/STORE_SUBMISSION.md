@@ -31,14 +31,16 @@ These values are secrets, so they must be added by you:
 Without the RevenueCat keys the Subscribe screen shows "Plans are unavailable"
 and App Review will reject the app (no way to subscribe).
 
-**Server keys** — easiest: on the server run `cd /var/www/shaktiyoga && ./deploy/set-production-env.sh`
-(prompts for each missing key with hidden input, backs up the env files, reloads the app). The keys:
+**Server keys** — the site runs on Cloudflare Workers (see `deploy/CLOUDFLARE.md`).
+Set each secret from the repo root with `npx wrangler secret put NAME` (it
+prompts with hidden input); plain values (`APPLE_TEAM_ID`, `EMAIL_FROM`, …)
+go in `wrangler.jsonc` under `"vars"`. The keys:
 - `REVENUECAT_WEBHOOK_SECRET` — same value you type into RevenueCat → Integrations → Webhooks → Authorization header. Webhook URL: `https://shaktiyoga.in/api/webhooks/revenuecat`. **Without it, in-app purchases never activate the membership on the website (no sync).**
 - `APPLE_TEAM_ID` (10 characters, Apple Developer → Membership) — enables `https://shaktiyoga.in/.well-known/apple-app-site-association` so links open in the app.
 - `ANDROID_SHA256_CERT_FINGERPRINTS` — Play Console → Setup → App signing → SHA-256 of the *app signing key* — enables Android App Links.
 - `RESEND_API_KEY` + `EMAIL_FROM="Shakti Yoga Kendra <hello@shaktiyoga.in>"` — emails (receipts, reminders, form confirmations).
 - `EXPO_ACCESS_TOKEN` — only if you turn on "Enhanced push security" in Expo.
-- Also missing today on the server (website, not the app): `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `NEXT_PUBLIC_RAZORPAY_KEY_ID`, `CRON_SECRET`, `REDIS_URL`.
+- Website payments and scheduled jobs: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `CRON_SECRET` (secrets) and `NEXT_PUBLIC_RAZORPAY_KEY_ID` (in `.env.production` before `npm run deploy`).
 
 **RevenueCat products** (App Store Connect + Play Console → RevenueCat
 "current" offering). Prices must match the website:

@@ -135,6 +135,9 @@ export async function applyAttendance(
 ): Promise<{ confirmed: number }> {
     if (decisions.length === 0) return { confirmed: 0 };
 
+    // Not atomic on D1. Each decision re-reads its attendance row and ledger
+    // entries, so re-running after a partial failure completes it without a
+    // second debit; callers recount attendanceCount afterwards.
     return prisma.$transaction(async (tx) => {
         let confirmed = 0;
 

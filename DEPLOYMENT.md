@@ -1,3 +1,5 @@
+> **Superseded:** the site now runs on Cloudflare Workers + D1 + R2. Follow [deploy/CLOUDFLARE.md](deploy/CLOUDFLARE.md). This VPS guide is kept only for the old server.
+
 # Deployment Guide for Hostinger VPS
 
 This guide will help you deploy the Shakti Yoga application to your Hostinger VPS with PostgreSQL and MinIO.

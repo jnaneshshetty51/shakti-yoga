@@ -302,10 +302,19 @@ export async function reverseReferral(referralId: string, adminId: string, admin
         data: { status: ReferralStatus.REVERSED, reversedAt: new Date() },
     });
     if (claimed.count === 0) return { ok: false, error: 'Only a successful (rewarded) referral can be reversed.' };
-    await prisma.user.update({
-        where: { id: ref.referrerId },
-        data: { referralCreditBalance: { decrement: ref.rewardAmount } },
-    });
+    try {
+        await prisma.user.update({
+            where: { id: ref.referrerId },
+            data: { referralCreditBalance: { decrement: ref.rewardAmount } },
+        });
+    } catch (e) {
+        // D1 has no rollback: undo the claim so the reversal can be retried.
+        await prisma.referral.update({
+            where: { id: referralId },
+            data: { status: ReferralStatus.SUCCESSFUL, reversedAt: null },
+        }).catch((undoErr) => console.error('[referral] could not undo reversal claim', referralId, undoErr));
+        throw e;
+    }
 
     await recordAudit({
         actorId: adminId,

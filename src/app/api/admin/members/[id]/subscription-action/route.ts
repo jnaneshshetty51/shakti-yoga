@@ -1,25 +1,34 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-auth';
-import { SubscriptionStatus, PlanType, Role, Prisma } from '@/generated/prisma/client';
+import { SubscriptionStatus, PlanType, Role, Prisma, type Subscription } from '@/generated/prisma/client';
 
 /**
- * RESUME/EXTEND read renewalDate then write it back — a classic lost-update race under
- * concurrent calls for the same subscription. Serializable isolation makes Postgres abort
- * the loser instead of silently overwriting; retry it once since it's a genuine conflict,
- * not a bug.
+ * RESUME/EXTEND read renewalDate then write it back — a lost-update race when two
+ * admins act on the same subscription at once. D1 has no transaction isolation, so
+ * each write only applies if renewalDate/pausedAt are still what was read; on a
+ * clash it re-reads once, then gives up with SubscriptionConflict (409).
  */
-async function withSerializableRetry<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-    for (let attempt = 0; ; attempt++) {
-        try {
-            return await prisma.$transaction(fn, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-        } catch (err) {
-            const isSerializationFailure = err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2034';
-            if (isSerializationFailure && attempt < 1) continue;
-            throw err;
-        }
+class SubscriptionConflict extends Error {}
+
+async function updateIfUnchanged(
+    id: string,
+    next: (fresh: Subscription) => Prisma.SubscriptionUpdateManyMutationInput,
+) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const fresh = await prisma.subscription.findUniqueOrThrow({ where: { id } });
+        const data = next(fresh);
+        const { count } = await prisma.subscription.updateMany({
+            where: { id, renewalDate: fresh.renewalDate, pausedAt: fresh.pausedAt },
+            data,
+        });
+        if (count === 1) return { fresh, updated: await prisma.subscription.findUniqueOrThrow({ where: { id } }) };
     }
+    throw new SubscriptionConflict();
 }
+
+const conflict = () =>
+    NextResponse.json({ error: 'This subscription was just changed by someone else. Reload and try again.' }, { status: 409 });
 
 export const dynamic = 'force-dynamic';
 
@@ -72,37 +81,33 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     }
 
     if (action === 'RESUME') {
-        const updated = await withSerializableRetry(async (tx) => {
-            const fresh = await tx.subscription.findUniqueOrThrow({ where: { id: sub!.id } });
-            const newRenewal = new Date(fresh.renewalDate);
-            if (fresh.pausedAt) {
-                const pausedDurationMs = Date.now() - new Date(fresh.pausedAt).getTime();
-                const pausedDays = Math.max(1, Math.round(pausedDurationMs / (1000 * 60 * 60 * 24)));
-                newRenewal.setDate(newRenewal.getDate() + pausedDays);
-            }
-
-            const result = await tx.subscription.update({
-                where: { id: fresh.id },
-                data: {
-                    pausedAt: null,
-                    status: SubscriptionStatus.ACTIVE,
-                    renewalDate: newRenewal,
-                },
+        let res;
+        try {
+            res = await updateIfUnchanged(sub!.id, (fresh) => {
+                const newRenewal = new Date(fresh.renewalDate);
+                if (fresh.pausedAt) {
+                    const pausedDurationMs = Date.now() - new Date(fresh.pausedAt).getTime();
+                    const pausedDays = Math.max(1, Math.round(pausedDurationMs / (1000 * 60 * 60 * 24)));
+                    newRenewal.setDate(newRenewal.getDate() + pausedDays);
+                }
+                return { pausedAt: null, status: SubscriptionStatus.ACTIVE, renewalDate: newRenewal };
             });
+        } catch (e) {
+            if (e instanceof SubscriptionConflict) return conflict();
+            throw e;
+        }
+        const { fresh, updated } = res;
 
-            await tx.auditLog.create({
-                data: {
-                    actorId: admin.id,
-                    actorEmail: admin.email,
-                    action: 'subscription.resume',
-                    entity: 'Subscription',
-                    entityId: fresh.id,
-                    before: { status: fresh.status, renewalDate: fresh.renewalDate },
-                    after: { status: 'ACTIVE', renewalDate: newRenewal.toISOString(), reason: reason || 'Member unfreeze' },
-                },
-            });
-
-            return result;
+        await prisma.auditLog.create({
+            data: {
+                actorId: admin.id,
+                actorEmail: admin.email,
+                action: 'subscription.resume',
+                entity: 'Subscription',
+                entityId: fresh.id,
+                before: { status: fresh.status, renewalDate: fresh.renewalDate },
+                after: { status: 'ACTIVE', renewalDate: updated.renewalDate.toISOString(), reason: reason || 'Member unfreeze' },
+            },
         });
 
         return NextResponse.json({ success: true, subscription: updated });
@@ -114,33 +119,29 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
             return NextResponse.json({ error: 'Valid number of extension days required' }, { status: 400 });
         }
 
-        const updated = await withSerializableRetry(async (tx) => {
-            const fresh = await tx.subscription.findUniqueOrThrow({ where: { id: sub!.id } });
-            const currentRenewal = new Date(fresh.renewalDate);
-            const newRenewal = new Date(currentRenewal);
-            newRenewal.setDate(newRenewal.getDate() + addDays);
-
-            const result = await tx.subscription.update({
-                where: { id: fresh.id },
-                data: {
-                    renewalDate: newRenewal,
-                    status: SubscriptionStatus.ACTIVE,
-                },
+        let res;
+        try {
+            res = await updateIfUnchanged(sub!.id, (fresh) => {
+                const newRenewal = new Date(fresh.renewalDate);
+                newRenewal.setDate(newRenewal.getDate() + addDays);
+                return { renewalDate: newRenewal, status: SubscriptionStatus.ACTIVE };
             });
+        } catch (e) {
+            if (e instanceof SubscriptionConflict) return conflict();
+            throw e;
+        }
+        const { fresh, updated } = res;
 
-            await tx.auditLog.create({
-                data: {
-                    actorId: admin.id,
-                    actorEmail: admin.email,
-                    action: 'subscription.extend',
-                    entity: 'Subscription',
-                    entityId: fresh.id,
-                    before: { renewalDate: currentRenewal.toISOString() },
-                    after: { renewalDate: newRenewal.toISOString(), addedDays: addDays, reason: reason || 'Validity grant' },
-                },
-            });
-
-            return result;
+        await prisma.auditLog.create({
+            data: {
+                actorId: admin.id,
+                actorEmail: admin.email,
+                action: 'subscription.extend',
+                entity: 'Subscription',
+                entityId: fresh.id,
+                before: { renewalDate: fresh.renewalDate.toISOString() },
+                after: { renewalDate: updated.renewalDate.toISOString(), addedDays: addDays, reason: reason || 'Validity grant' },
+            },
         });
 
         return NextResponse.json({ success: true, subscription: updated });

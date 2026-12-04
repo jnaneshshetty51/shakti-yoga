@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { readMinutes, CATEGORY_LABEL } from "@/lib/content";
 import { publishScheduledContent } from "@/lib/content-schedule";
-import { contentIdsWithListValue } from "@/lib/content-audience";
 import type { ContentCategory } from "@/generated/prisma/client";
 
 export const metadata: Metadata = {
@@ -40,10 +39,10 @@ export default async function BlogPage(props: { searchParams: Promise<{ category
                 where: {
                     type: "ARTICLE", status: "PUBLISHED", access: "PUBLIC",
                     ...(activeCategory ? { category: activeCategory } : {}),
-                    ...(tag ? { id: { in: await contentIdsWithListValue("tags", tag) } } : {}),
                 },
                 orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-            }),
+            // Tags are a JSON array on D1: filter here (the page lists every match anyway).
+            }).then((rows) => (tag ? rows.filter((r) => r.tags.includes(tag)) : rows)),
             prisma.content
                 .findMany({ where: { type: "ARTICLE", status: "PUBLISHED", access: "PUBLIC" }, select: { category: true }, distinct: ["category"] })
                 .then((rows) => rows.map((r) => r.category)),
