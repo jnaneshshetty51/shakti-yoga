@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { getDb, prisma } from '@/lib/prisma';
 
 const DEFAULTS = {
@@ -14,8 +15,8 @@ const DEFAULTS = {
 export type SettingKey = keyof typeof DEFAULTS;
 
 export async function getSetting(key: SettingKey): Promise<string> {
-    const row = await prisma.setting.findUnique({ where: { key } });
-    return row?.value ?? DEFAULTS[key];
+    const value = await getDb().prepare('SELECT value FROM Setting WHERE key = ?').bind(key).first<string>('value');
+    return value ?? DEFAULTS[key];
 }
 
 export async function getSettingNumber(key: SettingKey): Promise<number> {
@@ -49,11 +50,11 @@ export interface SocialLinks {
     whatsapp: string;
 }
 
-export async function getSocialLinks(): Promise<SocialLinks> {
+export const getSocialLinks = cache(async (): Promise<SocialLinks> => {
     const keys = ['social_instagram_url', 'social_youtube_url', 'social_facebook_url', 'social_whatsapp_url'] as const;
     const { results } = await getDb().prepare('SELECT key, value FROM Setting WHERE key IN (?, ?, ?, ?)')
         .bind(...keys).all<{ key: string; value: string }>();
     const values = new Map(results.map(row => [row.key, row.value]));
     const [instagram, youtube, facebook, whatsapp] = keys.map(key => values.get(key) ?? DEFAULTS[key]);
     return { instagram, youtube, facebook, whatsapp };
-}
+});

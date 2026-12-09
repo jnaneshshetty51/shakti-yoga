@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/prisma';
+import { getDb, prisma } from '@/lib/prisma';
 
 export interface AboutPageContent {
     header_title: string;
@@ -104,11 +104,10 @@ export type CmsKey = keyof typeof CMS_DEFAULTS;
 
 export async function getCmsValues<T extends object>(prefix: string, defaultObj: T): Promise<T> {
     try {
-        const rows = await prisma.setting.findMany({
-            where: {
-                key: { startsWith: `page_${prefix}_` },
-            },
-        });
+        const keys = Object.keys(defaultObj).map(field => `page_${prefix}_${field}`);
+        const placeholders = keys.map(() => '?').join(', ');
+        const { results: rows } = await getDb().prepare(`SELECT key, value FROM Setting WHERE key IN (${placeholders})`)
+            .bind(...keys).all<{ key: string; value: string }>();
         const result: Record<string, string> = { ...(defaultObj as unknown as Record<string, string>) };
         for (const row of rows) {
             const field = row.key.replace(`page_${prefix}_`, '');

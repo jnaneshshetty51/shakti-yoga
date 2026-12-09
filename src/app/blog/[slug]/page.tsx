@@ -1,3 +1,4 @@
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -11,12 +12,38 @@ import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
 
+const getPublicArticle = cache(async (slug: string) => {
+    // Safety net if the scheduled-publish cron isn't installed (see
+    // CONTENT_PLATFORM_PLAN.md) — must run before the lookup below, or a
+    // just-due scheduled post 404s instead of publishing.
+    await publishScheduledContent().catch(() => {});
+    return prisma.content.findFirst({
+        where: { type: "ARTICLE", slug, status: "PUBLISHED", access: "PUBLIC" },
+        include: {
+            createdBy: {
+                select: {
+                    id: true,
+                    name: true,
+                    avatarUrl: true,
+                    role: true,
+                    staffProfile: {
+                        select: {
+                            title: true,
+                            bio: true,
+                            specialties: true,
+                        },
+                    },
+                },
+            },
+        },
+    });
+});
+
 export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
     const { slug } = await props.params;
     try {
-        await publishScheduledContent().catch(() => {});
-        const post = await prisma.content.findFirst({ where: { type: "ARTICLE", slug } });
-        if (!post || post.status !== "PUBLISHED" || post.access !== "PUBLIC") return {};
+        const post = await getPublicArticle(slug);
+        if (!post) return {};
         const description = post.metaDescription ?? post.excerpt ?? (post.body ?? "").slice(0, 155);
         return {
             title: post.metaTitle ?? post.title,
@@ -39,32 +66,9 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
 
 export default async function BlogPostPage(props: { params: Promise<{ slug: string }> }) {
     const params = await props.params;
-    // Safety net if the scheduled-publish cron isn't installed (see
-    // CONTENT_PLATFORM_PLAN.md) — must run before the lookup below, or a
-    // just-due scheduled post 404s instead of publishing.
-    await publishScheduledContent().catch(() => {});
-    const post = await prisma.content.findFirst({
-        where: { type: "ARTICLE", slug: params.slug },
-        include: {
-            createdBy: {
-                select: {
-                    id: true,
-                    name: true,
-                    avatarUrl: true,
-                    role: true,
-                    staffProfile: {
-                        select: {
-                            title: true,
-                            bio: true,
-                            specialties: true,
-                        },
-                    },
-                },
-            },
-        },
-    });
+    const post = await getPublicArticle(params.slug);
 
-    if (!post || post.status !== "PUBLISHED" || post.access !== "PUBLIC") {
+    if (!post) {
         notFound();
     }
 
