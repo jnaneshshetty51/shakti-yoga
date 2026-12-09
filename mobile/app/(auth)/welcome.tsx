@@ -22,7 +22,7 @@ export default function WelcomeScreen() {
         <Link href="/(auth)/login" asChild>
           <Button variant="outline">Login</Button>
         </Link>
-        <Link href="/(tabs)" asChild>
+        <Link href="/info/everyday" asChild>
           <Button variant="ghost">Explore Shakti</Button>
         </Link>
       </View>

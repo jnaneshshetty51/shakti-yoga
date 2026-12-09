@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/prisma';
+import { getDb, prisma } from '@/lib/prisma';
 
 const DEFAULTS = {
     referral_referrer_reward: '500', // ₹ credited to the referrer on a qualifying payment
@@ -50,11 +50,10 @@ export interface SocialLinks {
 }
 
 export async function getSocialLinks(): Promise<SocialLinks> {
-    const [instagram, youtube, facebook, whatsapp] = await Promise.all([
-        getSetting('social_instagram_url'),
-        getSetting('social_youtube_url'),
-        getSetting('social_facebook_url'),
-        getSetting('social_whatsapp_url'),
-    ]);
+    const keys = ['social_instagram_url', 'social_youtube_url', 'social_facebook_url', 'social_whatsapp_url'] as const;
+    const { results } = await getDb().prepare('SELECT key, value FROM Setting WHERE key IN (?, ?, ?, ?)')
+        .bind(...keys).all<{ key: string; value: string }>();
+    const values = new Map(results.map(row => [row.key, row.value]));
+    const [instagram, youtube, facebook, whatsapp] = keys.map(key => values.get(key) ?? DEFAULTS[key]);
     return { instagram, youtube, facebook, whatsapp };
 }

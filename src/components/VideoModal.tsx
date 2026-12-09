@@ -81,7 +81,7 @@ export default function VideoModal({
                         <span className="px-2 py-0.5 rounded bg-primary/40 text-emerald-300 font-semibold uppercase tracking-wider text-[10px]">
                             Live From India
                         </span>
-                        <span>Daily batches at 6:00 AM & 6:00 PM IST</span>
+                        <span>Daily live batches across global time zones</span>
                     </div>
                     <a
                         href="/trial"

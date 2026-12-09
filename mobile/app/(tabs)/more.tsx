@@ -53,6 +53,7 @@ export default function MoreScreen() {
           </Card>
         ) : (
           <Card style={styles.section}>
+            <Row icon="card-outline" label="Membership" onPress={() => router.push("/membership")} />
             <Row icon="gift-outline" label="Refer & Earn" onPress={() => router.push("/refer")} />
             <Row icon="people-outline" label="Family Plan (Join with code)" onPress={() => router.push("/family")} />
           </Card>
@@ -94,7 +95,7 @@ export default function MoreScreen() {
         </Card>
 
         <Card style={styles.section}>
-          {user && user.role !== "visitor" ? (
+          {user ? (
             <Row icon="log-out-outline" label="Log out" onPress={confirmLogout} />
           ) : (
             <Row icon="log-in-outline" label="Log in / Create account" onPress={() => router.push("/(auth)/welcome")} />

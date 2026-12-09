@@ -1,7 +1,7 @@
-import { prisma } from '@/lib/prisma';
+import { getDb, prisma } from '@/lib/prisma';
 import { AttendanceStatus, SessionCreditReason } from '@/generated/prisma/client';
 import type { Prisma } from '@/generated/prisma/client';
-import { getPlan, type PlanConfig } from '@/lib/pricing';
+import { getPlan, PLANS, type PlanConfig } from '@/lib/pricing';
 import { localDayKey } from '@/lib/timezone';
 
 /**
@@ -82,13 +82,13 @@ export async function getSessionBalance(userId: string): Promise<SessionBalance 
 
     const rows = await prisma.sessionCreditEntry.findMany({
         where: { userId, cycleStart: sub.currentCycleStart },
-        select: { delta: true },
+        select: { delta: true, reason: true },
     });
 
     let granted = 0;
     let used = 0;
     for (const r of rows) {
-        if (r.delta >= 0) granted += r.delta;
+        if (r.delta >= 0 && r.reason !== SessionCreditReason.CLASS_REVERSED) granted += r.delta;
         else used -= r.delta;
     }
 
@@ -120,13 +120,14 @@ export interface AttendanceDecision {
     status: 'PRESENT' | 'ABSENT';
 }
 
+const UNCAPPED_PLAN_KEYS = Object.values(PLANS)
+    .filter((plan) => plan.sessionsPerCycle == null)
+    .map((plan) => plan.key);
+
 /**
- * Apply a teacher's attendance decisions for one class instance. Creates a
- * `ClassAttendance` row for a member the teacher adds who never tapped Join,
- * flips status, and keeps the credit ledger in step:
- *   CHECKED_IN/ABSENT → PRESENT  ⇒  −1 (CLASS_ATTENDED), capped plans only
- *   PRESENT → ABSENT             ⇒  +1 (CLASS_REVERSED)
- * Idempotent: re-confirming the same status is a no-op. All-or-nothing.
+ * Atomically apply each attendance decision and its ledger change in a D1 batch.
+ * A retry skips existing attendance rows and only changes the net debit when
+ * needed. Corrections return the credit to the cycle that was charged.
  */
 export async function applyAttendance(
     classInstanceId: string,
@@ -134,100 +135,57 @@ export async function applyAttendance(
     confirmedById: string,
 ): Promise<{ confirmed: number }> {
     if (decisions.length === 0) return { confirmed: 0 };
+    const db = getDb();
+    let confirmed = 0;
 
-    // Not atomic on D1. Each decision re-reads its attendance row and ledger
-    // entries, so re-running after a partial failure completes it without a
-    // second debit; callers recount attendanceCount afterwards.
-    return prisma.$transaction(async (tx) => {
-        let confirmed = 0;
+    for (const { userId, status } of decisions) {
+        const attendanceId = crypto.randomUUID();
+        const entryId = crypto.randomUUID();
+        const now = new Date().toISOString();
+        const insertAttendance = db.prepare(`
+            INSERT INTO ClassAttendance (id, userId, classInstanceId, joinedAt, status, addedByTeacher)
+            VALUES (?, ?, ?, ?, 'CHECKED_IN', 1)
+            ON CONFLICT (userId, classInstanceId) DO NOTHING
+        `).bind(attendanceId, userId, classInstanceId, now);
+        const updateCount = db.prepare(`
+            UPDATE ClassInstance SET attendanceCount = attendanceCount + 1
+            WHERE id = ? AND EXISTS (SELECT 1 FROM ClassAttendance WHERE id = ?)
+        `).bind(classInstanceId, attendanceId);
 
-        for (const decision of decisions) {
-            const target =
-                decision.status === 'PRESENT' ? AttendanceStatus.PRESENT : AttendanceStatus.ABSENT;
+        const ledgerBalance = `(SELECT COALESCE(SUM(delta), 0) FROM SessionCreditEntry WHERE classAttendanceId = attendance.id)`;
+        const writeLedger = status === 'PRESENT'
+            ? db.prepare(`
+                INSERT INTO SessionCreditEntry (id, userId, delta, reason, cycleStart, classAttendanceId, createdById, createdAt)
+                SELECT ?, attendance.userId, -1, 'CLASS_ATTENDED', subscription.currentCycleStart, attendance.id, ?, ?
+                FROM ClassAttendance attendance
+                JOIN Subscription subscription ON subscription.userId = attendance.userId
+                WHERE attendance.userId = ? AND attendance.classInstanceId = ?
+                    AND attendance.status <> 'PRESENT'
+                    AND subscription.currentCycleStart IS NOT NULL
+                    AND COALESCE(subscription.planKey, '') NOT IN (${UNCAPPED_PLAN_KEYS.map(() => '?').join(', ')})
+                    AND ${ledgerBalance} >= 0
+            `).bind(entryId, confirmedById, now, userId, classInstanceId, ...UNCAPPED_PLAN_KEYS)
+            : db.prepare(`
+                INSERT INTO SessionCreditEntry (id, userId, delta, reason, cycleStart, classAttendanceId, createdById, createdAt)
+                SELECT ?, attendance.userId, 1, 'CLASS_REVERSED', (
+                    SELECT cycleStart FROM SessionCreditEntry
+                    WHERE classAttendanceId = attendance.id AND delta < 0 ORDER BY rowid DESC LIMIT 1
+                ), attendance.id, ?, ?
+                FROM ClassAttendance attendance
+                WHERE attendance.userId = ? AND attendance.classInstanceId = ? AND ${ledgerBalance} < 0
+            `).bind(entryId, confirmedById, now, userId, classInstanceId);
 
-            const existingAtt = await tx.classAttendance.findUnique({
-                where: { userId_classInstanceId: { userId: decision.userId, classInstanceId } },
-            });
-            const att =
-                existingAtt ??
-                (await tx.classAttendance.create({
-                    data: {
-                        userId: decision.userId,
-                        classInstanceId,
-                        status: AttendanceStatus.CHECKED_IN,
-                        addedByTeacher: true,
-                    },
-                }));
-            // A brand-new row here means this member never tapped Join —
-            // attendanceCount (the capacity gate's cached counter) must stay
-            // in step with real attendance regardless of which path added it,
-            // or a teacher adding forgotten check-ins silently desyncs it
-            // from the room's actual headcount.
-            if (!existingAtt) {
-                await tx.classInstance.update({
-                    where: { id: classInstanceId },
-                    data: { attendanceCount: { increment: 1 } },
-                });
-            }
+        const updateAttendance = db.prepare(`
+            UPDATE ClassAttendance SET status = ?, confirmedAt = ?, confirmedById = ?
+            WHERE userId = ? AND classInstanceId = ?
+                AND (status <> ? OR EXISTS (SELECT 1 FROM SessionCreditEntry WHERE id = ?))
+        `).bind(status, now, confirmedById, userId, classInstanceId, status, entryId);
 
-            // Net credit effect already recorded against this attendance row.
-            const priorEntries = await tx.sessionCreditEntry.findMany({
-                where: { classAttendanceId: att.id },
-                select: { delta: true, cycleStart: true },
-            });
-            const consumed = priorEntries.reduce((s, e) => s + e.delta, 0) < 0;
-            // If a correction lands after the original cycle has rolled over
-            // (renewal happened in between), the reversal must still credit
-            // back into the cycle the deduction actually came from — not the
-            // subscription's *current* cycle, which would otherwise leak a
-            // free session into an unrelated, later cycle while leaving the
-            // original cycle's ledger permanently short.
-            const deductionCycleStart = priorEntries.find((e) => e.delta < 0)?.cycleStart;
+        const [, , , result] = await db.batch([insertAttendance, updateCount, writeLedger, updateAttendance]);
+        confirmed += result.meta.changes;
+    }
 
-            if (att.status === target && (target !== AttendanceStatus.PRESENT || consumed)) {
-                continue; // nothing to do
-            }
-
-            const sub = await tx.subscription.findUnique({
-                where: { userId: decision.userId },
-                select: { planKey: true, currentCycleStart: true },
-            });
-            const capped =
-                !!sub?.currentCycleStart && sessionsPerCycleForPlanKey(sub.planKey) != null;
-
-            if (target === AttendanceStatus.PRESENT && !consumed && capped) {
-                await tx.sessionCreditEntry.create({
-                    data: {
-                        userId: decision.userId,
-                        delta: -1,
-                        reason: SessionCreditReason.CLASS_ATTENDED,
-                        cycleStart: sub!.currentCycleStart!,
-                        classAttendanceId: att.id,
-                        createdById: confirmedById,
-                    },
-                });
-            } else if (target === AttendanceStatus.ABSENT && consumed) {
-                await tx.sessionCreditEntry.create({
-                    data: {
-                        userId: decision.userId,
-                        delta: 1,
-                        reason: SessionCreditReason.CLASS_REVERSED,
-                        cycleStart: deductionCycleStart ?? sub?.currentCycleStart ?? att.joinedAt,
-                        classAttendanceId: att.id,
-                        createdById: confirmedById,
-                    },
-                });
-            }
-
-            await tx.classAttendance.update({
-                where: { id: att.id },
-                data: { status: target, confirmedAt: new Date(), confirmedById },
-            });
-            confirmed += 1;
-        }
-
-        return { confirmed };
-    });
+    return { confirmed };
 }
 
 /** Manual balance correction from the admin console. */

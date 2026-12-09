@@ -7,11 +7,14 @@ import * as SecureStore from "expo-secure-store";
  * cookie; every other route is shared with the web dashboard).
  * Set EXPO_PUBLIC_API_URL in `.env` for local dev against `next dev`.
  */
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL || "https://shaktiyoga.in").replace(/\/+$/, "");
+export const SITE_URL = "https://shaktiyoga.in";
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL || SITE_URL).replace(/\/+$/, "");
 
 const TOKEN_KEY = "shakti_session_token";
 
 let cachedToken: string | null | undefined;
+let sessionGeneration = 0;
+let storageWrite = Promise.resolve();
 
 // expo-secure-store has no web implementation (there's no OS keychain to wrap)
 // — the web build falls back to localStorage, same trust model as any other
@@ -53,14 +56,23 @@ async function storageDelete(key: string): Promise<void> {
 
 export async function getToken(): Promise<string | null> {
   if (cachedToken !== undefined) return cachedToken;
-  cachedToken = await storageGet(TOKEN_KEY);
+  const stored = await storageGet(TOKEN_KEY);
+  if (cachedToken === undefined) cachedToken = stored;
   return cachedToken;
 }
 
-export async function setToken(token: string | null): Promise<void> {
+function persistToken(token: string | null): Promise<void> {
   cachedToken = token;
-  if (token) await storageSet(TOKEN_KEY, token);
-  else await storageDelete(TOKEN_KEY);
+  const write = storageWrite.then(() =>
+    token ? storageSet(TOKEN_KEY, token) : storageDelete(TOKEN_KEY),
+  );
+  storageWrite = write.catch(() => {});
+  return write;
+}
+
+export function setToken(token: string | null): Promise<void> {
+  sessionGeneration += 1;
+  return persistToken(token);
 }
 
 export class ApiError extends Error {
@@ -97,7 +109,11 @@ interface RequestOptions {
 }
 
 async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const generation = sessionGeneration;
   const token = opts.anonymous ? null : await getToken();
+  if (!opts.anonymous && generation !== sessionGeneration) {
+    throw new ApiError("Your session changed. Please try again.", 409);
+  }
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -122,6 +138,9 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   }
 
   const text = await res.text();
+  if (!opts.anonymous && generation !== sessionGeneration) {
+    throw new ApiError("Your session changed. Please try again.", 409);
+  }
   // A gateway/proxy error (502, etc.) or an HTML error page isn't JSON — don't
   // let JSON.parse's exception replace a clear "server error" with a raw
   // parser message.
@@ -138,27 +157,34 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   }
 
   if (!res.ok) {
-    if (res.status === 401 && !opts.anonymous) onUnauthorized?.();
+    if (res.status === 401 && token && token === cachedToken) onUnauthorized?.();
     throw new ApiError((data?.error as string) || `Request failed (${res.status})`, res.status, data);
   }
 
   // Some routes (e.g. /api/auth/me) roll the session forward and hand back a
   // fresh token — the app has no cookie jar, so it must persist it itself.
-  if (data && typeof data.token === "string") {
-    void setToken(data.token);
+  if (token && token === cachedToken && typeof data?.token === "string") {
+    await persistToken(data.token);
+    if (generation !== sessionGeneration) {
+      throw new ApiError("Your session changed. Please try again.", 409);
+    }
   }
 
   return data as T;
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>(path),
+  get: <T>(path: string, opts?: Pick<RequestOptions, "anonymous">) => request<T>(path, opts),
   post: <T>(path: string, body?: unknown, opts?: Omit<RequestOptions, "method" | "body">) =>
     request<T>(path, { ...opts, method: "POST", body }),
   patch: <T>(path: string, body?: unknown) => request<T>(path, { method: "PATCH", body }),
   del: <T>(path: string) => request<T>(path, { method: "DELETE" }),
   upload: async <T>(path: string, formData: FormData): Promise<T> => {
+    const generation = sessionGeneration;
     const token = await getToken();
+    if (generation !== sessionGeneration) {
+      throw new ApiError("Your session changed. Please try again.", 409);
+    }
     const headers: Record<string, string> = {};
     if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -183,6 +209,9 @@ export const api = {
     }
 
     const text = await res.text();
+    if (generation !== sessionGeneration) {
+      throw new ApiError("Your session changed. Please try again.", 409);
+    }
     let data: Record<string, unknown> = {};
     if (text) {
       try {
@@ -196,7 +225,7 @@ export const api = {
     }
 
     if (!res.ok) {
-      if (res.status === 401) onUnauthorized?.();
+      if (res.status === 401 && token && token === cachedToken) onUnauthorized?.();
       throw new ApiError((data?.error as string) || `Upload failed (${res.status})`, res.status, data);
     }
 

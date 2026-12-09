@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, TextInput, Image, StyleSheet } from "react-native";
+import { ScrollView, View, TextInput, Image, StyleSheet } from "react-native";
 import { router, Link } from "expo-router";
 import { Screen, Heading, BodyText, Button } from "@/components/ui";
 import { useAuth, ApiError } from "@/context/AuthContext";
@@ -35,56 +35,60 @@ export default function LoginScreen() {
   };
 
   return (
-    <Screen style={styles.screen}>
-      <Image source={logo} style={styles.logo} resizeMode="contain" />
-      <Heading size="lg">Welcome back</Heading>
-      <BodyText muted style={{ marginTop: spacing.xs, marginBottom: spacing.lg }}>
-        Log in to continue your practice.
-      </BodyText>
+    <Screen>
+      <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        <Image source={logo} style={styles.logo} resizeMode="contain" />
+        <Heading size="lg">Welcome back</Heading>
+        <BodyText muted style={{ marginTop: spacing.xs, marginBottom: spacing.lg }}>
+          Log in to continue your practice.
+        </BodyText>
 
-      {error && <BodyText style={styles.error}>{error}</BodyText>}
+        {error && <BodyText style={styles.error}>{error}</BodyText>}
 
-      <View style={styles.field}>
-        <BodyText style={styles.label}>Email</BodyText>
-        <TextInput
-          style={styles.input}
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          placeholder="you@example.com"
-          placeholderTextColor={colors.muted}
-        />
-      </View>
-      <View style={styles.field}>
-        <BodyText style={styles.label}>Password</BodyText>
-        <TextInput
-          style={styles.input}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          placeholder="••••••••"
-          placeholderTextColor={colors.muted}
-        />
-      </View>
+        <View style={styles.field}>
+          <BodyText style={styles.label}>Email</BodyText>
+          <TextInput
+            accessibilityLabel="Email"
+            style={styles.input}
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            placeholder="you@example.com"
+            placeholderTextColor={colors.muted}
+          />
+        </View>
+        <View style={styles.field}>
+          <BodyText style={styles.label}>Password</BodyText>
+          <TextInput
+            accessibilityLabel="Password"
+            style={styles.input}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            placeholder="••••••••"
+            placeholderTextColor={colors.muted}
+          />
+        </View>
 
-      <Button onPress={submit} loading={loading} disabled={!email || !password} style={{ marginTop: spacing.sm }}>
-        Log In
-      </Button>
+        <Button onPress={submit} loading={loading} disabled={!email || !password} style={{ marginTop: spacing.sm }}>
+          Log In
+        </Button>
 
-      <Link href="/(auth)/forgot-password" style={styles.switchLink}>
-        <BodyText muted style={{ fontSize: 13 }}>Forgot password?</BodyText>
-      </Link>
+        <Link href="/(auth)/forgot-password" style={styles.switchLink}>
+          <BodyText muted style={{ fontSize: 13 }}>Forgot password?</BodyText>
+        </Link>
 
-      <Link href="/(auth)/signup" style={styles.switchLink}>
-        <BodyText muted>Don&rsquo;t have an account? <BodyText style={{ color: colors.primary, fontWeight: "700" }}>Sign up</BodyText></BodyText>
-      </Link>
+        <Link href="/(auth)/signup" style={styles.switchLink}>
+          <BodyText muted>Don&rsquo;t have an account? <BodyText style={{ color: colors.primary, fontWeight: "700" }}>Sign up</BodyText></BodyText>
+        </Link>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { padding: spacing.lg, justifyContent: "center", alignItems: "stretch" },
+  screen: { flexGrow: 1, padding: spacing.lg, justifyContent: "center", alignItems: "stretch" },
   logo: { width: 80, height: 80, alignSelf: "center", marginBottom: spacing.lg },
   field: { marginBottom: spacing.md },
   label: { fontWeight: "700", marginBottom: spacing.xs, fontSize: 12, textTransform: "uppercase", letterSpacing: 0.5 },

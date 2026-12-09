@@ -3,7 +3,7 @@ import { ScrollView, View, Switch, StyleSheet, Alert } from "react-native";
 import { Screen, BodyText, Card, Button, Heading } from "@/components/ui";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useAuth } from "@/context/AuthContext";
-import { api, setToken, ApiError } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { isAppLockOn, setAppLock, biometricAvailable, authenticateIfLocked } from "@/lib/appLock";
 import { spacing, colors } from "@/theme";
 
@@ -44,10 +44,7 @@ export default function AccountSecurityScreen() {
           onPress: async () => {
             setLoggingOutOthers(true);
             try {
-              const res = await api.post<{ ok: boolean; message: string; token: string }>("/api/auth/logout-all");
-              if (res.token) {
-                await setToken(res.token);
-              }
+              const res = await api.post<{ message: string }>("/api/auth/logout-all");
               Alert.alert("Success", res.message || "All other sessions have been logged out.");
             } catch (e) {
               Alert.alert("Error", e instanceof ApiError ? e.message : "Could not log out other sessions. Please try again.");

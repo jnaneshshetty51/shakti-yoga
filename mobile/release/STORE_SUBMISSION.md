@@ -26,6 +26,7 @@ These values are secrets, so they must be added by you:
 **Expo dashboard → Project → Environment variables → `production`**
 - `EXPO_PUBLIC_REVENUECAT_IOS_KEY` — RevenueCat → Project → API keys (Apple, starts `appl_`)
 - `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` — RevenueCat API key for Google (starts `goog_`)
+- `GOOGLE_SERVICES_JSON` — EAS file variable containing Firebase's `google-services.json` for `com.shaktiyoga.app`. Configure the matching FCM v1 credentials in EAS and test push delivery on a signed Android build.
 - `EXPO_PUBLIC_SENTRY_DSN` — optional, crash reports
 
 Without the RevenueCat keys the Subscribe screen shows "Plans are unavailable"

@@ -41,7 +41,7 @@ function ClassCard({ item, onChanged }: { item: ClassView; onChanged: () => void
         variant={item.joinable ? "primary" : "outline"}
         disabled={!item.joinable}
         loading={joiningId === item.id}
-        onPress={() => joinClass(item.id)}
+        onPress={async () => { if (await joinClass(item.id)) onChanged(); }}
       >
         {item.status === "Cancelled" ? "Cancelled" : item.joinable ? "Join Class" : statusLabel(item)}
       </Button>
@@ -86,7 +86,7 @@ export default function ClassesScreen() {
       {loading ? (
         <LoadingView />
       ) : error ? (
-        <EmptyState title="Couldn't load the timetable" subtitle={error} />
+        <EmptyState title="Couldn't load the timetable" subtitle={error} onRetry={reload} />
       ) : !data || !access?.ok ? (
         <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
           <Card>
@@ -105,6 +105,17 @@ export default function ClassesScreen() {
             ) : null}
           </Card>
           {access && !access.ok && <SessionBalanceCard balance={access.sessionBalance} style={{ marginTop: spacing.md }} />}
+          {data && [...data.today, ...data.upcoming].some((item) => item.openAccess) && (
+            <View style={{ marginTop: spacing.lg }}>
+              <Heading size="sm" style={{ marginBottom: spacing.sm }}>Open classes</Heading>
+              {[...data.today, ...data.upcoming].filter((item) => item.openAccess).map((item) => (
+                <View key={item.id}>
+                  <BodyText muted style={{ marginBottom: spacing.xs }}>{formatDay(item.startsAt)}</BodyText>
+                  <ClassCard item={item} onChanged={reload} />
+                </View>
+              ))}
+            </View>
+          )}
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={{ padding: spacing.lg }} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}>

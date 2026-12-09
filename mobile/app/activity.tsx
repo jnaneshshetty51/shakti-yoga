@@ -111,7 +111,7 @@ export default function ActivityScreen() {
                   )}
                   <BodyText muted style={{ fontSize: 11, marginTop: 4 }}>{relativeTime(item.at)}</BodyText>
                 </View>
-                <Pressable accessibilityLabel="Dismiss notification" accessibilityRole="button" onPress={() => dismiss(item.id)} hitSlop={10}>
+                <Pressable accessibilityLabel="Dismiss notification" accessibilityRole="button" onPress={(event) => { event.stopPropagation(); void dismiss(item.id); }} hitSlop={10}>
                   <Ionicons name="close" size={16} color={colors.muted} />
                 </Pressable>
               </Card>

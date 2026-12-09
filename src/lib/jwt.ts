@@ -17,9 +17,9 @@ export interface SessionPayload extends JWTPayload {
 
 // Read per call: on Workers, secrets reach process.env only inside a request,
 // so a module-level check would fail at build time and at isolate start.
-function key(): Uint8Array {
-    if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET environment variable is required');
-    return new TextEncoder().encode(process.env.JWT_SECRET);
+function key(secret = process.env.JWT_SECRET): Uint8Array {
+    if (!secret) throw new Error('JWT_SECRET environment variable is required');
+    return new TextEncoder().encode(secret);
 }
 
 export const SESSION_MAX_AGE = 60 * 60 * 24; // 1 day
@@ -47,9 +47,9 @@ export async function signToken(
     return await builder.sign(key());
 }
 
-export async function verifyToken(token: string): Promise<SessionPayload | null> {
+export async function verifyToken(token: string, secret?: string): Promise<SessionPayload | null> {
     try {
-        const { payload } = await jwtVerify(token, key());
+        const { payload } = await jwtVerify(token, key(secret));
         if (
             typeof payload.id === 'string' &&
             typeof payload.email === 'string' &&

@@ -5,6 +5,8 @@ import { readMinutes, CATEGORY_LABEL } from "@/lib/content";
 import { publishScheduledContent } from "@/lib/content-schedule";
 import type { ContentCategory } from "@/generated/prisma/client";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
     title: "The Shakti Journal",
     description: "Articles on yoga, mindfulness, therapeutic practice and finding balance in a busy life.",

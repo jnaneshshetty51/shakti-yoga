@@ -15,8 +15,7 @@
 		{
 			"binding": "DB",
 			"database_name": "shaktiyoga",
-			// Fill in after: npx wrangler d1 create shaktiyoga
-			"database_id": "00000000-0000-0000-0000-000000000000",
+			"database_id": "be8d4c19-a867-442b-a17f-d4c7c1808d8f",
 			"migrations_dir": "prisma/d1"
 		}
 	],
@@ -25,7 +24,19 @@
 		{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "shaktiyoga-opennext-cache" }
 	],
 	"images": { "binding": "IMAGES" },
-	"observability": { "enabled": true },
+	"vars": {
+		"EMAIL_FROM": "Shakti Yoga Kendra <hello@shaktiyoga.in>",
+		"ADMIN_EMAIL": "shaktiyogakendra@gmail.com"
+	},
+	"observability": {
+		"enabled": true,
+		"traces": { "enabled": true }
+	},
 	// Scheduled jobs, dispatched in worker.ts (UTC).
-	"triggers": { "crons": ["*/5 * * * *", "30 0 * * *", "0 4 * * *"] }
+	"triggers": { "crons": ["*/5 * * * *", "30 0 * * *", "0 4 * * *"] },
+	"workers_dev": true,
+	"routes": [
+		{ "pattern": "shaktiyoga.in/*", "zone_name": "shaktiyoga.in" },
+		{ "pattern": "www.shaktiyoga.in/*", "zone_name": "shaktiyoga.in" }
+	]
 }

@@ -95,12 +95,12 @@ export async function middleware(request: NextRequest) {
     if (campaign) forwarded.set('x-sy-campaign', campaign);
 
     const finish = (res: NextResponse) => {
-        res.cookies.set(REGION_COOKIE, region!, {
+        if (request.cookies.get(REGION_COOKIE)?.value !== region) res.cookies.set(REGION_COOKIE, region!, {
             maxAge: REGION_MAX_AGE,
             path: '/',
             sameSite: 'lax',
         });
-        if (campaign) {
+        if (campaign && !request.cookies.has(CAMPAIGN_COOKIE)) {
             res.cookies.set(CAMPAIGN_COOKIE, campaign, {
                 maxAge: CAMPAIGN_MAX_AGE,
                 path: '/',

@@ -146,7 +146,7 @@ export default function MembershipScreen() {
         <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
           <Card style={{ marginBottom: spacing.md }}>
             <View style={styles.rowBetween}>
-              <BodyText style={{ fontWeight: "700", fontSize: 17 }}>{PLAN_LABEL[sub.planType] ?? sub.planType}</BodyText>
+              <BodyText style={{ fontWeight: "700", fontSize: 17, flex: 1 }}>{PLAN_LABEL[sub.planType] ?? sub.planType}</BodyText>
               <Badge tone={STATUS_TONE[sub.status] ?? "neutral"}>{sub.status}</Badge>
             </View>
             <BodyText muted style={{ marginTop: spacing.sm }}>
@@ -221,6 +221,6 @@ export default function MembershipScreen() {
 }
 
 const styles = StyleSheet.create({
-  rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   payRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: spacing.xs, gap: spacing.sm },
 });

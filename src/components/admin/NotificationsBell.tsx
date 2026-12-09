@@ -45,31 +45,74 @@ export function NotificationsBell() {
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
-    const abortRef = useRef<AbortController | null>(null);
-
-    const load = useCallback(async () => {
-        abortRef.current?.abort();
-        const ac = new AbortController();
-        abortRef.current = ac;
-        try {
-            const res = await fetch("/api/admin/notifications", { signal: ac.signal, cache: "no-store" });
-            if (res.ok) setData((await res.json()) as Payload);
-        } catch (e) {
-            if ((e as Error).name !== "AbortError") console.error("Notifications load failed:", e);
-        }
-    }, []);
+    const refresh = useRef<() => void>(() => {});
+    const [error, setError] = useState("");
 
     useEffect(() => {
-        load();
-        const poll = setInterval(load, 60_000);
-        const onFocus = () => load();
-        window.addEventListener("focus", onFocus);
-        return () => {
-            clearInterval(poll);
-            window.removeEventListener("focus", onFocus);
-            abortRef.current?.abort();
+        let timer: ReturnType<typeof setTimeout>;
+        let active: AbortController | null = null;
+        let failures = 0;
+        let stopped = false;
+        let pendingRefresh = false;
+        let due = 0;
+        function schedule() {
+            clearTimeout(timer);
+            if (!stopped && !document.hidden && !active) {
+                timer = setTimeout(poll, Math.max(0, due - Date.now()));
+            }
+        }
+        async function poll() {
+            if (stopped || document.hidden || active) return;
+            const controller = new AbortController();
+            active = controller;
+            const timeout = setTimeout(() => controller.abort("timeout"), 12_000);
+            try {
+                const res = await fetch("/api/admin/notifications", { signal: controller.signal, cache: "no-store" });
+                if (res.status === 401 || res.status === 403) {
+                    setData(null);
+                    setError("Notifications are unavailable for this session.");
+                    stopped = true;
+                    return;
+                }
+                if (!res.ok) throw new Error(String(res.status));
+                const payload: Payload = await res.json();
+                if (!controller.signal.aborted) {
+                    setData(payload);
+                    setError("");
+                    failures = 0;
+                    due = Date.now() + 60_000;
+                }
+            } catch {
+                if (!controller.signal.aborted || controller.signal.reason === "timeout") {
+                    failures++;
+                    due = Date.now() + Math.min(300_000, 60_000 * 2 ** Math.min(3, failures - 1)) + Math.random() * 5000;
+                    setError("Notifications could not be refreshed.");
+                }
+            } finally {
+                clearTimeout(timeout);
+                active = null;
+                if (pendingRefresh) { pendingRefresh = false; due = 0; }
+                schedule();
+            }
+        }
+        refresh.current = () => {
+            if (active) pendingRefresh = true;
+            else { due = 0; schedule(); }
         };
-    }, [load]);
+        const visibility = () => {
+            if (document.hidden) active?.abort();
+            schedule();
+        };
+        schedule();
+        document.addEventListener("visibilitychange", visibility);
+        return () => {
+            stopped = true;
+            clearTimeout(timer);
+            active?.abort();
+            refresh.current = () => {};
+            document.removeEventListener("visibilitychange", visibility);
+        };
+    }, []);
 
     // close on outside click / Escape
     useEffect(() => {
@@ -90,17 +133,21 @@ export function NotificationsBell() {
         async (payload: Record<string, unknown>) => {
             setBusy(true);
             try {
-                await fetch("/api/admin/notifications", {
+                const response = await fetch("/api/admin/notifications", {
+                    signal: AbortSignal.timeout(12_000),
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(payload),
                 });
-                await load();
+                if (!response.ok) throw new Error(String(response.status));
+            } catch {
+                setError("The notification change could not be confirmed.");
             } finally {
+                refresh.current();
                 setBusy(false);
             }
         },
-        [load],
+        [],
     );
 
     const markAllRead = () => {
@@ -157,7 +204,8 @@ export function NotificationsBell() {
                     </div>
 
                     <div className="max-h-[min(420px,calc(100dvh-10rem))] overflow-y-auto overscroll-contain">
-                        {items.length === 0 ? (
+                        {error && <p role="status" className="p-3 text-sm text-amber-800">{error}</p>}
+                        {items.length === 0 && !error ? (
                             <div className="flex flex-col items-center justify-center text-center py-12 px-6">
                                 <div className="w-11 h-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-xl mb-2">
                                     <LuBell />
@@ -183,6 +231,7 @@ export function NotificationsBell() {
                                         </span>
                                         <div className="min-w-0 flex-1">
                                             <Link
+                                                prefetch={false}
                                                 href={n.href}
                                                 onClick={() => {
                                                     setOpen(false);

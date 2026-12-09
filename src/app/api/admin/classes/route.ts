@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { requireDepartment } from '@/lib/admin-auth';
 import { recordAudit } from '@/lib/audit';
@@ -135,6 +136,15 @@ function toData(body: BatchInput) {
     return data;
 }
 
+function revalidateClassesPages() {
+    try {
+        revalidatePath('/everyday-yoga', 'page');
+        revalidatePath('/schedule', 'page');
+    } catch {
+        // Safe no-op outside Next runtime
+    }
+}
+
 export async function POST(request: Request) {
     const admin = await requireDepartment(['TRAINER']);
     if (!admin) return forbidden();
@@ -177,6 +187,7 @@ export async function POST(request: Request) {
         if (batch.active) {
             void ensureInstances(7).catch((e) => console.error('[admin] ensureInstances on create failed', e));
         }
+        revalidateClassesPages();
         return NextResponse.json({ batch: { id: batch.id } });
     } catch (error) {
         console.error('Admin classes POST error:', error);
@@ -218,6 +229,7 @@ export async function PATCH(request: Request) {
         if (batch.active) {
             void ensureInstances(7).catch((e) => console.error('[admin] ensureInstances on update failed', e));
         }
+        revalidateClassesPages();
         return NextResponse.json({ batch: { id: batch.id } });
     } catch (error) {
         console.error('Admin classes PATCH error:', error);
@@ -240,6 +252,7 @@ export async function DELETE(request: Request) {
             actorId: admin.id, actorEmail: admin.email, ip: getClientIp(request),
             action: 'class.batch.delete', entity: 'ClassBatch', entityId: id, before,
         });
+        revalidateClassesPages();
         return NextResponse.json({ success: true });
     } catch (error) {
         console.error('Admin classes DELETE error:', error);

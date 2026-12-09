@@ -99,6 +99,6 @@ export async function GET() {
         });
     } catch (error) {
         console.error('Me API error:', error);
-        return NextResponse.json({ user: null });
+        return NextResponse.json({ error: 'Unable to verify your session. Please try again.' }, { status: 503 });
     }
 }

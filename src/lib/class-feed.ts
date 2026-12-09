@@ -11,13 +11,12 @@ export interface ClassFeed {
 
 /**
  * The member's daily group-class feed: today's and the next 8 days of Everyday
- * Yoga instances, plus their access decision. Non-eligible members get empty
- * lists and a shaped `access` so the UI can show the right call to action.
+ * Yoga instances, plus their access decision. Members without group-class
+ * access can still see explicitly open classes.
  * Throws on a DB error — callers decide the fallback.
  */
 export async function getClassFeed(userId: string): Promise<ClassFeed> {
     const access = await canJoinGroupClass(userId);
-    if (!access.ok) return { today: [], upcoming: [], access };
 
     await ensureInstances().catch((e) => console.error('ensureInstances (lazy) failed:', e));
 
@@ -29,6 +28,9 @@ export async function getClassFeed(userId: string): Promise<ClassFeed> {
             date: { gte: new Date(now.getTime() - 3 * 3_600_000), lte: horizon },
             status: { not: 'Cancelled' },
             batch: { active: true, planType: { in: ['EVERYDAY_YOGA', 'TRIAL'] } },
+            ...(!access.ok ? {
+                OR: [{ openAccess: true }, { openAccess: null, batch: { openAccess: true } }],
+            } : {}),
         },
         include: {
             teacher: { select: { id: true, name: true } },

@@ -2,6 +2,8 @@ import PageHeader from "@/components/PageHeader";
 import { getCorporatePageContent } from "@/lib/cms";
 import CorporateForm from "./CorporateForm";
 
+export const dynamic = "force-dynamic";
+
 const PROGRAMS = [
     {
         title: "Desk Ergonomics & Spinal Reset",

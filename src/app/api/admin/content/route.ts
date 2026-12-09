@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin, requireDepartment } from '@/lib/admin-auth';
 import { auditAs } from '@/lib/audit';
@@ -287,8 +288,17 @@ async function upsertContent(
     }
 
     if (type === 'content') {
-        const subtype = toContentType(body.contentType);
-        let status = toContentStatus(body.status);
+        const current = !isCreate
+            ? await prisma.content.findUnique({ where: { id } })
+            : null;
+        if (!isCreate && !current) throw new Error('Not found');
+
+        const subtype = has('contentType') || isCreate
+            ? toContentType(body.contentType)
+            : current!.type;
+        let status = has('status') || isCreate
+            ? toContentStatus(body.status)
+            : current!.status;
 
         // A departmented CONTENT staff account (passed requireDepartment but
         // not requireAdmin) can draft and submit for review, but cannot move
@@ -298,81 +308,73 @@ async function upsertContent(
             status = 'IN_REVIEW';
         }
 
-        const igRaw = cap(body.instagramUrl, 300);
-        if (subtype === 'VIDEO' && igRaw && !INSTAGRAM_RE.test(igRaw)) {
+        const igRaw = has('instagramUrl') ? cap(body.instagramUrl, 300) : (current?.instagramUrl ?? '');
+        if (subtype === 'VIDEO' && has('instagramUrl') && igRaw && !INSTAGRAM_RE.test(igRaw)) {
             throw new Error('Instagram URL must look like https://www.instagram.com/reel/XXXX/');
         }
         if (subtype === 'VIDEO') {
-            let effectiveVideo = videoUrl;
-            if (effectiveVideo === undefined) {
-                effectiveVideo = isCreate ? null : ((await prisma.content.findUnique({ where: { id }, select: { videoUrl: true } }))?.videoUrl ?? null);
-            }
+            const effectiveVideo = videoUrl !== undefined ? videoUrl : (current?.videoUrl ?? null);
             if (!effectiveVideo && !igRaw) {
                 throw new Error('A video needs either an uploaded clip or an Instagram URL.');
             }
         }
         if (subtype === 'AUDIO') {
-            let effectiveAudio = audioUrl;
-            if (effectiveAudio === undefined) {
-                effectiveAudio = isCreate ? null : ((await prisma.content.findUnique({ where: { id }, select: { audioUrl: true } }))?.audioUrl ?? null);
-            }
+            const effectiveAudio = audioUrl !== undefined ? audioUrl : (current?.audioUrl ?? null);
             if (!effectiveAudio) throw new Error('Audio content needs an uploaded audio file.');
         }
 
         const relatedContentId = cap(body.relatedContentId, 40) || null;
-        if (relatedContentId && relatedContentId === id) throw new Error('Content cannot relate to itself.');
+        if (has('relatedContentId') && relatedContentId && relatedContentId === id) {
+            throw new Error('Content cannot relate to itself.');
+        }
 
         const schedRaw = body.scheduledAt ? new Date(String(body.scheduledAt)) : null;
         const scheduledAt = schedRaw && !Number.isNaN(+schedRaw) && schedRaw > new Date() ? schedRaw : null;
         // A schedule can only be set on an already-approved item — it just
         // waits for the publish-scheduled cron, it doesn't skip review.
-        if (scheduledAt && status !== 'PUBLISHED') status = isFullAdmin ? 'APPROVED' : 'IN_REVIEW';
+        if (has('scheduledAt') && scheduledAt && status !== 'PUBLISHED') status = isFullAdmin ? 'APPROVED' : 'IN_REVIEW';
 
         const expRaw = body.expiresAt ? new Date(String(body.expiresAt)) : null;
         const expiresAt = expRaw && !Number.isNaN(+expRaw) ? expRaw : null;
 
-        const titleCapped = cap(body.title || 'Untitled', 200);
-        const explicitSlug = cap(body.slug, 200);
+        const explicitSlug = has('slug') ? cap(body.slug, 200) : '';
         const wantsSlug = subtype === 'ARTICLE' || subtype === 'FOUNDER_MESSAGE';
 
-        const common = {
-            type: subtype,
-            status,
-            scheduledAt,
-            expiresAt,
-            important: body.important === true || body.important === 'true',
-            featured: body.featured === true || body.featured === 'true',
-            audience: toAudience(body.audience),
-            access: toContentAccess(body.access),
-            mediaUrls: toMediaUrls(body.mediaUrls),
-            category: toContentCategory(body.category),
-            title: titleCapped,
-            excerpt: cap(body.excerpt, 500) || null,
-            body: cap(body.body, 100_000) || null,
-            caption: cap(body.caption, 300) || null,
-            steps: cap(body.steps, 20_000) || null,
-            instagramUrl: igRaw || null,
-            durationMin: has('durationMin') && body.durationMin !== '' ? Math.max(0, Math.min(180, Math.trunc(Number(body.durationMin) || 0))) : null,
-            difficulty: toContentDifficulty(body.difficulty),
-            language: cap(body.language, 40) || 'English',
-            ctaType: isCtaType(body.ctaType) ? String(body.ctaType) : 'none',
-            ctaLabel: cap(body.ctaLabel, 60) || null,
-            relatedContentId,
-            relatedClassBatchId: cap(body.relatedClassBatchId, 40) || null,
-            metaTitle: cap(body.metaTitle, 70) || null,
-            metaDescription: cap(body.metaDescription, 160) || null,
-            author: cap(body.author || 'Shakti Yoga', 120),
-            tags: toTags(body.tags),
-            pinned: body.pinned === true || body.pinned === 'true',
-            notifyOnPublish: body.notifyOnPublish === true || body.notifyOnPublish === 'true',
-        };
-
         if (isCreate) {
+            const titleCapped = cap(body.title || 'Untitled', 200);
             const slug = wantsSlug || explicitSlug ? await uniqueSlug(explicitSlug || slugify(titleCapped), undefined) : null;
             const targetUserId = (typeof body.createdByUserId === 'string' && body.createdByUserId) ? body.createdByUserId : admin.id;
             const created = await prisma.content.create({
                 data: {
-                    ...common,
+                    type: subtype,
+                    status,
+                    scheduledAt,
+                    expiresAt,
+                    important: body.important === true || body.important === 'true',
+                    featured: body.featured === true || body.featured === 'true',
+                    audience: toAudience(body.audience),
+                    access: toContentAccess(body.access),
+                    mediaUrls: toMediaUrls(body.mediaUrls),
+                    category: toContentCategory(body.category),
+                    title: titleCapped,
+                    excerpt: cap(body.excerpt, 500) || null,
+                    body: cap(body.body, 100_000) || null,
+                    caption: cap(body.caption, 300) || null,
+                    steps: cap(body.steps, 20_000) || null,
+                    instagramUrl: igRaw || null,
+                    durationMin: has('durationMin') && body.durationMin !== '' ? Math.max(0, Math.min(180, Math.trunc(Number(body.durationMin) || 0))) : null,
+                    difficulty: toContentDifficulty(body.difficulty),
+                    language: cap(body.language, 40) || 'English',
+                    ctaType: isCtaType(body.ctaType) ? String(body.ctaType) : 'none',
+                    ctaLabel: cap(body.ctaLabel, 60) || null,
+                    relatedContentId,
+                    relatedClassBatchId: cap(body.relatedClassBatchId, 40) || null,
+                    metaTitle: cap(body.metaTitle, 70) || null,
+                    metaDescription: cap(body.metaDescription, 160) || null,
+                    author: cap(body.author || 'Shakti Yoga', 120),
+                    tags: toTags(body.tags),
+                    pinned: body.pinned === true || body.pinned === 'true',
+                    notifyOnPublish: body.notifyOnPublish === true || body.notifyOnPublish === 'true',
                     slug,
                     createdByUserId: targetUserId,
                     submittedByUserId: status === 'IN_REVIEW' ? admin.id : null,
@@ -390,32 +392,70 @@ async function upsertContent(
         }
 
         await snapshotVersion(id!, admin.id);
-        const current = await prisma.content.findUnique({ where: { id }, select: { publishedAt: true, status: true, slug: true } });
-        const data: Record<string, unknown> = { ...common };
+        const data: Record<string, unknown> = {};
+        if (has('contentType')) data.type = subtype;
+        if (has('status') || status !== current!.status) data.status = status;
+        if (has('scheduledAt')) data.scheduledAt = scheduledAt;
+        if (has('expiresAt')) data.expiresAt = expiresAt;
+        if (has('important')) data.important = body.important === true || body.important === 'true';
+        if (has('featured')) data.featured = body.featured === true || body.featured === 'true';
+        if (has('audience')) data.audience = toAudience(body.audience);
+        if (has('access')) data.access = toContentAccess(body.access);
+        if (has('mediaUrls')) data.mediaUrls = toMediaUrls(body.mediaUrls);
+        if (has('category')) data.category = toContentCategory(body.category);
+        if (has('title')) data.title = cap(body.title || 'Untitled', 200);
+        if (has('excerpt')) data.excerpt = cap(body.excerpt, 500) || null;
+        if (has('body')) data.body = cap(body.body, 100_000) || null;
+        if (has('caption')) data.caption = cap(body.caption, 300) || null;
+        if (has('steps')) data.steps = cap(body.steps, 20_000) || null;
+        if (has('instagramUrl')) data.instagramUrl = igRaw || null;
+        if (has('durationMin')) data.durationMin = body.durationMin !== '' ? Math.max(0, Math.min(180, Math.trunc(Number(body.durationMin) || 0))) : null;
+        if (has('difficulty')) data.difficulty = toContentDifficulty(body.difficulty);
+        if (has('language')) data.language = cap(body.language, 40) || 'English';
+        if (has('ctaType')) data.ctaType = isCtaType(body.ctaType) ? String(body.ctaType) : 'none';
+        if (has('ctaLabel')) data.ctaLabel = cap(body.ctaLabel, 60) || null;
+        if (has('relatedContentId')) data.relatedContentId = relatedContentId;
+        if (has('relatedClassBatchId')) data.relatedClassBatchId = cap(body.relatedClassBatchId, 40) || null;
+        if (has('metaTitle')) data.metaTitle = cap(body.metaTitle, 70) || null;
+        if (has('metaDescription')) data.metaDescription = cap(body.metaDescription, 160) || null;
+        if (has('author')) data.author = cap(body.author || 'Shakti Yoga', 120);
+        if (has('tags')) data.tags = toTags(body.tags);
+        if (has('pinned')) data.pinned = body.pinned === true || body.pinned === 'true';
+        if (has('notifyOnPublish')) data.notifyOnPublish = body.notifyOnPublish === true || body.notifyOnPublish === 'true';
         if (typeof body.createdByUserId === 'string') {
             data.createdByUserId = body.createdByUserId || null;
         }
         if (imageUrl !== undefined) data.imageUrl = imageUrl;
         if (videoUrl !== undefined) data.videoUrl = videoUrl;
         if (audioUrl !== undefined) data.audioUrl = audioUrl;
-        if ((wantsSlug || explicitSlug) && !current?.slug) data.slug = await uniqueSlug(explicitSlug || slugify(titleCapped), id);
+
+        const baseSlugTitle = (has('title') ? cap(body.title || 'Untitled', 200) : current!.title) || 'Untitled';
+        if ((wantsSlug || explicitSlug) && !current!.slug) data.slug = await uniqueSlug(explicitSlug || slugify(baseSlugTitle), id);
         else if (explicitSlug) data.slug = await uniqueSlug(slugify(explicitSlug), id);
 
-        if (status === 'IN_REVIEW' && current?.status !== 'IN_REVIEW') {
+        if (status === 'IN_REVIEW' && current!.status !== 'IN_REVIEW') {
             data.submittedByUserId = admin.id;
             data.submittedForReviewAt = new Date();
         }
-        if (status === 'APPROVED' && current?.status !== 'APPROVED') {
+        if (status === 'APPROVED' && current!.status !== 'APPROVED') {
             data.reviewedByUserId = admin.id;
             data.reviewedAt = new Date();
             data.approvedByUserId = admin.id;
             data.approvedAt = new Date();
         }
-        if (status === 'PUBLISHED' && !current?.publishedAt) data.publishedAt = new Date();
-        if (status !== 'PUBLISHED') data.publishedAt = null;
+        if (status === 'PUBLISHED' && !current!.publishedAt) {
+            data.publishedAt = new Date();
+            if (!current!.approvedByUserId) {
+                data.approvedByUserId = admin.id;
+                data.approvedAt = new Date();
+            }
+        }
+        if (status !== 'PUBLISHED' && current!.publishedAt) data.publishedAt = null;
 
         const updated = await prisma.content.update({ where: { id }, data });
-        if (updated.status === 'PUBLISHED') void notifyContentPublished(updated.id);
+        if (updated.status === 'PUBLISHED' && (current!.status !== 'PUBLISHED' || has('body') || has('title'))) {
+            void notifyContentPublished(updated.id);
+        }
         return updated;
     }
 
@@ -436,6 +476,18 @@ function getType(request: Request): ResourceType | null {
     return t === 'story' || t === 'whatsapp' || t === 'content' ? t : null;
 }
 
+function revalidatePublicContent() {
+    try {
+        revalidatePath('/', 'page');
+        revalidatePath('/blog', 'page');
+        revalidatePath('/blog/[slug]', 'page');
+        revalidatePath('/stories', 'page');
+        revalidatePath('/updates', 'page');
+    } catch {
+        // Safe no-op outside Next runtime
+    }
+}
+
 export async function POST(request: Request) {
     const admin = await requireDepartment('CONTENT');
     if (!admin) return forbidden();
@@ -445,6 +497,7 @@ export async function POST(request: Request) {
         const isFullAdmin = !!(await requireAdmin());
         const body = await request.json().catch(() => ({}));
         const created = await upsertContent(type, body, true, admin, isFullAdmin);
+        revalidatePublicContent();
         await auditAs(admin, request)({ action: `${type}.create`, entity: type, entityId: created.id });
         return NextResponse.json({ id: created.id });
     } catch (error) {
@@ -464,6 +517,7 @@ export async function PATCH(request: Request) {
         const body = await request.json().catch(() => ({}));
         if (!body.id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
         const updated = await upsertContent(type, body, false, admin, isFullAdmin);
+        revalidatePublicContent();
         await auditAs(admin, request)({ action: `${type}.update`, entity: type, entityId: updated.id, after: { status: body.status } });
         return NextResponse.json({ id: updated.id });
     } catch (error) {
@@ -490,6 +544,7 @@ export async function DELETE(request: Request) {
             if (row.status !== 'DRAFT' && row.status !== 'ARCHIVED') {
                 await auditAs(admin, request)({ action: 'content.archive', entity: type, entityId: id });
                 await prisma.content.update({ where: { id }, data: { status: 'ARCHIVED', publishedAt: null } });
+                revalidatePublicContent();
                 return NextResponse.json({ success: true, archived: true });
             }
             if (row.status === 'ARCHIVED' && !(await requireAdmin())) {
@@ -500,11 +555,13 @@ export async function DELETE(request: Request) {
             for (const u of [row.imageUrl, row.videoUrl, row.audioUrl, ...(row.mediaUrls ?? [])]) {
                 if (u) await deleteFile(u).catch(() => {});
             }
+            revalidatePublicContent();
             return NextResponse.json({ success: true });
         }
         await auditAs(admin, request)({ action: `${type}.delete`, entity: type, entityId: id });
         if (type === 'story') await prisma.story.delete({ where: { id } });
         else await prisma.whatsAppGroup.delete({ where: { id } });
+        revalidatePublicContent();
         return NextResponse.json({ success: true });
     } catch (error) {
         console.error('Admin content DELETE error:', error);

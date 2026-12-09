@@ -92,8 +92,14 @@ export async function getCurrentOfferingPackages(): Promise<PurchasesPackage[]> 
 
 export type PurchaseOutcome = { ok: true } | { ok: false; cancelled: boolean; message: string };
 
-export async function purchase(pkg: PurchasesPackage): Promise<PurchaseOutcome> {
+async function ensurePurchaseUser(userId: string): Promise<void> {
+  if (!configured) throw new Error("Store purchases are unavailable right now.");
+  if ((await Purchases.getAppUserID()) !== userId) await Purchases.logIn(userId);
+}
+
+export async function purchase(pkg: PurchasesPackage, userId: string): Promise<PurchaseOutcome> {
   try {
+    await ensurePurchaseUser(userId);
     await Purchases.purchasePackage(pkg);
     return { ok: true };
   } catch (e) {
@@ -102,15 +108,10 @@ export async function purchase(pkg: PurchasesPackage): Promise<PurchaseOutcome> 
   }
 }
 
-/** Restores prior purchases (reinstalls, new device). Returns null if not configured or nothing to restore. */
-export async function restorePurchases(): Promise<CustomerInfo | null> {
-  if (!configured) return null;
-  try {
-    return await Purchases.restorePurchases();
-  } catch (e) {
-    console.warn("[purchases] restorePurchases failed", e);
-    return null;
-  }
+/** Restores prior purchases (reinstalls, new device). */
+export async function restorePurchases(userId: string): Promise<CustomerInfo> {
+  await ensurePurchaseUser(userId);
+  return Purchases.restorePurchases();
 }
 
 /** Get latest CustomerInfo from RevenueCat cache/network. */

@@ -4,6 +4,7 @@ export const colors = {
   primaryHover: "#233A2D",
   primaryLight: "#4A6741",
   secondary: "#C68E5D", // Earthy Terracotta / Warm Ochre
+  secondaryControl: "#89572D",
   secondaryLight: "#F5ECE1",
   accent: "#FAF8F5", // Warm Alabaster / Sand
   sage: "#EAF1E8", // Soft Sage Mist
@@ -15,10 +16,10 @@ export const colors = {
   white: "#FFFFFF",
   border: "#E9E4D9",
   borderLight: "#F2EFE8",
-  muted: "#7F897D",
+  muted: "#626F62",
   danger: "#C0392B",
   dangerLight: "#FDEEEC",
-  warning: "#C68E5D",
+  warning: "#835224",
   warningLight: "#FBF3EA",
   success: "#2D4739",
   successLight: "#EAF1E8",

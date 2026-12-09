@@ -34,7 +34,9 @@ interface AuthResponse {
 interface AuthContextValue {
   user: AppUser | null;
   isLoading: boolean;
-  /** Set when `restore()` found a genuine 401 (expired/invalid token) — the login
+  restoreError: string | null;
+  retryRestore: () => Promise<void>;
+  /** Set when a stored session expires or is revoked — the login
    *  screen surfaces this once, then clears it via `clearSessionMessage`. */
   sessionMessage: string | null;
   clearSessionMessage: () => void;
@@ -58,11 +60,21 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
   const [sessionMessage, setSessionMessage] = useState<string | null>(null);
 
   const clearSessionMessage = useCallback(() => setSessionMessage(null), []);
 
+  const invalidateSession = useCallback(() => {
+    void setToken(null).catch(() => {});
+    setUser(null);
+    setSessionMessage("Your session expired — please log in again.");
+    void logoutPurchases();
+    clearCrashReportingUser();
+  }, []);
+
   const restore = useCallback(async () => {
+    setIsLoading(true);
     // A keychain read can fail (device locked during a background launch,
     // missing entitlement). Treat it as signed out — if this throws, isLoading
     // never clears and the app sits on the splash screen forever.
@@ -74,34 +86,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     if (!token) {
       setUser(null);
+      setRestoreError(null);
       setIsLoading(false);
       return;
     }
     try {
       const data = await api.get<{ user: AppUser | null }>("/api/auth/me");
       setUser(data.user);
+      setRestoreError(null);
       if (data.user) {
         void registerForPush();
         void loginPurchases(data.user.id);
         setCrashReportingUser(data.user.id);
       } else {
-        await setToken(null);
+        invalidateSession();
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         // Genuine session invalidation (expired/invalid token) — unlike a
         // network hiccup, there's no point retrying with the same token.
-        await setToken(null);
-        setUser(null);
-        setSessionMessage("Your session expired — please log in again.");
+        setRestoreError(null);
+      } else {
+        setRestoreError(err instanceof ApiError ? err.message : "Unable to verify your session. Please try again.");
       }
-      // Any other failure (network hiccup, 5xx, etc.) — keep the token, try
-      // again next launch rather than logging the user out for a flaky
-      // connection.
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [invalidateSession]);
 
   useEffect(() => {
     restore();
@@ -142,25 +153,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // there's no live session left to call unregisterForPush with. AuthGate
   // (app/_layout.tsx) reacts to user becoming null and routes to login.
   useEffect(() => {
-    setUnauthorizedHandler(() => {
-      void setToken(null);
-      setUser(null);
-    });
+    setUnauthorizedHandler(invalidateSession);
     return () => setUnauthorizedHandler(null);
-  }, []);
+  }, [invalidateSession]);
 
   const refreshUser = useCallback(async () => {
     try {
       const data = await api.get<{ user: AppUser | null }>("/api/auth/me");
-      setUser(data.user);
+      if (data.user) setUser(data.user);
+      else invalidateSession();
     } catch {
       /* keep last-known user on a transient failure */
     }
-  }, []);
+  }, [invalidateSession]);
 
   return (
     <AuthContext.Provider
-      value={{ user, isLoading, sessionMessage, clearSessionMessage, login, register, logout, refreshUser }}
+      value={{ user, isLoading, restoreError, retryRestore: restore, sessionMessage, clearSessionMessage, login, register, logout, refreshUser }}
     >
       {children}
     </AuthContext.Provider>

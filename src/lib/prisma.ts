@@ -1,36 +1,33 @@
+import { setScriptBinding, type AppDatabase } from './d1';
+export { getDb } from './d1';
 import { PrismaClient } from '@/generated/prisma/client';
 import { PrismaD1 } from '@prisma/adapter-d1';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 
-// One client per D1 binding object. The binding only exists inside a request
-// (or a cron/queue handler), so the client is created lazily on first use.
-type D1Database = Extract<ConstructorParameters<typeof PrismaD1>[0], { prepare: unknown }>;
-const clients = new WeakMap<D1Database, PrismaClient>();
+// OpenNext creates a fresh context per dispatch. The D1 binding can outlive
+// a request, but Prisma query batching and in-flight promises must not.
+const clients = new WeakMap<ReturnType<typeof getCloudflareContext>, PrismaClient>();
 
 // Node scripts (seed, tests) have no request context and can't load the
 // Workers client: they hand in a Node client + the binding from wrangler's
 // getPlatformProxy — see scripts/lib/db.ts.
-let scriptDb: D1Database | undefined;
-let scriptClient: PrismaClient | undefined;
-export function useScriptDb(db: D1Database | undefined, nodeClient?: unknown) {
-    scriptDb = db;
-    scriptClient = nodeClient as PrismaClient | undefined;
-}
 
-export function getDb(): D1Database {
-    return scriptDb ?? getCloudflareContext().env.DB;
+let scriptClient: PrismaClient | undefined;
+export function useScriptDb(db: AppDatabase | undefined, nodeClient?: unknown) {
+    setScriptBinding(db);
+    scriptClient = nodeClient as PrismaClient | undefined;
 }
 
 function client(): PrismaClient {
     if (scriptClient) return scriptClient;
-    const db = getDb();
-    let c = clients.get(db);
+    const context = getCloudflareContext();
+    let c = clients.get(context);
     if (!c) {
         c = new PrismaClient({
-            adapter: new PrismaD1(db),
+            adapter: new PrismaD1(context.env.DB),
             log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
         });
-        clients.set(db, c);
+        clients.set(context, c);
     }
     return c;
 }

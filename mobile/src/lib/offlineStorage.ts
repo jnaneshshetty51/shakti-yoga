@@ -92,7 +92,7 @@ export async function downloadItem(
   }
   await ensureDir();
 
-  const fileExt = item.mediaUrl.split(".").pop()?.split("?")[0] || (item.kind === "video" ? "mp4" : "mp3");
+  const fileExt = new URL(item.mediaUrl).pathname.match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? (item.kind === "video" ? "mp4" : "mp3");
   const filename = `${item.id}-${Date.now()}.${fileExt}`;
   const localUri = OFFLINE_DIR + filename;
 
@@ -118,21 +118,29 @@ export async function downloadItem(
     downloadResult = await FileSystem.downloadAsync(item.mediaUrl, localUri);
   }
 
+  const fileInfo = await FileSystem.getInfoAsync(downloadResult.uri);
+  if (downloadResult.status < 200 || downloadResult.status >= 300 ||
+      /(?:text\/html|application\/json)/i.test(downloadResult.mimeType ?? "") ||
+      !fileInfo.exists || fileInfo.isDirectory || fileInfo.size === 0) {
+    await FileSystem.deleteAsync(localUri, { idempotent: true }).catch(() => {});
+    throw new Error("The server did not return a playable download.");
+  }
+
   // Also download thumbnail if available
   let localThumbUri: string | null = null;
   if (item.thumbnailUrl) {
     try {
-      const thumbExt = item.thumbnailUrl.split(".").pop()?.split("?")[0] || "jpg";
+      const thumbExt = new URL(item.thumbnailUrl).pathname.match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? "jpg";
       const thumbLocal = `${OFFLINE_DIR}thumb-${item.id}.${thumbExt}`;
-      await FileSystem.downloadAsync(item.thumbnailUrl, thumbLocal);
-      localThumbUri = thumbLocal;
+      const thumbnail = await FileSystem.downloadAsync(item.thumbnailUrl, thumbLocal);
+      if (thumbnail.status >= 200 && thumbnail.status < 300) localThumbUri = thumbLocal;
+      else await FileSystem.deleteAsync(thumbLocal, { idempotent: true });
     } catch {
       // thumbnail download failure is non-fatal
     }
   }
 
-  const fileInfo = await FileSystem.getInfoAsync(downloadResult.uri);
-  const fileSizeBytes = (fileInfo as any).size || 0;
+  const fileSizeBytes = fileInfo.size;
 
   const offlineItem: OfflineItem = {
     id: item.id,

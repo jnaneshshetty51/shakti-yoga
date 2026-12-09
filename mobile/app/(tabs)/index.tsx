@@ -15,7 +15,7 @@ import { FromShaktiCard } from "@/components/FromShaktiCard";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { VisitorHeroSection } from "@/components/VisitorHeroSection";
 import { useAuth } from "@/context/AuthContext";
-import { api, API_URL } from "@/lib/api";
+import { api, SITE_URL } from "@/lib/api";
 import { useResource } from "@/lib/useResource";
 import { useJoin } from "@/lib/useJoin";
 import { colors, spacing, radius, shadows } from "@/theme";
@@ -260,7 +260,7 @@ function ExploreHome({
           <BodyText muted style={{ marginTop: spacing.xs, marginBottom: spacing.md }}>
             Manage batches, view student attendance and publish content via the web console.
           </BodyText>
-          <Button onPress={() => WebBrowser.openBrowserAsync(`${API_URL}/admin`)}>
+          <Button onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/${user?.role === "teacher" ? "teacher" : "admin"}`)}>
             Open Web Console
           </Button>
         </Card>

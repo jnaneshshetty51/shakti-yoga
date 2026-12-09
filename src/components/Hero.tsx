@@ -95,8 +95,8 @@ export default function Hero({ content }: { content?: HomePageContent }) {
             <VideoModal
                 isOpen={isVideoOpen}
                 onClose={() => setIsVideoOpen(false)}
-                videoSrc="/videos/practice-preview.webm"
-                title="Class Preview — Morning Vinyasa Flow"
+                videoSrc={content?.class_video || "/videos/practice-preview.webm"}
+                title={content?.class_video_title ? `Class Preview — ${content.class_video_title}` : "Class Preview — Morning Vinyasa Flow"}
             />
         </section>
     );

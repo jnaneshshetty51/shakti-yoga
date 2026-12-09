@@ -2,12 +2,14 @@ import { prisma } from '../src/lib/prisma';
 import { withScriptDb } from './lib/db';
 import { applyRcEvent, type RcEvent } from '../src/lib/revenuecat';
 import { Role, SubscriptionStatus } from '../src/generated/prisma/client';
+import { PLANS } from '../src/lib/pricing';
+import { activatePlan } from '../src/lib/subscription';
 
 /**
  * End-to-End Verification script for RevenueCat Mobile In-App Purchase integration.
  * Run with: npx tsx scripts/test-revenuecat-webhook.ts
  */
-async function main() {
+async function verifyStore(store: 'APP_STORE' | 'PLAY_STORE', provider: 'apple' | 'google') {
     console.log('--- Starting RevenueCat Webhook & IAP End-to-End Test ---');
 
     const testEmail = `rc-test-${Date.now()}@example.com`;
@@ -22,15 +24,18 @@ async function main() {
     });
 
     try {
+        await activatePlan(user.id, PLANS.trial, { skipCookie: true });
+        console.log('   Started a free trial before the store purchase.');
+
         // Step 1: Simulate INITIAL_PURCHASE (Everyday Yoga Monthly)
         console.log('2. Simulating INITIAL_PURCHASE for Everyday Yoga Monthly (sy_everyday_monthly)...');
         const purchaseEvent: RcEvent = {
             id: `evt_init_${Date.now()}`,
             type: 'INITIAL_PURCHASE',
             app_user_id: user.id,
-            product_id: 'sy_everyday_monthly',
+            product_id: store === 'PLAY_STORE' ? 'sy_everyday_monthly:monthly-autorenewing' : 'sy_everyday_monthly',
             period_type: 'NORMAL',
-            store: 'APP_STORE',
+            store,
             environment: 'SANDBOX',
             price: 2000,
             currency: 'INR',
@@ -54,10 +59,10 @@ async function main() {
         if (userAfterPurchase?.subscription?.status !== SubscriptionStatus.ACTIVE) {
             throw new Error(`Expected subscription ACTIVE, got ${userAfterPurchase?.subscription?.status}`);
         }
-        if (userAfterPurchase?.subscription?.provider !== 'apple') {
-            throw new Error(`Expected provider 'apple', got ${userAfterPurchase?.subscription?.provider}`);
+        if (userAfterPurchase?.subscription?.provider !== provider) {
+            throw new Error(`Expected provider '${provider}', got ${userAfterPurchase?.subscription?.provider}`);
         }
-        console.log('   [PASS] User successfully upgraded to MEMBER_EVERYDAY with active Apple subscription.');
+        console.log(`   [PASS] Free trial upgraded to an active ${provider} subscription.`);
 
         // Step 2: Simulate RENEWAL
         console.log('3. Simulating RENEWAL event...');
@@ -66,9 +71,9 @@ async function main() {
             id: `evt_renew_${Date.now()}`,
             type: 'RENEWAL',
             app_user_id: user.id,
-            product_id: 'sy_everyday_monthly',
+            product_id: purchaseEvent.product_id,
             period_type: 'NORMAL',
-            store: 'APP_STORE',
+            store,
             environment: 'SANDBOX',
             price: 2000,
             currency: 'INR',
@@ -92,7 +97,7 @@ async function main() {
             id: `evt_cancel_${Date.now()}`,
             type: 'CANCELLATION',
             app_user_id: user.id,
-            store: 'APP_STORE',
+            store,
         };
         const cancelResult = await applyRcEvent(cancelEvent);
         console.log(`   -> applyRcEvent result: ${cancelResult}`);
@@ -106,13 +111,20 @@ async function main() {
         }
         console.log('   [PASS] Subscription correctly marked CANCELLED while retaining access until expiry.');
 
+        const otherStore = store === 'APP_STORE' ? 'PLAY_STORE' : 'APP_STORE';
+        await applyRcEvent({ ...purchaseEvent, type: 'EXPIRATION', store: otherStore });
+        const afterOtherStoreExpiry = await prisma.subscription.findUnique({ where: { userId: user.id } });
+        if (afterOtherStoreExpiry?.status !== SubscriptionStatus.CANCELLED) {
+            throw new Error('An expiration from a different provider changed the current subscription.');
+        }
+
         // Step 4: Simulate EXPIRATION
         console.log('5. Simulating EXPIRATION event...');
         const expireEvent: RcEvent = {
             id: `evt_expire_${Date.now()}`,
             type: 'EXPIRATION',
             app_user_id: user.id,
-            store: 'APP_STORE',
+            store,
         };
         const expireResult = await applyRcEvent(expireEvent);
         console.log(`   -> applyRcEvent result: ${expireResult}`);
@@ -134,10 +146,14 @@ async function main() {
         console.log('6. Cleaning up test user and records...');
         await prisma.subscription.deleteMany({ where: { userId: user.id } });
         await prisma.payment.deleteMany({ where: { userId: user.id } });
-        await prisma.processedWebhookEvent.deleteMany({ where: { eventId: { startsWith: 'evt_' } } });
         await prisma.user.delete({ where: { id: user.id } });
         console.log('   [CLEANUP COMPLETE]');
     }
+}
+
+async function main() {
+    await verifyStore('APP_STORE', 'apple');
+    await verifyStore('PLAY_STORE', 'google');
 }
 
 withScriptDb(main).catch((err) => {

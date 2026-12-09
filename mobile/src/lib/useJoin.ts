@@ -30,8 +30,10 @@ export function useJoin() {
     try {
       const { meetingLink } = await api.post<{ meetingLink: string }>(`/api/classes/${instanceId}/join`);
       await WebBrowser.openBrowserAsync(meetingLink);
+      return true;
     } catch (err) {
       handleError(err);
+      return false;
     } finally {
       setJoiningId(null);
     }

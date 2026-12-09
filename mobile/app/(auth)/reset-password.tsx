@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, TextInput, Image, StyleSheet } from "react-native";
+import { ScrollView, View, TextInput, Image, StyleSheet } from "react-native";
 import { router, Link, useLocalSearchParams } from "expo-router";
 import { Screen, Heading, BodyText, Button } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -48,77 +48,85 @@ export default function ResetPasswordScreen() {
 
   if (!token) {
     return (
-      <Screen style={styles.screen}>
-        <Image source={logo} style={styles.logo} resizeMode="contain" />
-        <Heading size="lg">Link missing its token</Heading>
-        <BodyText muted style={{ marginTop: spacing.sm }}>
-          This reset link is missing its token. Please request a new one.
-        </BodyText>
-        <Link href="/(auth)/forgot-password" style={styles.switchLink}>
-          <BodyText style={{ color: colors.primary, fontWeight: "700" }}>Request a new link</BodyText>
-        </Link>
+      <Screen>
+        <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+          <Image source={logo} style={styles.logo} resizeMode="contain" />
+          <Heading size="lg">Link missing its token</Heading>
+          <BodyText muted style={{ marginTop: spacing.sm }}>
+            This reset link is missing its token. Please request a new one.
+          </BodyText>
+          <Link href="/(auth)/forgot-password" style={styles.switchLink}>
+            <BodyText style={{ color: colors.primary, fontWeight: "700" }}>Request a new link</BodyText>
+          </Link>
+        </ScrollView>
       </Screen>
     );
   }
 
   if (done) {
     return (
-      <Screen style={styles.screen}>
-        <Image source={logo} style={styles.logo} resizeMode="contain" />
-        <Heading size="lg">Password updated</Heading>
-        <BodyText muted style={{ marginTop: spacing.sm }}>
-          You can now log in with your new password. Redirecting to log in&hellip;
-        </BodyText>
+      <Screen>
+        <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+          <Image source={logo} style={styles.logo} resizeMode="contain" />
+          <Heading size="lg">Password updated</Heading>
+          <BodyText muted style={{ marginTop: spacing.sm }}>
+            You can now log in with your new password. Redirecting to log in&hellip;
+          </BodyText>
+        </ScrollView>
       </Screen>
     );
   }
 
   return (
-    <Screen style={styles.screen}>
-      <Image source={logo} style={styles.logo} resizeMode="contain" />
-      <Heading size="lg">Choose a new password</Heading>
-      <BodyText muted style={{ marginTop: spacing.xs, marginBottom: spacing.lg }}>
-        Make it at least 8 characters.
-      </BodyText>
+    <Screen>
+      <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        <Image source={logo} style={styles.logo} resizeMode="contain" />
+        <Heading size="lg">Choose a new password</Heading>
+        <BodyText muted style={{ marginTop: spacing.xs, marginBottom: spacing.lg }}>
+          Make it at least 8 characters.
+        </BodyText>
 
-      {error && <BodyText style={styles.error}>{error}</BodyText>}
+        {error && <BodyText style={styles.error}>{error}</BodyText>}
 
-      <View style={styles.field}>
-        <BodyText style={styles.label}>New password</BodyText>
-        <TextInput
-          style={styles.input}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          placeholder="••••••••"
-          placeholderTextColor={colors.muted}
-        />
-      </View>
-      <View style={styles.field}>
-        <BodyText style={styles.label}>Confirm password</BodyText>
-        <TextInput
-          style={styles.input}
-          value={confirmPassword}
-          onChangeText={setConfirmPassword}
-          secureTextEntry
-          placeholder="••••••••"
-          placeholderTextColor={colors.muted}
-        />
-      </View>
+        <View style={styles.field}>
+          <BodyText style={styles.label}>New password</BodyText>
+          <TextInput
+            accessibilityLabel="New password"
+            style={styles.input}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            placeholder="••••••••"
+            placeholderTextColor={colors.muted}
+          />
+        </View>
+        <View style={styles.field}>
+          <BodyText style={styles.label}>Confirm password</BodyText>
+          <TextInput
+            accessibilityLabel="Confirm password"
+            style={styles.input}
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            secureTextEntry
+            placeholder="••••••••"
+            placeholderTextColor={colors.muted}
+          />
+        </View>
 
-      <Button onPress={submit} loading={loading} disabled={!password || !confirmPassword} style={{ marginTop: spacing.sm }}>
-        Reset Password
-      </Button>
+        <Button onPress={submit} loading={loading} disabled={!password || !confirmPassword} style={{ marginTop: spacing.sm }}>
+          Reset Password
+        </Button>
 
-      <Link href="/(auth)/login" style={styles.switchLink}>
-        <BodyText muted>Back to <BodyText style={{ color: colors.primary, fontWeight: "700" }}>log in</BodyText></BodyText>
-      </Link>
+        <Link href="/(auth)/login" style={styles.switchLink}>
+          <BodyText muted>Back to <BodyText style={{ color: colors.primary, fontWeight: "700" }}>log in</BodyText></BodyText>
+        </Link>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { padding: spacing.lg, justifyContent: "center" },
+  screen: { flexGrow: 1, padding: spacing.lg, justifyContent: "center" },
   logo: { width: 72, height: 72, alignSelf: "center", marginBottom: spacing.lg },
   field: { marginBottom: spacing.md },
   label: { fontWeight: "700", marginBottom: spacing.xs, fontSize: 12, textTransform: "uppercase", letterSpacing: 0.5 },

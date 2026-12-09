@@ -275,6 +275,7 @@ model User {
 
   teacherPayouts          TeacherPayout[] @relation("TeacherPayouts")
   teacherPayoutsProcessed TeacherPayout[] @relation("TeacherPayoutProcessedBy")
+  @@index([role, credits, updatedAt])
 }
 
 /// One redeemed referral. Created (PENDING) when someone signs up with a code;
@@ -393,6 +394,7 @@ model Subscription {
   currentCycleStart DateTime? // start of the active session-credit window (capped plans only; null = uncapped)
   currentBatchId    String? // the member's assigned recurring batch/timeslot (admin "Switch Batch"); informational — attendance isn't gated to it, any open class instance can still be joined
   currentBatch      ClassBatch?        @relation(fields: [currentBatchId], references: [id], onDelete: SetNull)
+  @@index([status, renewalDate])
 }
 
 model Setting {
@@ -409,6 +411,7 @@ model ContactMessage {
   message   String
   handled   Boolean  @default(false)
   createdAt DateTime @default(now())
+  @@index([handled, createdAt])
 }
 
 model NewsletterSubscriber {
@@ -437,6 +440,7 @@ model Payment {
   discountConsumedAt     DateTime? // set once consumeCheckoutDiscount() has spent this payment's creditApplied/refereeDiscountApplied — confirmAndActivate has no idempotency guard of its own and can run twice for the same payment (webhook + client verify racing), so this is the claim that stops a double wallet-decrement
   createdAt              DateTime      @default(now())
   updatedAt              DateTime      @updatedAt
+  @@index([status, createdAt])
 }
 
 model ClassBatch {
@@ -477,6 +481,7 @@ model ClassInstance {
   attendees ClassAttendance[]
 
   @@unique([batchId, date])
+  @@index([date])
 }
 
 model ClassAttendance {
@@ -538,6 +543,8 @@ model Booking {
   meetingLink String?
   remindedAt  DateTime? // claimed once the pre-session push reminder has gone out — see api/cron/class-reminders
   createdAt   DateTime      @default(now())
+  @@index([status, createdAt])
+  @@index([meetingLink, status, date, createdAt])
 }
 
 /// A Yoga Therapy assessment/intake. One per user (re-editable while DRAFT/SUBMITTED,
@@ -597,6 +604,7 @@ model Story {
   status     ContentStatus @default(DRAFT)
   imageUrl   String?
   createdAt  DateTime      @default(now())
+  @@index([status, createdAt])
 }
 
 /// The single source of truth for all Shakti content — videos, audio,
@@ -700,6 +708,7 @@ model Content {
   @@index([status, type, publishedAt])
   @@index([status, category])
   @@index([scheduledAt])
+  @@index([status, type, createdAt])
 }
 
 /// A pre-edit snapshot of a Content row, written every time an admin updates
@@ -954,6 +963,7 @@ model Lead {
   @@index([email])
   @@index([status])
   @@index([nextFollowUpAt])
+  @@index([status, createdAt])
 }
 
 model LeadActivity {

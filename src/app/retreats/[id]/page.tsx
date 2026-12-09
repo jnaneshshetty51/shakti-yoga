@@ -4,6 +4,8 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import EnquiryForm from "./EnquiryForm";
 import type { Metadata } from "next";
 
+export const dynamic = "force-dynamic";
+
 const KIND_LABEL: Record<string, string> = { RETREAT: "Retreat", WORKSHOP: "Workshop", EVENT: "Event" };
 
 async function getRetreat(id: string) {

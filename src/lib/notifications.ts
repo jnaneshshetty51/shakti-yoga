@@ -1,5 +1,5 @@
-import { prisma } from '@/lib/prisma';
-import { DAY } from '@/lib/metrics';
+import { getDb } from './d1';
+const DAY = 86_400_000;
 
 /**
  * Admin notification centre (the top-bar bell).
@@ -42,11 +42,15 @@ export function isNotifStateKey(key: string): boolean {
     return key.startsWith('notif_state:');
 }
 
-export async function getNotificationState(userId: string): Promise<NotificationState> {
-    const row = await prisma.setting.findUnique({ where: { key: STATE_KEY(userId) } });
-    if (!row) return { seenAt: null, dismissed: {} };
+export async function getNotificationState(userId: string, db = getDb()): Promise<NotificationState> {
+    const row = await db.prepare('SELECT value FROM Setting WHERE key = ?').bind(STATE_KEY(userId)).first<string>('value');
+    return parseState(row);
+}
+
+function parseState(value: string | null): NotificationState {
+    if (!value) return { seenAt: null, dismissed: {} };
     try {
-        const parsed = JSON.parse(row.value) as Partial<NotificationState>;
+        const parsed = JSON.parse(value) as Partial<NotificationState>;
         const dismissed: Record<string, string> = {};
         if (parsed.dismissed && typeof parsed.dismissed === 'object' && !Array.isArray(parsed.dismissed)) {
             for (const [k, v] of Object.entries(parsed.dismissed)) {
@@ -62,25 +66,35 @@ export async function getNotificationState(userId: string): Promise<Notification
     }
 }
 
-async function writeState(userId: string, state: NotificationState): Promise<void> {
-    // Keep only the most-recently-dismissed ids so the row can't grow unbounded.
-    const entries = Object.entries(state.dismissed).sort((a, b) => b[1].localeCompare(a[1])).slice(0, MAX_DISMISSED);
-    const value = JSON.stringify({ seenAt: state.seenAt, dismissed: Object.fromEntries(entries) });
-    await prisma.setting.upsert({
-        where: { key: STATE_KEY(userId) },
-        create: { key: STATE_KEY(userId), value },
-        update: { value },
-    });
+async function updateState(userId: string, timestamp: string, id?: string): Promise<void> {
+    const db = getDb();
+    const key = STATE_KEY(userId);
+    // Compare-and-swap keeps a dismissal from undoing another tab's mark-all-read.
+    for (let attempt = 0; attempt < 4; attempt++) {
+        const previous = await db.prepare('SELECT value FROM Setting WHERE key = ?').bind(key).first<string>('value');
+        const state = parseState(previous);
+        if (id === undefined) {
+            if (!state.seenAt || state.seenAt < timestamp) state.seenAt = timestamp;
+        } else {
+            const entries = { ...state.dismissed, [id]: timestamp };
+            state.dismissed = Object.fromEntries(Object.entries(entries).sort((a, b) => b[1].localeCompare(a[1])).slice(0, MAX_DISMISSED));
+        }
+        const result = await db.prepare(`
+            INSERT INTO Setting(key, value, updatedAt) VALUES (?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updatedAt = excluded.updatedAt
+            WHERE Setting.value = ?
+        `).bind(key, JSON.stringify(state), timestamp, previous).run();
+        if (result.meta.changes) return;
+    }
+    throw new Error('Concurrent notification state updates');
 }
 
-export async function markAllNotificationsRead(userId: string, at = new Date()): Promise<void> {
-    const state = await getNotificationState(userId);
-    await writeState(userId, { ...state, seenAt: at.toISOString() });
+export function markAllNotificationsRead(userId: string, at = new Date()) {
+    return updateState(userId, at.toISOString());
 }
 
-export async function dismissNotification(userId: string, id: string, at = new Date()): Promise<void> {
-    const state = await getNotificationState(userId);
-    await writeState(userId, { ...state, dismissed: { ...state.dismissed, [id]: at.toISOString() } });
+export function dismissNotification(userId: string, id: string, at = new Date()) {
+    return updateState(userId, at.toISOString(), id);
 }
 
 /** True when an item should render as already-read. Works for any feed item that
@@ -100,7 +114,7 @@ export function isDismissed(item: { id: string; at: string }, state: Notificatio
 }
 
 const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
-const iso = (d: Date | null | undefined) => (d ?? new Date(0)).toISOString();
+const iso = (date: string | null) => new Date(date ?? 0).toISOString();
 
 const AUDIT_ACTION_LABEL: Record<string, string> = {
     'settings.update': 'Platform settings updated',
@@ -120,170 +134,117 @@ function auditLabel(action: string): string {
     return AUDIT_ACTION_LABEL[action] ?? action.replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-/**
- * Build the full notification list for an admin, newest first. Never throws for a
- * single failing section — a broken query just drops that one alert.
- */
-export async function buildAdminNotifications(now = new Date()): Promise<AdminNotification[]> {
-    const ago7 = new Date(now.getTime() - 7 * DAY);
-    const in7 = new Date(now.getTime() + 7 * DAY);
-
-    const settled = await Promise.allSettled([
-        prisma.booking.findMany({
-            where: { status: 'PENDING' },
-            select: { createdAt: true },
-            orderBy: { createdAt: 'desc' },
-        }),
-        prisma.booking.findMany({
-            where: { status: { in: ['PENDING', 'CONFIRMED'] }, date: { gt: now }, meetingLink: null },
-            select: { createdAt: true },
-            orderBy: { createdAt: 'desc' },
-        }),
-        prisma.contactMessage.findMany({
-            where: { handled: false },
-            select: { createdAt: true },
-            orderBy: { createdAt: 'desc' },
-        }),
-        prisma.lead.findMany({
-            where: { status: 'NEW' },
-            select: { createdAt: true },
-            orderBy: { createdAt: 'desc' },
-        }),
-        prisma.subscription.findMany({
-            where: { status: { in: ['ACTIVE', 'TRIAL'] }, renewalDate: { gt: now, lt: in7 } },
-            select: { renewalDate: true },
-            orderBy: { renewalDate: 'asc' },
-        }),
-        prisma.payment.findMany({
-            where: { status: 'FAILED', createdAt: { gte: ago7 } },
-            select: { createdAt: true },
-            orderBy: { createdAt: 'desc' },
-        }),
-        prisma.user.findMany({
-            where: { role: 'MEMBER_THERAPY', credits: 0 },
-            select: { updatedAt: true },
-            orderBy: { updatedAt: 'desc' },
-        }),
-        prisma.story.findMany({ where: { status: 'DRAFT' }, select: { createdAt: true }, orderBy: { createdAt: 'desc' } }),
-        prisma.content.findMany({ where: { type: 'ARTICLE', status: 'DRAFT' }, select: { createdAt: true }, orderBy: { createdAt: 'desc' } }),
-        prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 15 }),
+/** Return one summary row per signal, regardless of backlog size. */
+export async function buildAdminNotifications(db = getDb(), now = new Date()): Promise<AdminNotification[]> {
+    const timestamp = (ms: number) => new Date(ms).toISOString().replace('Z', '+00:00');
+    const operations = db.prepare(`
+        SELECT count(*) AS total, max(createdAt) AS at FROM Booking WHERE status = 'PENDING'
+        UNION ALL SELECT count(*), max(createdAt) FROM Booking
+            WHERE status IN ('PENDING','CONFIRMED') AND date > ?1 AND meetingLink IS NULL
+        UNION ALL SELECT count(*), max(createdAt) FROM ContactMessage WHERE handled = 0
+        UNION ALL SELECT count(*), max(createdAt) FROM Lead WHERE status = 'NEW'
+        UNION ALL SELECT count(*), min(renewalDate) FROM Subscription
+            WHERE status IN ('ACTIVE','TRIAL') AND renewalDate > ?1 AND renewalDate < ?2
+    `).bind(timestamp(+now), timestamp(+now + 7 * DAY));
+    const otherAlerts = db.prepare(`
+        SELECT count(*) AS total, max(createdAt) AS at FROM Payment WHERE status = 'FAILED' AND createdAt >= ?
+        UNION ALL SELECT count(*), max(updatedAt) FROM User WHERE role = 'MEMBER_THERAPY' AND credits = 0
+        UNION ALL SELECT count(*), max(createdAt) FROM Story WHERE status = 'DRAFT'
+        UNION ALL SELECT count(*), max(createdAt) FROM Content WHERE type = 'ARTICLE' AND status = 'DRAFT'
+    `).bind(timestamp(+now - 7 * DAY));
+    const [operationalRows, otherRows, audits] = await db.batch([
+        operations, otherAlerts,
+        db.prepare('SELECT id, action, entity, actorEmail, createdAt FROM AuditLog ORDER BY createdAt DESC LIMIT 15'),
     ]);
-
-    const [
-        pendingBookings,
-        noLinkBookings,
-        unhandledMsgs,
-        newLeads,
-        expiringSubs,
-        failedPayments,
-        therapyNoCredits,
-        storyDrafts,
-        blogDrafts,
-        recentAudits,
-    ] = settled.map((r) => (r.status === 'fulfilled' ? r.value : [])) as unknown as [
-        { createdAt: Date }[],
-        { createdAt: Date }[],
-        { createdAt: Date }[],
-        { createdAt: Date }[],
-        { renewalDate: Date }[],
-        { createdAt: Date }[],
-        { updatedAt: Date }[],
-        { createdAt: Date }[],
-        { createdAt: Date }[],
-        {
-            id: string; action: string; entity: string; entityId: string | null;
-            actorEmail: string | null; createdAt: Date;
-        }[],
-    ];
-
+    const [pendingBookings, noLinkBookings, unhandledMsgs, newLeads, expiringSubs, failedPayments,
+        therapyNoCredits, storyDrafts, blogDrafts] = [...operationalRows.results, ...otherRows.results] as { total: number; at: string | null }[];
+    const recentAudits = audits.results as { id: string; action: string; entity: string; actorEmail: string | null; createdAt: string }[];
     const out: AdminNotification[] = [];
 
-    if (pendingBookings.length) {
+    if (pendingBookings.total) {
         out.push({
             id: 'alert:pending-bookings',
             kind: 'alert',
             severity: 'high',
-            title: `${plural(pendingBookings.length, 'booking')} awaiting confirmation`,
+            title: `${plural(pendingBookings.total, 'booking')} awaiting confirmation`,
             body: 'Confirm or reschedule so the member gets their Meet link.',
             href: '/admin/bookings',
-            at: iso(pendingBookings[0].createdAt),
+            at: iso(pendingBookings.at),
         });
     }
 
-    if (noLinkBookings.length) {
+    if (noLinkBookings.total) {
         out.push({
             id: 'alert:bookings-no-link',
             kind: 'alert',
             severity: 'high',
-            title: `${plural(noLinkBookings.length, 'upcoming session')} with no Meet link`,
+            title: `${plural(noLinkBookings.total, 'upcoming session')} with no Meet link`,
             body: 'Add a Google Meet link before the session starts.',
             href: '/admin/bookings',
-            at: iso(noLinkBookings[0].createdAt),
+            at: iso(noLinkBookings.at),
         });
     }
 
-    if (unhandledMsgs.length) {
+    if (unhandledMsgs.total) {
         out.push({
             id: 'alert:unhandled-messages',
             kind: 'alert',
             severity: 'medium',
-            title: `${plural(unhandledMsgs.length, 'unread message')}`,
+            title: `${plural(unhandledMsgs.total, 'unread message')}`,
             body: 'Contact-form enquiries waiting for a reply.',
             href: '/admin/messages',
-            at: iso(unhandledMsgs[0].createdAt),
+            at: iso(unhandledMsgs.at),
         });
     }
 
-    if (newLeads.length) {
+    if (newLeads.total) {
         out.push({
             id: 'alert:new-leads',
             kind: 'alert',
             severity: 'medium',
-            title: `${plural(newLeads.length, 'new lead')} to follow up`,
+            title: `${plural(newLeads.total, 'new lead')} to follow up`,
             href: '/admin/leads',
-            at: iso(newLeads[0].createdAt),
+            at: iso(newLeads.at),
         });
     }
 
-    if (expiringSubs.length) {
+    if (expiringSubs.total) {
         out.push({
             id: 'alert:expiring-subs',
             kind: 'alert',
             severity: 'medium',
-            title: `${plural(expiringSubs.length, 'subscription')} expiring within 7 days`,
+            title: `${plural(expiringSubs.total, 'subscription')} expiring within 7 days`,
             body: 'Reach out about renewal before access lapses.',
             href: '/admin/subscriptions',
-            at: iso(expiringSubs[0].renewalDate),
+            at: iso(expiringSubs.at),
         });
     }
 
-    if (failedPayments.length) {
+    if (failedPayments.total) {
         out.push({
             id: 'alert:failed-payments',
             kind: 'alert',
             severity: 'high',
-            title: `${plural(failedPayments.length, 'failed payment')} in the last week`,
+            title: `${plural(failedPayments.total, 'failed payment')} in the last week`,
             href: '/admin/payments?status=FAILED',
-            at: iso(failedPayments[0].createdAt),
+            at: iso(failedPayments.at),
         });
     }
 
-    if (therapyNoCredits.length) {
+    if (therapyNoCredits.total) {
         out.push({
             id: 'alert:therapy-no-credits',
             kind: 'alert',
             severity: 'low',
-            title: `${plural(therapyNoCredits.length, 'therapy member')} with no session credits`,
+            title: `${plural(therapyNoCredits.total, 'therapy member')} with no session credits`,
             href: '/admin/members',
-            at: iso(therapyNoCredits[0].updatedAt),
+            at: iso(therapyNoCredits.at),
         });
     }
 
-    const draftCount = storyDrafts.length + blogDrafts.length;
+    const draftCount = storyDrafts.total + blogDrafts.total;
     if (draftCount) {
-        const newest = [...storyDrafts, ...blogDrafts]
-            .map((d) => d.createdAt.getTime())
-            .sort((a, b) => b - a)[0];
+        const newest = Math.max(Date.parse(iso(storyDrafts.at)), Date.parse(iso(blogDrafts.at)));
         out.push({
             id: 'alert:content-drafts',
             kind: 'alert',

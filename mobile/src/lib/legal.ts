@@ -1,5 +1,5 @@
 import * as WebBrowser from "expo-web-browser";
-import { API_URL } from "@/lib/api";
+import { SITE_URL } from "@/lib/api";
 
 /** Public policy pages on shaktiyoga.in, opened in the in-app browser (required by App Store 5.1.1 / Play User Data policy). */
 export const LEGAL_PAGES = {
@@ -12,7 +12,7 @@ export const LEGAL_PAGES = {
 export type LegalPage = keyof typeof LEGAL_PAGES;
 
 export function legalUrl(page: LegalPage): string {
-  return `${API_URL}${LEGAL_PAGES[page].path}`;
+  return `${SITE_URL}${LEGAL_PAGES[page].path}`;
 }
 
 export function openLegal(page: LegalPage): void {

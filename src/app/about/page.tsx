@@ -6,6 +6,8 @@ import TrialLink from "@/components/TrialLink";
 import type { Metadata } from "next";
 import { getAboutPageContent } from "@/lib/cms";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
     title: "About Us — The Lineage, Philosophy & Founder",
     description: "The story, teachers and philosophy behind Shakti Yoga — authentic practice from India for a global community.",

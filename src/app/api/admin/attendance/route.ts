@@ -119,12 +119,12 @@ export async function PATCH(request: Request) {
         return NextResponse.json({ error: 'Missing id, classInstanceId, or a valid status' }, { status: 400 });
     }
 
-    const row = await prisma.classAttendance.findUnique({ where: { id }, select: { userId: true, status: true } });
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    const row = await prisma.classAttendance.findUnique({ where: { id }, select: { userId: true, status: true, classInstanceId: true } });
+    if (!row || row.classInstanceId !== classInstanceId) {
+        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
 
     await applyAttendance(classInstanceId, [{ userId: row.userId, status }], admin.id);
-    const present = await prisma.classAttendance.count({ where: { classInstanceId, status: 'PRESENT' } });
-    await prisma.classInstance.update({ where: { id: classInstanceId }, data: { attendanceCount: present } });
 
     await auditAs(admin, request)({
         action: 'attendance.correct',

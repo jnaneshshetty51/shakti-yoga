@@ -2,8 +2,7 @@
 
 The site runs as one Cloudflare Worker (Next.js via OpenNext). Data lives in
 D1 (SQLite), uploads in the R2 bucket `shaktiyoga-media`, and the old crontab
-jobs run as Worker cron triggers (`worker.ts`). Needs the **Workers Paid**
-plan: the bundle is ~6 MB gzipped, over the Free plan's 3 MB limit.
+jobs run as Worker cron triggers (`worker.ts`). Cloudflare allows up to 64 MiB uncompressed per Worker on Free. The Free CPU allowance is 10 ms per invocation. [Workers limits](https://developers.cloudflare.com/workers/platform/limits/)
 
 ## One-time setup
 

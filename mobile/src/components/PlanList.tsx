@@ -26,7 +26,7 @@ export function PlanList({ plans }: { plans: PlanRung[] }) {
       {plans.map((p) => (
         <Card key={p.key} style={p.recommended ? styles.recommended : undefined}>
           <View style={styles.top}>
-            <BodyText style={{ fontWeight: "700", fontSize: 16 }}>{p.name}</BodyText>
+            <BodyText style={{ fontWeight: "700", fontSize: 16, flex: 1 }}>{p.name}</BodyText>
             {p.recommended && <Badge tone="success">Popular</Badge>}
           </View>
           <BodyText style={{ fontWeight: "800", fontSize: 20, marginTop: spacing.xs }}>
@@ -48,7 +48,7 @@ export function PlanList({ plans }: { plans: PlanRung[] }) {
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   recommended: { borderColor: colors.primary, borderWidth: 1.5 },
   feature: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
 });

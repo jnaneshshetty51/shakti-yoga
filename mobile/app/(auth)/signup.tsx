@@ -8,11 +8,11 @@ import { colors, spacing, radius } from "@/theme";
 
 const logo = require("../../assets/splash.png");
 
-function Field({ label, ...props }: { label: string } & React.ComponentProps<typeof TextInput>) {
+function Field({ label, halfWidth, ...props }: { label: string; halfWidth?: boolean } & React.ComponentProps<typeof TextInput>) {
   return (
-    <View style={styles.field}>
+    <View style={[styles.field, halfWidth && styles.halfField]}>
       <BodyText style={styles.label}>{label}</BodyText>
-      <TextInput style={styles.input} placeholderTextColor={colors.muted} {...props} />
+      <TextInput accessibilityLabel={label} style={styles.input} placeholderTextColor={colors.muted} {...props} />
     </View>
   );
 }
@@ -32,7 +32,7 @@ export default function SignupScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const canSubmit = firstName && lastName && email && password.length >= 8;
+  const canSubmit = firstName.trim() && lastName.trim() && email.trim() && password.length >= 8;
 
   const submit = async () => {
     setError(null);
@@ -75,8 +75,8 @@ export default function SignupScreen() {
         ) : null}
 
         <View style={styles.row}>
-          <Field label="First name" value={firstName} onChangeText={setFirstName} style={{ flex: 1 }} />
-          <Field label="Last name" value={lastName} onChangeText={setLastName} style={{ flex: 1 }} />
+          <Field label="First name" value={firstName} onChangeText={setFirstName} halfWidth />
+          <Field label="Last name" value={lastName} onChangeText={setLastName} halfWidth />
         </View>
         <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
         <Field label="Phone (optional)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
@@ -121,6 +121,7 @@ const styles = StyleSheet.create({
   screen: { padding: spacing.lg },
   logo: { width: 72, height: 72, alignSelf: "center", marginBottom: spacing.md },
   row: { flexDirection: "row", gap: spacing.sm },
+  halfField: { flex: 1, minWidth: 0 },
   field: { marginBottom: spacing.md },
   label: { fontWeight: "700", marginBottom: spacing.xs, fontSize: 12, textTransform: "uppercase", letterSpacing: 0.5 },
   input: {

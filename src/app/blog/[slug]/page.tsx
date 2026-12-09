@@ -9,6 +9,8 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import ShareButtons from "@/components/blog/ShareButtons";
 import type { Metadata } from "next";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
     const { slug } = await props.params;
     try {

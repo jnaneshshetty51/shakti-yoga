@@ -226,7 +226,7 @@ export default function TherapyIntakeScreen() {
               <>
                 <Field label="Full name" value={form.fullName} onChangeText={(v) => set("fullName", v)} />
                 <Field label="Age" value={form.age} onChangeText={(v) => set("age", v)} keyboardType="number-pad" />
-                <Field label="Gender" value={form.gender} onChangeText={(v) => set("gender", v)} placeholder="Female / Male / Non-binary / Prefer not to say" />
+                <Field label="Gender" value={form.gender} onChangeText={(v) => set("gender", v)} placeholder="Optional" />
                 <Field label="Height (cm)" value={form.heightCm} onChangeText={(v) => set("heightCm", v)} keyboardType="number-pad" />
                 <Field label="Weight (kg)" value={form.weightKg} onChangeText={(v) => set("weightKg", v)} keyboardType="number-pad" />
                 {bmi && <BodyText muted style={{ fontSize: 12 }}>Approximate BMI: {bmi}</BodyText>}
