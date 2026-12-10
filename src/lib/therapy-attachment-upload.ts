@@ -16,7 +16,7 @@ function isPdf(buf: Buffer): boolean {
 
 interface Validated {
     ok: true;
-    buffer: Buffer;
+    file: File;
     contentType: 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf';
     ext: string;
     originalName: string;
@@ -43,14 +43,14 @@ export async function validateTherapyAttachment(value: FormDataEntryValue | null
     if (!(value.type in EXT)) {
         return { ok: false, status: 400, error: 'Use a JPEG, PNG, WebP image or a PDF' };
     }
-    const buffer = Buffer.from(await value.arrayBuffer());
+    const head = Buffer.from(await value.slice(0, 16).arrayBuffer());
     if (value.type === 'application/pdf') {
-        if (!isPdf(buffer)) return { ok: false, status: 400, error: 'File contents do not match a PDF' };
-        return { ok: true, buffer, contentType: 'application/pdf', ext: 'pdf', originalName: value.name };
+        if (!isPdf(head)) return { ok: false, status: 400, error: 'File contents do not match a PDF' };
+        return { ok: true, file: value, contentType: 'application/pdf', ext: 'pdf', originalName: value.name };
     }
-    const realType = sniffImageType(buffer);
+    const realType = sniffImageType(head);
     if (!realType || realType !== value.type) {
         return { ok: false, status: 400, error: 'File contents do not match a JPEG, PNG or WebP image' };
     }
-    return { ok: true, buffer, contentType: realType, ext: EXT[realType], originalName: value.name };
+    return { ok: true, file: value, contentType: realType, ext: EXT[realType], originalName: value.name };
 }

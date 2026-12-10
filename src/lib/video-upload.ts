@@ -1,6 +1,11 @@
 /** Shared video-upload validation: don't trust the client's Content-Type. */
 
-export const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB — reels run ~10-60s
+/**
+ * 50 MB. The multipart body is buffered in memory before the route sees it, so
+ * this is as large as an upload can be while leaving headroom under the 128MB
+ * isolate ceiling. Longer clips need a direct-to-R2 upload path (not built yet).
+ */
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
 const EXT: Record<string, string> = {
     'video/mp4': 'mp4',
@@ -21,7 +26,6 @@ export function looksLikeIsoBmffVideo(buf: Buffer): boolean {
 interface Validated {
     ok: true;
     file: File;
-    buffer: Buffer;
     contentType: 'video/mp4' | 'video/quicktime';
     ext: string;
 }
@@ -31,22 +35,24 @@ interface Invalid {
     error: string;
 }
 
-/** Validate an already-extracted form field as an MP4/MOV video (body read only once). */
+/** Validate an already-extracted form field as an MP4/MOV video. */
 export async function validateVideoField(value: FormDataEntryValue | null): Promise<Validated | Invalid> {
     const file = value;
     if (!(file instanceof File)) {
         return { ok: false, status: 400, error: 'No video uploaded' };
     }
     if (file.size === 0 || file.size > MAX_VIDEO_BYTES) {
-        return { ok: false, status: 400, error: 'Video must be between 1 byte and 100 MB' };
+        return { ok: false, status: 400, error: 'Video must be between 1 byte and 50 MB' };
     }
     if (!(file.type in EXT)) {
         return { ok: false, status: 400, error: 'Use an MP4 or MOV video' };
     }
-    const buffer = Buffer.from(await file.arrayBuffer());
-    if (!looksLikeIsoBmffVideo(buffer)) {
+    // Only the first bytes are needed for the container check; reading the whole
+    // file would double the memory a 50MB upload occupies in the isolate.
+    const head = Buffer.from(await file.slice(0, 16).arrayBuffer());
+    if (!looksLikeIsoBmffVideo(head)) {
         return { ok: false, status: 400, error: 'File contents do not match an MP4 or MOV video' };
     }
     const contentType = file.type as 'video/mp4' | 'video/quicktime';
-    return { ok: true, file, buffer, contentType, ext: EXT[contentType] };
+    return { ok: true, file, contentType, ext: EXT[contentType] };
 }

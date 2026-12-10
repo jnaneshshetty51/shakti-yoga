@@ -5,7 +5,6 @@ import { prisma } from "@/lib/prisma";
 import { renderMarkdown } from "@/lib/markdown";
 import { readMinutes } from "@/lib/content";
 import { resolveContentCta } from "@/lib/content-cta";
-import { publishScheduledContent } from "@/lib/content-schedule";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import ShareButtons from "@/components/blog/ShareButtons";
 import type { Metadata } from "next";
@@ -13,10 +12,9 @@ import type { Metadata } from "next";
 export const dynamic = "force-dynamic";
 
 const getPublicArticle = cache(async (slug: string) => {
-    // Safety net if the scheduled-publish cron isn't installed (see
-    // CONTENT_PLATFORM_PLAN.md) — must run before the lookup below, or a
-    // just-due scheduled post 404s instead of publishing.
-    await publishScheduledContent().catch(() => {});
+    // Scheduled posts are published by the publish-scheduled cron (every 10
+    // minutes). This page no longer publishes them itself — that was a DB write
+    // on every article view.
     return prisma.content.findFirst({
         where: { type: "ARTICLE", slug, status: "PUBLISHED", access: "PUBLIC" },
         include: {
@@ -117,6 +115,7 @@ export default async function BlogPostPage(props: { params: Promise<{ slug: stri
             category: post.category, id: { not: post.id }, slug: { not: null },
         },
         orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+        select: { id: true, slug: true, title: true, imageUrl: true },
         take: 3,
     });
 

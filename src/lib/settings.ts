@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import { unstable_cache } from 'next/cache';
 import { getDb, prisma } from '@/lib/prisma';
 
 const DEFAULTS = {
@@ -50,11 +51,20 @@ export interface SocialLinks {
     whatsapp: string;
 }
 
-export const getSocialLinks = cache(async (): Promise<SocialLinks> => {
+async function loadSocialLinks(): Promise<SocialLinks> {
     const keys = ['social_instagram_url', 'social_youtube_url', 'social_facebook_url', 'social_whatsapp_url'] as const;
     const { results } = await getDb().prepare('SELECT key, value FROM Setting WHERE key IN (?, ?, ?, ?)')
         .bind(...keys).all<{ key: string; value: string }>();
     const values = new Map(results.map(row => [row.key, row.value]));
     const [instagram, youtube, facebook, whatsapp] = keys.map(key => values.get(key) ?? DEFAULTS[key]);
     return { instagram, youtube, facebook, whatsapp };
-});
+}
+
+/**
+ * The footer renders on every page, so this read is cached across requests for
+ * five minutes (and tagged, so saving admin settings drops it immediately)
+ * instead of hitting D1 on every render.
+ */
+const cachedSocialLinks = unstable_cache(loadSocialLinks, ['social-links'], { revalidate: 300, tags: ['settings'] });
+
+export const getSocialLinks = cache(async (): Promise<SocialLinks> => cachedSocialLinks());

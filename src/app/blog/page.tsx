@@ -2,7 +2,6 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { readMinutes, CATEGORY_LABEL } from "@/lib/content";
-import { publishScheduledContent } from "@/lib/content-schedule";
 import type { ContentCategory } from "@/generated/prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -29,25 +28,35 @@ export default async function BlogPage(props: { searchParams: Promise<{ category
     const { category, tag } = await props.searchParams;
     const activeCategory = category && category.toUpperCase() in CATEGORY_LABEL ? (category.toUpperCase() as ContentCategory) : null;
 
-    let posts: Awaited<ReturnType<typeof prisma.content.findMany>> = [];
+    const postsQuery = prisma.content.findMany({
+        where: {
+            type: "ARTICLE", status: "PUBLISHED", access: "PUBLIC",
+            ...(activeCategory ? { category: activeCategory } : {}),
+        },
+        orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+        // Only what a card renders. `body` is here solely for the read time;
+        // the listing is capped so the isolate never has to hold an unbounded
+        // set of article bodies in memory.
+        select: {
+            id: true, slug: true, title: true, excerpt: true, imageUrl: true,
+            category: true, author: true, publishedAt: true, createdAt: true,
+            tags: true, body: true,
+        },
+        take: 60,
+    });
+    const categoriesQuery = prisma.content.findMany({
+        where: { type: "ARTICLE", status: "PUBLISHED", access: "PUBLIC" },
+        select: { category: true },
+        distinct: ["category"],
+    });
+
+    let posts: Awaited<typeof postsQuery> = [];
     let categoriesWithPosts: string[] = [];
     try {
-        // Safety net if the scheduled-publish cron isn't installed (see
-        // CONTENT_PLATFORM_PLAN.md) — this page only revalidates every 5 min,
-        // so the cost of checking here is negligible.
-        await publishScheduledContent().catch(() => {});
         [posts, categoriesWithPosts] = await Promise.all([
-            prisma.content.findMany({
-                where: {
-                    type: "ARTICLE", status: "PUBLISHED", access: "PUBLIC",
-                    ...(activeCategory ? { category: activeCategory } : {}),
-                },
-                orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
             // Tags are a JSON array on D1: filter here (the page lists every match anyway).
-            }).then((rows) => (tag ? rows.filter((r) => r.tags.includes(tag)) : rows)),
-            prisma.content
-                .findMany({ where: { type: "ARTICLE", status: "PUBLISHED", access: "PUBLIC" }, select: { category: true }, distinct: ["category"] })
-                .then((rows) => rows.map((r) => r.category)),
+            postsQuery.then((rows) => (tag ? rows.filter((r) => r.tags.includes(tag)) : rows)),
+            categoriesQuery.then((rows) => rows.map((r) => r.category)),
         ]);
     } catch {
         // DB unavailable at build/revalidate — render the empty state; ISR retries.

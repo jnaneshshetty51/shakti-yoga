@@ -112,7 +112,7 @@ interface UploadOpts {
  * the same (possibly large) upload a second time.
  */
 export async function uploadFile(
-    file: File | Blob | Buffer,
+    file: File | Blob | Uint8Array,
     key: string,
     opts: UploadOpts,
 ): Promise<string> {
@@ -122,8 +122,10 @@ export async function uploadFile(
     }
 
     try {
-        const data = file instanceof Uint8Array ? file : await file.arrayBuffer();
-        await bucket().put(key, data, {
+        // R2 takes the Blob/File as-is and streams it to the bucket. Reading it
+        // into an ArrayBuffer first would hold a second full copy of the upload
+        // in an isolate that only has 128MB to begin with.
+        await bucket().put(key, file, {
             httpMetadata: {
                 contentType: opts.contentType,
                 contentDisposition: "inline",

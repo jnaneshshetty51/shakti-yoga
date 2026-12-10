@@ -4,7 +4,8 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { recordAudit } from '@/lib/audit';
 import { getClientIp, rateLimit } from '@/lib/rate-limit';
 import { uploadFile, deleteFile, mediaSrc, toStorageKey } from '@/lib/storage';
-import { validateImageField } from '@/lib/image-upload';
+import { validateImageField, MAX_IMAGE_BYTES } from '@/lib/image-upload';
+import { bodyTooLarge } from '@/lib/request-size';
 import { Role } from '@/generated/prisma/client';
 
 const STAFF_ROLES: Role[] = [Role.TEACHER, Role.STAFF_ADMIN, Role.SUPER_ADMIN];
@@ -20,6 +21,10 @@ export async function POST(request: Request) {
             { error: 'Too many uploads. Try again later.' },
             { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } },
         );
+    }
+
+    if (bodyTooLarge(request, MAX_IMAGE_BYTES)) {
+        return NextResponse.json({ error: 'Image must be between 1 byte and 5 MB' }, { status: 413 });
     }
 
     let form: FormData;
@@ -41,7 +46,7 @@ export async function POST(request: Request) {
 
     try {
         const key = `staff/${staffId}-${Date.now()}.${img.ext}`;
-        const storedKey = await uploadFile(img.buffer, key, { contentType: img.contentType });
+        const storedKey = await uploadFile(img.file, key, { contentType: img.contentType });
         const src = mediaSrc(storedKey);
 
         await prisma.user.update({ where: { id: staffId }, data: { avatarUrl: src } });

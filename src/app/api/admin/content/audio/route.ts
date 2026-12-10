@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { requireDepartment } from '@/lib/admin-auth';
 import { rateLimit } from '@/lib/rate-limit';
 import { uploadFile, mediaSrc } from '@/lib/storage';
-import { validateAudioField } from '@/lib/audio-upload';
+import { validateAudioField, MAX_AUDIO_BYTES } from '@/lib/audio-upload';
+import { bodyTooLarge } from '@/lib/request-size';
 
 /** Admin audio upload for self-hosted AUDIO content (multipart: file). */
 export async function POST(request: Request) {
@@ -17,6 +18,10 @@ export async function POST(request: Request) {
         );
     }
 
+    if (bodyTooLarge(request, MAX_AUDIO_BYTES)) {
+        return NextResponse.json({ error: 'Audio must be between 1 byte and 60 MB' }, { status: 413 });
+    }
+
     let form: FormData;
     try {
         form = await request.formData();
@@ -29,7 +34,7 @@ export async function POST(request: Request) {
 
     try {
         const key = `content-audio/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${audio.ext}`;
-        const storedKey = await uploadFile(audio.buffer, key, { contentType: audio.contentType });
+        const storedKey = await uploadFile(audio.file, key, { contentType: audio.contentType });
         return NextResponse.json({ url: mediaSrc(storedKey) });
     } catch (error) {
         console.error('Content audio upload error:', error);

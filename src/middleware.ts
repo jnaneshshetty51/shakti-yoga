@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/jwt';
-import { issueSession, SESSION_MAX_AGE } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
 
 const REGION_COOKIE = 'sy_region';
 const REGION_MAX_AGE = 60 * 60 * 24 * 180; // 180 days
@@ -25,37 +23,17 @@ export async function middleware(request: NextRequest) {
     const needsAuth = needsAdmin || needsTeacher || needsMember;
 
     // ---- Mobile → web session handoff (?handoff=) -------------------------
-    // Exchanges a one-time token (minted by /api/auth/web-handoff for a
-    // bearer-token mobile session) for a real cookie session, then redirects
-    // to the same path with the token stripped. Lets "Change plan" open the
-    // web checkout from the app without forcing a second login.
+    // The exchange itself lives in /api/auth/handoff: doing it here would pull
+    // Prisma and its query-compiler WASM into the edge bundle, which is loaded
+    // for every page request in the isolate.
     const handoffToken = request.nextUrl.searchParams.get('handoff');
     if (handoffToken) {
         const clean = new URL(pathname + request.nextUrl.search, request.url);
         clean.searchParams.delete('handoff');
-
-        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(handoffToken));
-        const tokenHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-        const row = await prisma.webHandoffToken.findUnique({ where: { tokenHash } });
-        if (row && !row.usedAt && row.expiresAt.getTime() > Date.now()) {
-            const user = await prisma.user.findUnique({ where: { id: row.userId } });
-            if (user) {
-                await prisma.webHandoffToken.update({ where: { id: row.id }, data: { usedAt: new Date() } });
-                const jwt = await issueSession(user, { maxAgeSeconds: SESSION_MAX_AGE, platform: 'web', userAgent: request.headers.get('user-agent') });
-                const res = NextResponse.redirect(clean);
-                res.cookies.set('token', jwt, {
-                    httpOnly: true,
-                    secure: process.env.NODE_ENV === 'production',
-                    sameSite: 'lax',
-                    maxAge: SESSION_MAX_AGE,
-                    path: '/',
-                });
-                return res;
-            }
-        }
-        // Invalid/expired/already-used — fall through as a plain anonymous
-        // request to the clean URL rather than surfacing a dead token.
-        return NextResponse.redirect(clean);
+        const exchange = new URL('/api/auth/handoff', request.url);
+        exchange.searchParams.set('token', handoffToken);
+        exchange.searchParams.set('next', clean.pathname + clean.search);
+        return NextResponse.redirect(exchange, 302);
     }
 
     // ---- Pricing region (every route) -------------------------------------

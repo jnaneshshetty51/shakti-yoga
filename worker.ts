@@ -23,6 +23,153 @@ const TRANSFORMABLE_IMAGES = new Set<ImageOutputFormat>([
     'image/gif',
 ]);
 
+/**
+ * Cloudflare Images decodes the whole source into memory (w*h*4 bytes) before
+ * resizing, and an isolate only has 128MB. A 4MB JPEG can be 8000x6000, which
+ * is 192MB decoded — that alone kills the isolate (Error 1102). Anything larger
+ * than this cap, or with no known length, is served untouched instead.
+ */
+const MAX_TRANSFORM_SOURCE_BYTES = 4 * 1024 * 1024;
+
+/**
+ * Probe paths that make up the overwhelming majority of non-customer traffic.
+ * Each one used to cost a full Next.js 404 render (route match + React render +
+ * layout, including the DB-backed Footer) — a scanner burst alone killed ~370
+ * isolates in one minute on 2026-12-08. Answering them here costs nothing.
+ * `.well-known` is deliberately excluded: it carries real files.
+ */
+const NOISE_PATH_RE = new RegExp(
+    '^/(?:' +
+        '[^/]+\\.php$' + // /anything.php
+        '|wp-(?:admin|content|includes|json|login|config|signup|trackback|cron)(?:/|$)' +
+        '|xmlrpc\\.php$' +
+        '|phpmyadmin(?:/|$)|adminer(?:/|$)|pma(?:/|$)|myadmin(?:/|$)' +
+        '|\\.(?!well-known)[^/]' + // /.git, /.env, /.aws, /.DS_Store, ...
+        '|cgi-bin(?:/|$)|vendor/phpunit(?:/|$)|actuator(?:/|$)|HNAP1(?:/|$)|boaform(?:/|$)' +
+        '|autodiscover/autodiscover\\.xml$' +
+        '|Microsoft-Server-ActiveSync$' +
+        ')',
+    'i',
+);
+
+/**
+ * Prefixes /api/media serves without a session — mirrors PUBLIC_MEDIA_PREFIXES
+ * in src/app/api/media/[...key]/route.ts. `therapy` is absent on purpose: those
+ * objects are staff-only and must keep going through the auth-gated route.
+ */
+const PUBLIC_MEDIA_PREFIXES = [
+    'avatars',
+    'staff',
+    'blog',
+    'stories',
+    'content',
+    'content-audio',
+    'practices',
+    'challenges',
+    'community',
+];
+const PUBLIC_MEDIA_KEY_RE = new RegExp(`^(?:${PUBLIC_MEDIA_PREFIXES.join('|')})/[A-Za-z0-9][A-Za-z0-9._-]{0,200}$`);
+
+/** Objects at or below this size are worth keeping in the edge cache; bigger ones are streamed only. */
+const MAX_CACHED_MEDIA_BYTES = 2 * 1024 * 1024;
+
+/** Anonymous page HTML is served from the edge for this long before a background refresh. */
+const PAGE_FRESH_MS = 120_000;
+const PAGE_STORE_SECONDS = 86_400;
+
+const edgeCache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
+const refreshingPages = new Set<string>();
+
+function setCookiesOf(response: Response): string[] {
+    const headers = response.headers as Headers & { getSetCookie?: () => string[] };
+    return headers.getSetCookie?.() ?? [];
+}
+
+type R2Range = { offset: number; length?: number } | { suffix: number };
+
+function parseRange(header: string | null): R2Range | undefined {
+    const m = header?.match(/^bytes=(\d*)-(\d*)$/);
+    if (!m || (!m[1] && !m[2])) return undefined;
+    if (!m[1]) return { suffix: Number(m[2]) };
+    const offset = Number(m[1]);
+    return m[2] ? { offset, length: Number(m[2]) - offset + 1 } : { offset };
+}
+
+/** Same precedence the middleware uses: cookie → cf-ipcountry → IN. */
+function resolveRegion(request: Request): 'IN' | 'INTL' {
+    const cookie = /(?:^|;\s*)sy_region=(IN|INTL)/.exec(request.headers.get('cookie') ?? '')?.[1];
+    if (cookie === 'IN' || cookie === 'INTL') return cookie;
+    const country = (request.headers.get('cf-ipcountry') ?? '').trim().toUpperCase();
+    if (!country || country === 'IN' || country === 'IND' || country === 'INDIA' || country === 'INR') return 'IN';
+    return 'INTL';
+}
+
+/**
+ * Serves public media straight from R2. Going through the Next.js route meant
+ * every image and video range request paid for route matching, middleware and
+ * a React-free but still heavyweight server pipeline inside the same isolate.
+ */
+async function servePublicMedia(
+    request: Request,
+    url: URL,
+    env: Env,
+    ctx: WorkerCtx,
+): Promise<Response | null> {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return null;
+    if (!url.pathname.startsWith('/api/media/') || !env.MEDIA) return null;
+
+    let key: string;
+    try {
+        key = decodeURIComponent(url.pathname.slice('/api/media/'.length));
+    } catch {
+        return null;
+    }
+    if (!PUBLIC_MEDIA_KEY_RE.test(key)) return null;
+
+    const range = parseRange(request.headers.get('range'));
+    const cacheKey = new Request(url.toString(), { method: 'GET' });
+    if (!range && edgeCache && request.method === 'GET') {
+        const hit = await edgeCache.match(cacheKey);
+        if (hit) return hit;
+    }
+
+    const obj = await env.MEDIA.get(key, range ? { range } : undefined);
+    if (!obj) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+
+    let status = 200;
+    let contentLength = obj.size;
+    let contentRange: string | undefined;
+    const r = obj.range as { offset?: number; length?: number; suffix?: number } | undefined;
+    if (range && r) {
+        const start = r.suffix != null ? Math.max(0, obj.size - r.suffix) : (r.offset ?? 0);
+        const length = r.suffix != null ? obj.size - start : (r.length ?? obj.size - start);
+        const end = Math.min(obj.size, start + length) - 1;
+        status = 206;
+        contentLength = end - start + 1;
+        contentRange = `bytes ${start}-${end}/${obj.size}`;
+    }
+
+    const response = new Response(request.method === 'HEAD' ? null : obj.body, {
+        status,
+        headers: {
+            'Content-Type': obj.httpMetadata?.contentType ?? 'application/octet-stream',
+            'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
+            'Accept-Ranges': 'bytes',
+            'Content-Length': String(contentLength),
+            ...(contentRange ? { 'Content-Range': contentRange } : {}),
+            'X-Content-Type-Options': 'nosniff',
+        },
+    });
+
+    // Only whole, small objects are cached: the Cache API cannot store a 206,
+    // and cloning a large stream to cache it would buffer it in memory.
+    if (edgeCache && status === 200 && request.method === 'GET' && obj.size <= MAX_CACHED_MEDIA_BYTES) {
+        const copy = response.clone();
+        ctx.waitUntil(edgeCache.put(cacheKey, copy).catch(() => {}));
+    }
+    return response;
+}
+
 async function handleMediaImageOptimization(
     request: Request,
     url: URL,
@@ -58,11 +205,10 @@ async function handleMediaImageOptimization(
     const auth = request.headers.get('authorization');
     if (auth) forwardHeaders.set('authorization', auth);
 
-    const upstream: Response = await handler.fetch(
-        new Request(targetUrl.toString(), { method: 'GET', headers: forwardHeaders }),
-        env,
-        ctx,
-    );
+    const fetchSource = () =>
+        handler.fetch(new Request(targetUrl.toString(), { method: 'GET', headers: forwardHeaders }), env, ctx);
+
+    const upstream: Response = await fetchSource();
     if (!upstream.ok || !upstream.body) {
         const status = upstream.status === 401 || upstream.status === 403 || upstream.status === 404 ? upstream.status : 502;
         return new Response('"url" parameter is valid but upstream response is invalid', { status });
@@ -70,8 +216,13 @@ async function handleMediaImageOptimization(
 
     const contentType = (upstream.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
     const cacheControl = upstream.headers.get('cache-control') || 'public, max-age=2678400, must-revalidate';
+    const sourceBytes = Number(upstream.headers.get('content-length') ?? '');
 
-    if (!env.IMAGES || !TRANSFORMABLE_IMAGES.has(contentType as ImageOutputFormat)) {
+    if (
+        !env.IMAGES ||
+        !TRANSFORMABLE_IMAGES.has(contentType as ImageOutputFormat) ||
+        !(sourceBytes > 0 && sourceBytes <= MAX_TRANSFORM_SOURCE_BYTES)
+    ) {
         return new Response(upstream.body, {
             status: 200,
             headers: {
@@ -91,12 +242,10 @@ async function handleMediaImageOptimization(
                 ? 'image/webp'
                 : (contentType as ImageOutputFormat);
 
-    const [transformStream, fallbackStream] = upstream.body.tee();
     try {
-        const transformed = await env.IMAGES.input(transformStream)
+        const transformed = await env.IMAGES.input(upstream.body)
             .transform({ width, fit: 'scale-down' })
             .output({ quality, format: outputFormat });
-        void fallbackStream.cancel().catch(() => {});
         return new Response(transformed.image(), {
             status: 200,
             headers: {
@@ -105,16 +254,102 @@ async function handleMediaImageOptimization(
                 Vary: 'Accept',
             },
         });
-    } catch {
-        return new Response(fallbackStream, {
-            status: 200,
+    } catch (err) {
+        // The source stream was handed to Images and is gone, so the original
+        // has to be fetched again. (The previous code teed the body to keep a
+        // fallback branch alive, which held a second copy of the image in
+        // memory and leaked the transform branch when the transform failed.)
+        console.error('[image] transform failed, serving original', url.pathname, err);
+        const retry: Response = await fetchSource();
+        return new Response(retry.body, {
+            status: retry.ok ? 200 : 502,
             headers: {
-                'Content-Type': contentType,
+                'Content-Type': contentType || 'application/octet-stream',
                 'Cache-Control': cacheControl,
                 Vary: 'Accept',
             },
         });
     }
+}
+
+function isAnonymousDocumentRequest(request: Request, url: URL): boolean {
+    if (!edgeCache || request.method !== 'GET') return false;
+    if (request.headers.has('authorization') || request.headers.has('rsc') || request.headers.has('next-router-prefetch')) return false;
+    if (/(?:^|;\s*)token=/.test(request.headers.get('cookie') ?? '')) return false;
+    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_next/')) return false;
+    // Never cache anything that decides what a customer is charged.
+    if (/^\/(?:admin|dashboard|teacher|checkout)(?:\/|$)/.test(url.pathname)) return false;
+    if (url.searchParams.has('handoff') || url.searchParams.has('region')) return false;
+    // First-touch attribution is written by the middleware on these requests.
+    if (url.searchParams.has('utm_source') || url.searchParams.has('utm_campaign')) return false;
+    return true;
+}
+
+function isCacheableDocumentResponse(response: Response): boolean {
+    if (response.status !== 200) return false;
+    if (response.headers.has('content-encoding')) return false;
+    const type = (response.headers.get('content-type') ?? '').toLowerCase();
+    if (!type.startsWith('text/html')) return false;
+    // The region cookie is re-applied on serve, so it must not block caching;
+    // any other cookie the response sets means the body is not generic.
+    return setCookiesOf(response).every((c) => /^sy_region=/.test(c));
+}
+
+function storedPageResponse(response: Response): Response {
+    const headers = new Headers();
+    headers.set('Content-Type', response.headers.get('content-type') ?? 'text/html; charset=utf-8');
+    headers.set('Cache-Control', `public, max-age=${PAGE_STORE_SECONDS}`);
+    headers.set('x-sy-cached-at', String(Date.now()));
+    return new Response(response.body, { status: 200, headers });
+}
+
+function refreshPageInBackground(request: Request, url: URL, env: Env, ctx: WorkerCtx, cacheKey: Request): void {
+    if (refreshingPages.has(cacheKey.url)) return;
+    refreshingPages.add(cacheKey.url);
+    ctx.waitUntil((async () => {
+        try {
+            const fresh: Response = await handler.fetch(new Request(request.url, { method: 'GET', headers: request.headers }), env, ctx);
+            if (isCacheableDocumentResponse(fresh)) {
+                const copy = fresh.clone();
+                await edgeCache!.put(cacheKey, storedPageResponse(copy));
+                await fresh.body?.cancel();
+            } else {
+                await edgeCache!.delete(cacheKey);
+            }
+        } catch (err) {
+            console.error('[edge-cache] refresh failed', url.pathname, err);
+        } finally {
+            refreshingPages.delete(cacheKey.url);
+        }
+    })());
+}
+
+async function handlePage(request: Request, url: URL, env: Env, ctx: WorkerCtx): Promise<{ response: Response; cache: string }> {
+    const cacheable = isAnonymousDocumentRequest(request, url);
+    let cacheKey: Request | null = null;
+
+    if (cacheable) {
+        const keyUrl = new URL(url.toString());
+        keyUrl.searchParams.set('__syr', resolveRegion(request));
+        cacheKey = new Request(keyUrl.toString(), { method: 'GET' });
+        const cached = await edgeCache!.match(cacheKey);
+        if (cached) {
+            const age = Date.now() - Number(cached.headers.get('x-sy-cached-at') ?? 0);
+            if (age <= PAGE_FRESH_MS) return { response: cached, cache: 'hit' };
+            refreshPageInBackground(request, url, env, ctx, cacheKey);
+            return { response: cached, cache: 'stale' };
+        }
+    }
+
+    const response: Response = await handler.fetch(request, env, ctx);
+    if (cacheable && cacheKey && isCacheableDocumentResponse(response)) {
+        const copy = response.clone();
+        ctx.waitUntil(edgeCache!.put(cacheKey, storedPageResponse(copy)).catch((err) => {
+            console.error('[edge-cache] store failed', url.pathname, err);
+        }));
+        return { response, cache: 'miss' };
+    }
+    return { response, cache: 'none' };
 }
 
 function jobsFor(cron: string, at: Date): string[] {
@@ -129,25 +364,61 @@ function jobsFor(cron: string, at: Date): string[] {
     ];
 }
 
+function withRequestId(response: Response, requestId: string): Response {
+    const body = response.status === 204 || response.status === 205 || response.status === 304 ? null : response.body;
+    const wrapped = new Response(body, response);
+    wrapped.headers.set('X-Request-Id', requestId);
+    return wrapped;
+}
+
 const worker = {
     async fetch(request: Request, env: Env, ctx: WorkerCtx) {
+        const started = Date.now();
+        const requestId = crypto.randomUUID();
         const url = new URL(request.url);
+
         if (url.hostname === 'www.shaktiyoga.in' || (url.protocol === 'http:' && url.hostname === 'shaktiyoga.in')) {
             url.protocol = 'https:';
             url.hostname = 'shaktiyoga.in';
             return Response.redirect(url.toString(), 301);
         }
-        // WordPress scanner traffic otherwise pays to SSR the full Next.js 404.
-        if (/^\/(?:[^/]+\.php|wp-(?:admin|content|includes)\/.*\.php)$/i.test(url.pathname)) {
-            return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+
+        if (NOISE_PATH_RE.test(url.pathname)) {
+            console.log(JSON.stringify({ t: 'req', id: requestId, m: request.method, p: url.pathname, s: 404, ms: Date.now() - started, via: 'noise' }));
+            return new Response(null, {
+                status: 404,
+                headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Request-Id': requestId },
+            });
         }
+
         if (request.method === 'GET' && url.pathname === '/api/admin/notifications') {
             const response = await notificationFeed(request, env.DB, env.JWT_SECRET);
             for (const { key, value } of securityHeaders) response.headers.set(key, value);
+            response.headers.set('X-Request-Id', requestId);
+            console.log(JSON.stringify({ t: 'req', id: requestId, m: request.method, p: url.pathname, s: response.status, ms: Date.now() - started, via: 'notifications' }));
             return response;
         }
-        const mediaResponse = await handleMediaImageOptimization(request, url, env, ctx);
-        const response: Response = mediaResponse ?? await handler.fetch(request, env, ctx);
+
+        let via = 'next';
+        let cache = 'none';
+        let response: Response;
+
+        const media = await servePublicMedia(request, url, env, ctx);
+        if (media) {
+            response = media;
+            via = 'r2';
+        } else {
+            const imageResponse = await handleMediaImageOptimization(request, url, env, ctx);
+            if (imageResponse) {
+                response = imageResponse;
+                via = 'image';
+            } else {
+                const page = await handlePage(request, url, env, ctx);
+                response = page.response;
+                cache = page.cache;
+            }
+        }
+
         if (/^\/(api\/)?(admin|dashboard|teacher)(\/|$)/.test(url.pathname)
             || request.headers.has('authorization') || /(?:^|;\s*)token=/.test(request.headers.get('cookie') ?? '')
             || response.headers.has('set-cookie')) {
@@ -155,9 +426,23 @@ const worker = {
             result.headers.set('Cache-Control', 'private, no-store');
             result.headers.delete('CDN-Cache-Control');
             result.headers.delete('Cloudflare-CDN-Cache-Control');
-            return result;
+            response = result;
+        } else if (cache === 'hit' || cache === 'stale') {
+            // Cached copy: the browser must revalidate, the edge keeps serving.
+            const result = new Response(response.body, response);
+            result.headers.set('Cache-Control', 'private, max-age=0, must-revalidate');
+            if (!request.headers.get('cookie')?.includes('sy_region=')) {
+                result.headers.append('Set-Cookie', `sy_region=${resolveRegion(request)}; Path=/; Max-Age=15552000; SameSite=Lax`);
+            }
+            response = result;
         }
-        return response;
+
+        const out = withRequestId(response, requestId);
+        console.log(JSON.stringify({
+            t: 'req', id: requestId, m: request.method, p: url.pathname, s: out.status,
+            ms: Date.now() - started, via, cache,
+        }));
+        return out;
     },
 
     async scheduled(event: { cron: string; scheduledTime: number }, env: Env) {

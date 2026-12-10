@@ -465,6 +465,8 @@ model Payment {
   promoRedemptions  PromoRedemption[]  @relation("PromoRedemptionPayment")
 
   @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@index([providerSubscriptionId])
 }
 
 model ClassBatch {
@@ -486,6 +488,8 @@ model ClassBatch {
   instances     ClassInstance[]
   subscriptions Subscription[] // members whose home/assigned batch this is (Subscription.currentBatchId)
   promoTargets  PromoBatchTarget[] // campaigns scoped to this batch
+
+  @@index([teacherId])
 }
 
 model ClassInstance {
@@ -507,6 +511,7 @@ model ClassInstance {
 
   @@unique([batchId, date])
   @@index([date])
+  @@index([teacherId])
 }
 
 model ClassAttendance {
@@ -571,6 +576,8 @@ model Booking {
 
   @@index([status, createdAt])
   @@index([meetingLink, status, date, createdAt])
+  @@index([userId, createdAt])
+  @@index([teacherId, date])
 }
 
 /// A Yoga Therapy assessment/intake. One per user (re-editable while DRAFT/SUBMITTED,

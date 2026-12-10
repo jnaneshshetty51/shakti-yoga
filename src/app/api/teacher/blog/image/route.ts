@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { requireTeacher } from '@/lib/admin-auth';
 import { rateLimit } from '@/lib/rate-limit';
 import { uploadFile, mediaSrc } from '@/lib/storage';
-import { validateImageField } from '@/lib/image-upload';
+import { validateImageField, MAX_IMAGE_BYTES } from '@/lib/image-upload';
+import { bodyTooLarge } from '@/lib/request-size';
 
 /** Teacher image upload for blog posts (thumbnails & inline images). */
 export async function POST(request: Request) {
@@ -17,6 +18,10 @@ export async function POST(request: Request) {
         );
     }
 
+    if (bodyTooLarge(request, MAX_IMAGE_BYTES)) {
+        return NextResponse.json({ error: 'Image must be between 1 byte and 5 MB' }, { status: 413 });
+    }
+
     let form: FormData;
     try {
         form = await request.formData();
@@ -29,7 +34,7 @@ export async function POST(request: Request) {
 
     try {
         const key = `blog/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${img.ext}`;
-        const storedKey = await uploadFile(img.buffer, key, { contentType: img.contentType });
+        const storedKey = await uploadFile(img.file, key, { contentType: img.contentType });
         return NextResponse.json({ url: mediaSrc(storedKey) });
     } catch (error) {
         console.error('Teacher blog image upload error:', error);
