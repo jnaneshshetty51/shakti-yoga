@@ -7,7 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import type { IconType } from "react-icons";
 import {
     LuLayoutDashboard, LuHeart, LuTrendingUp, LuBell, LuCreditCard, LuUser,
-    LuLifeBuoy, LuMenu, LuX, LuLogOut, LuArrowUpRight, LuGift, LuUsers, LuAward, LuSparkles,
+    LuLifeBuoy, LuCircleHelp, LuMenu, LuX, LuLogOut, LuArrowUpRight, LuGift, LuUsers, LuAward, LuSparkles,
 } from "react-icons/lu";
 
 type NavItem = { name: string; href: string; icon: IconType };
@@ -23,6 +23,7 @@ const NAV: NavItem[] = [
     { name: "Refer & Earn", href: "/dashboard/refer", icon: LuGift },
     { name: "Certificates", href: "/dashboard/certificates", icon: LuAward },
     { name: "Profile", href: "/dashboard/profile", icon: LuUser },
+    { name: "FAQ", href: "/dashboard/faq", icon: LuCircleHelp },
 ];
 
 const ROLE_BADGE: Record<string, string> = {

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LuLifeBuoy, LuSend } from "react-icons/lu";
+import Link from "next/link";
 import { PageHeader, PageLoading, Card, Button, Badge, ErrorState } from "@/components/ui";
 
 interface Message {
@@ -113,7 +114,9 @@ export default function SupportPage() {
 
     return (
         <div className="max-w-2xl">
-            <PageHeader title="Support" subtitle="Ask us anything — a real person from the Shakti team will reply here." />
+            <PageHeader title="Support" subtitle="Ask us anything — a real person from the Shakti team will reply here.">
+                <Link href="/dashboard/faq" className="rounded-full border border-primary/30 px-4 py-2 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Search FAQs</Link>
+            </PageHeader>
 
             {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{error}</div>}
 
