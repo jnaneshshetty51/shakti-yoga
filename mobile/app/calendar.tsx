@@ -15,7 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Screen, BodyText, Card, Heading, LoadingView, EmptyState, Badge, Button } from "@/components/ui";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useAuth } from "@/context/AuthContext";
-import { api } from "@/lib/api";
+import { api, SITE_URL } from "@/lib/api";
 import { useResource } from "@/lib/useResource";
 import { formatClassTime } from "@/lib/format";
 import { colors, spacing, radius, shadows } from "@/theme";
@@ -105,7 +105,7 @@ export default function CalendarScreen() {
         : cals.find((c) => c.allowsModifications)) ?? cals.find((calendar) => calendar.allowsModifications);
 
     if (!target) {
-      Alert.alert("No calendar", "Couldn't find a writable calendar on this device.");
+      Alert.alert("No calendar app", "This device has no calendar you can write to. Set one up in your phone settings.");
       return null;
     }
     return target;
@@ -132,9 +132,9 @@ export default function CalendarScreen() {
                 const next = { ...syncedMap };
                 delete next[e.id];
                 await saveSyncedMap(next);
-                Alert.alert("Removed", "Event removed from your device calendar.");
+                Alert.alert("Removed", "Taken off your calendar.");
               } catch {
-                Alert.alert("Error", "Could not remove event from device calendar.");
+                Alert.alert("Couldn't remove it", "The event is still on your calendar. Try again.");
               }
             },
           },
@@ -151,7 +151,7 @@ export default function CalendarScreen() {
         title: `Shakti — ${e.title}`,
         startDate: new Date(e.start),
         endDate: new Date(e.end),
-        notes: `Shakti Yoga ${KIND_META[e.kind].label}.\nJoin online classes from the Shakti app or web: https://shaktiyoga.in`,
+        notes: `Shakti Yoga Kendra · ${KIND_META[e.kind].label}.\nJoin online: ${SITE_URL}`,
         alarms: [{ relativeOffset: -30 }], // 30 min before
       });
 
@@ -159,7 +159,7 @@ export default function CalendarScreen() {
       await saveSyncedMap(next);
       Alert.alert("Synced to Calendar", `"${e.title}" with a 30-min reminder has been added to your calendar.`);
     } catch {
-      Alert.alert("Error", "Could not save event to device calendar.");
+      Alert.alert("Couldn't save to your calendar", "Please try again.");
     }
   };
 
@@ -167,7 +167,7 @@ export default function CalendarScreen() {
   const handleSyncAll = async (shaktiEntries: Entry[]) => {
     const unsynced = shaktiEntries.filter((e) => !syncedMap[e.id] && new Date(e.end).getTime() > Date.now());
     if (unsynced.length === 0) {
-      Alert.alert("All Synced", "All upcoming classes and sessions are already synced to your device calendar!");
+      Alert.alert("All synced", "Every upcoming class and session is already in your calendar.");
       return;
     }
 
@@ -185,7 +185,7 @@ export default function CalendarScreen() {
             title: `Shakti — ${e.title}`,
             startDate: new Date(e.start),
             endDate: new Date(e.end),
-            notes: `Shakti Yoga ${KIND_META[e.kind].label}.\nJoin classes: https://shaktiyoga.in`,
+            notes: `Shakti Yoga Kendra · ${KIND_META[e.kind].label}.\nJoin online: ${SITE_URL}`,
             alarms: [{ relativeOffset: -30 }],
           });
           updatedMap[e.id] = eventId;
@@ -195,9 +195,14 @@ export default function CalendarScreen() {
         }
       }
       await saveSyncedMap(updatedMap);
-      Alert.alert("Calendar Synced", `Successfully added ${count} upcoming session${count > 1 ? "s" : ""} to your device calendar.`);
+      Alert.alert("Added to your calendar", `${count} upcoming ${count === 1 ? "session" : "sessions"} saved.`);
     } catch {
-      Alert.alert("Partial Sync", `Added ${count} events before encountering an issue.`);
+      Alert.alert(
+        count > 0 ? "Partly synced" : "Couldn't sync",
+        count > 0
+          ? `${count} ${count === 1 ? "event was" : "events were"} added before something went wrong. Try again for the rest.`
+          : "We couldn't add these events to your calendar. Please try again.",
+      );
     } finally {
       setSyncingAll(false);
     }
@@ -286,7 +291,7 @@ export default function CalendarScreen() {
         list.push({
           id: `b-${b.id}`,
           kind: "session",
-          title: "Yoga Therapy session",
+          title: `${b.type === "CONSULTATION" ? "Consultation" : "1:1 session"} with ${b.teacher}`,
           start: b.date,
           end: new Date(new Date(b.date).getTime() + 45 * 60_000).toISOString(),
         }),
@@ -393,10 +398,10 @@ export default function CalendarScreen() {
       <View style={styles.syncBanner}>
         <View style={{ flex: 1 }}>
           <BodyText style={{ fontWeight: "700", fontSize: 13 }}>
-            Bi-Directional Calendar Sync
+            Sync with your calendar
           </BodyText>
           <BodyText muted style={{ fontSize: 12 }}>
-            {totalSynced} of {totalUpcomingShakti} classes saved to phone calendar
+            {totalSynced} of {totalUpcomingShakti} events saved to your calendar
           </BodyText>
         </View>
         <Button
@@ -414,11 +419,11 @@ export default function CalendarScreen() {
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <Ionicons name="phone-portrait-outline" size={16} color={colors.primary} />
             <BodyText style={{ fontWeight: "600", fontSize: 13 }}>
-              Show Phone Calendar Events
+              Show your phone calendar
             </BodyText>
           </View>
           <BodyText muted style={{ fontSize: 11, marginTop: 2 }}>
-            View your personal schedule alongside yoga to spot conflicts
+            See personal events next to your classes to spot clashes.
           </BodyText>
         </View>
         {loadingDeviceEvents ? (
@@ -549,7 +554,7 @@ export default function CalendarScreen() {
                       <View style={styles.conflictBanner}>
                         <Ionicons name="warning" size={14} color={colors.warning} />
                         <BodyText style={styles.conflictText}>
-                          Personal calendar overlap detected for this time slot
+                          You have something personal booked at this time.
                         </BodyText>
                       </View>
                     )}

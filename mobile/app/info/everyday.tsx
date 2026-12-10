@@ -29,8 +29,8 @@ export default function EverydayInfoScreen() {
       <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
         <Heading size="lg">Live classes, every day</Heading>
         <BodyText muted style={{ marginTop: spacing.sm }}>
-          Join real teachers over Google Meet, Monday to Friday. No booking — turn up to any batch that suits you.
-          20 live sessions per billing cycle; unused sessions don&rsquo;t roll over.
+          Join live classes over Google Meet, in batches timed to your timezone. No booking — turn up to any
+          batch that suits you. Each plan&apos;s class allowance is shown below and in Membership.
         </BodyText>
 
         <Heading size="sm" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>Plans</Heading>

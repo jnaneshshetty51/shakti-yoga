@@ -28,7 +28,7 @@ export default function LoginScreen() {
       await login(email.trim().toLowerCase(), password);
       router.replace("/(tabs)");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not log in. Check your connection.");
+      setError(err instanceof ApiError ? err.message : "Couldn't log in. Check your connection and try again.");
     } finally {
       setLoading(false);
     }

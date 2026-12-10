@@ -18,6 +18,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { ReactionPills, ReactionPickerModal, type AllowedReaction } from "@/components/ReactionPicker";
 import { MemberProfileModal } from "@/components/MemberProfileModal";
 import { api, ApiError } from "@/lib/api";
+import { mediaUri } from "@/lib/media";
 import { colors, spacing, radius, shadows } from "@/theme";
 
 interface PostDetail {
@@ -165,7 +166,7 @@ export default function PostDetailScreen() {
 
   const handleReportPost = () => {
     if (!post) return;
-    Alert.alert("Report Post", "Flag this post for review by the community team?", [
+    Alert.alert("Report this post?", "Reports go to our community team. Enough of them hide a post automatically.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Report",
@@ -175,7 +176,7 @@ export default function PostDetailScreen() {
             await api.post(`/api/community/posts/${post.id}/report`, { reason: "Inappropriate" });
             Alert.alert("Reported", "Thank you. Our team will review this post.");
           } catch {
-            Alert.alert("Error", "Could not submit report.");
+            Alert.alert("Couldn't report that post", "Please try again.");
           }
         },
       },
@@ -184,7 +185,7 @@ export default function PostDetailScreen() {
 
   const handleDeletePost = () => {
     if (!post) return;
-    Alert.alert("Delete Post", "Are you sure you want to remove your post?", [
+    Alert.alert("Delete post?", "This removes your post and its comments for everyone.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -194,7 +195,7 @@ export default function PostDetailScreen() {
             await api.del(`/api/community/posts/${post.id}`);
             router.back();
           } catch {
-            Alert.alert("Error", "Could not delete post.");
+            Alert.alert("Couldn't delete that post", "Please try again.");
           }
         },
       },
@@ -230,7 +231,7 @@ export default function PostDetailScreen() {
 
       setPost((prev) => (prev ? { ...prev, commentCount: prev.commentCount + 1 } : null));
     } catch (err) {
-      Alert.alert("Error", err instanceof ApiError ? err.message : "Couldn't send comment.");
+      Alert.alert("Couldn't send comment", err instanceof ApiError ? err.message : "Please try again.");
     } finally {
       setSubmittingComment(false);
     }
@@ -238,7 +239,7 @@ export default function PostDetailScreen() {
 
   const handleDeleteComment = (commentId: string, isReply = false, parentId?: string) => {
     if (!post) return;
-    Alert.alert("Delete Comment", "Remove your comment?", [
+    Alert.alert("Delete comment?", "This removes your comment for everyone.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -259,7 +260,7 @@ export default function PostDetailScreen() {
             }
             setPost((prev) => (prev ? { ...prev, commentCount: Math.max(0, prev.commentCount - 1) } : null));
           } catch {
-            Alert.alert("Error", "Could not delete comment.");
+            Alert.alert("Couldn't delete that comment", "Please try again.");
           }
         },
       },
@@ -278,7 +279,7 @@ export default function PostDetailScreen() {
           <LoadingView />
         ) : error || !post ? (
           <EmptyState
-            title="Could not load discussion"
+            title="Couldn't load this discussion"
             subtitle={error || "This post may have been removed."}
             onRetry={fetchPostAndComments}
           />
@@ -297,7 +298,7 @@ export default function PostDetailScreen() {
                   style={styles.authorPressable}
                 >
                   {post.avatarUrl ? (
-                    <Image source={{ uri: post.avatarUrl }} style={styles.avatar} />
+                    <Image source={{ uri: mediaUri(post.avatarUrl)! }} style={styles.avatar} />
                   ) : (
                     <View style={[styles.avatar, styles.avatarPlaceholder]}>
                       <BodyText style={{ color: colors.white, fontWeight: "700" }}>
@@ -313,11 +314,11 @@ export default function PostDetailScreen() {
 
                 <View style={styles.menuActions}>
                   {post.mine ? (
-                    <Pressable accessibilityLabel="Delete comment" accessibilityRole="button" onPress={handleDeletePost} hitSlop={8} style={styles.menuBtn}>
+                    <Pressable accessibilityLabel="Delete post" accessibilityRole="button" onPress={handleDeletePost} hitSlop={8} style={styles.menuBtn}>
                       <Ionicons name="trash-outline" size={18} color={colors.danger} />
                     </Pressable>
                   ) : (
-                    <Pressable accessibilityLabel="Report comment" accessibilityRole="button" onPress={handleReportPost} hitSlop={8} style={styles.menuBtn}>
+                    <Pressable accessibilityLabel="Report post" accessibilityRole="button" onPress={handleReportPost} hitSlop={8} style={styles.menuBtn}>
                       <Ionicons name="flag-outline" size={17} color={colors.muted} />
                     </Pressable>
                   )}
@@ -328,7 +329,7 @@ export default function PostDetailScreen() {
               {post.body.trim() ? <BodyText style={styles.postText}>{post.body}</BodyText> : null}
 
               {post.imageUrl && (
-                <Image source={{ uri: post.imageUrl }} style={styles.fullPostImage} resizeMode="cover" />
+                <Image source={{ uri: mediaUri(post.imageUrl)! }} style={styles.fullPostImage} resizeMode="cover" />
               )}
 
               {/* Reaction Pills Section */}
@@ -366,7 +367,7 @@ export default function PostDetailScreen() {
                       style={styles.commentAuthor}
                     >
                       {comment.avatarUrl ? (
-                        <Image source={{ uri: comment.avatarUrl }} style={styles.commentAvatar} />
+                        <Image source={{ uri: mediaUri(comment.avatarUrl)! }} style={styles.commentAvatar} />
                       ) : (
                         <View style={[styles.commentAvatar, styles.avatarPlaceholder]}>
                           <BodyText style={{ color: colors.white, fontSize: 11, fontWeight: "700" }}>
@@ -415,7 +416,7 @@ export default function PostDetailScreen() {
                             style={styles.commentAuthor}
                           >
                             {reply.avatarUrl ? (
-                              <Image source={{ uri: reply.avatarUrl }} style={styles.replyAvatar} />
+                              <Image source={{ uri: mediaUri(reply.avatarUrl)! }} style={styles.replyAvatar} />
                             ) : (
                               <View style={[styles.replyAvatar, styles.avatarPlaceholder]}>
                                 <BodyText style={{ color: colors.white, fontSize: 10, fontWeight: "700" }}>

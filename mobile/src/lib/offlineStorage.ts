@@ -112,7 +112,7 @@ export async function downloadItem(
       },
     );
     const res = await downloadResumable.downloadAsync();
-    if (!res) throw new Error("Download failed");
+    if (!res) throw new Error("The download stopped before it finished. Please try again.");
     downloadResult = res;
   } else {
     downloadResult = await FileSystem.downloadAsync(item.mediaUrl, localUri);
@@ -123,7 +123,7 @@ export async function downloadItem(
       /(?:text\/html|application\/json)/i.test(downloadResult.mimeType ?? "") ||
       !fileInfo.exists || fileInfo.isDirectory || fileInfo.size === 0) {
     await FileSystem.deleteAsync(localUri, { idempotent: true }).catch(() => {});
-    throw new Error("The server did not return a playable download.");
+    throw new Error("That file didn't come through properly. Please try the download again.");
   }
 
   // Also download thumbnail if available

@@ -139,7 +139,7 @@ export default function PracticeDetailScreen() {
 
     const fullMediaUrl = mediaUri(p.videoUrl);
     if (!fullMediaUrl) {
-      Alert.alert("Error", "Media URL not available for download.");
+      Alert.alert("Nothing to download", "This practice doesn't have a file we can save to your phone yet.");
       return;
     }
 
@@ -159,9 +159,9 @@ export default function PracticeDetailScreen() {
         (progress) => setDownloadProgress(progress),
       );
       setIsDownloaded(true);
-      Alert.alert("Downloaded", "This practice is now saved for offline yoga anywhere!");
+      Alert.alert("Saved offline", "Play this practice any time, even without internet.");
     } catch {
-      Alert.alert("Download Failed", "Check your connection and try again.");
+      Alert.alert("Couldn't download", "Check your connection and try again.");
     } finally {
       setDownloading(false);
     }

@@ -10,7 +10,7 @@ import {
     SESSION_MAX_AGE_REMEMBER,
 } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { syncSubscriptionState } from '@/lib/subscription';
+import { syncSubscriptionState, trialInviteEligible } from '@/lib/subscription';
 import { adminTier } from '@/lib/permissions';
 
 export async function GET() {
@@ -43,6 +43,8 @@ export async function GET() {
                 credits: true,
                 tokenVersion: true,
                 adminDepartment: true,
+                trialStartedAt: true,
+                subscription: { select: { status: true, renewalDate: true } },
             },
         });
 
@@ -63,7 +65,7 @@ export async function GET() {
 
         const effectiveRole = await syncSubscriptionState(user.id, user.role);
         const mappedRole = mapDatabaseRole(effectiveRole);
-        const { tokenVersion: _tv, active: _active, adminDepartment, ...safeUser } = user;
+        const { tokenVersion: _tv, active: _active, adminDepartment, trialStartedAt, subscription, ...safeUser } = user;
 
         // Keep the session claims in sync with reality so middleware and the
         // client agree (e.g. after a lazy subscription expiry or a name change).
@@ -91,8 +93,12 @@ export async function GET() {
             await setSessionCookie(freshToken, ttl);
         }
 
+        // Drives the in-app trial invitation only. It is never a gate: buying a
+        // membership has no trial prerequisite anywhere in the API.
+        const trialEligible = trialInviteEligible({ trialStartedAt, subscription }, mappedRole);
+
         return NextResponse.json({
-            user: { ...safeUser, role: mappedRole, tier: adminTier(effectiveRole), department: adminDepartment },
+            user: { ...safeUser, role: mappedRole, tier: adminTier(effectiveRole), department: adminDepartment, trialEligible },
             // The native app has no cookie jar — when we re-mint the session it
             // must pick up the new token from the body and persist it.
             ...(freshToken ? { token: freshToken } : {}),

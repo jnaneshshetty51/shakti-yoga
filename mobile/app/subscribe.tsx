@@ -168,7 +168,7 @@ export default function SubscribeScreen() {
         <View style={{ padding: spacing.lg }}>
           <EmptyState
             title="Plans are unavailable right now"
-            subtitle="We couldn't connect to the store. Please check your connection and try again shortly."
+            subtitle="We couldn't reach the store. Close and reopen the app, or contact support if it keeps happening."
           />
         </View>
       </Screen>
@@ -183,8 +183,8 @@ export default function SubscribeScreen() {
       ) : packages.length === 0 ? (
         <View style={{ padding: spacing.lg }}>
           <EmptyState
-            title="No plans available right now"
-            subtitle="Please check back shortly."
+            title="We couldn't load your plans"
+            subtitle="The store returned no memberships for this device."
           />
           <Button
             style={{ marginTop: spacing.md }}
@@ -231,7 +231,7 @@ export default function SubscribeScreen() {
           </BodyText>
           <BodyText muted style={[styles.disclosure, { marginTop: spacing.xs }]}>
             <Text style={styles.link} onPress={() => openLegal("terms")} accessibilityRole="link">Terms of Service</Text>
-            {"  ·  "}
+            {" · "}
             <Text style={styles.link} onPress={() => openLegal("privacy")} accessibilityRole="link">Privacy Policy</Text>
           </BodyText>
         </ScrollView>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import PageHeader from "@/components/PageHeader";
 import Link from "next/link";
-import TrialLink from "@/components/TrialLink";
+import { useAuth } from "@/context/AuthContext";
 
 export type TimeZoneKey = "IST" | "EST" | "PST" | "GMT" | "AEST";
 
@@ -42,6 +42,10 @@ export default function EverydayYogaClient({
     batches: EverydayBatch[];
 }) {
     const [selectedTz, setSelectedTz] = useState<TimeZoneKey>("IST");
+    const { user } = useAuth();
+    // Anyone with a live pass books from their own schedule; everyone else is
+    // shopping, so the slot CTA goes to checkout rather than to the trial.
+    const canBook = !!user && user.role !== "visitor";
 
     return (
         <main className="bg-background min-h-screen">
@@ -129,7 +133,11 @@ export default function EverydayYogaClient({
                 <div className="bg-white rounded-2xl shadow-sm border border-primary/15 overflow-hidden">
                     {batches.length === 0 ? (
                         <div className="p-10 text-center text-sm text-text/70">
-                            Live batch timings are being updated. Book a free trial session and we&apos;ll help match you with a slot.
+                            Live batch timings are being updated.{" "}
+                            <Link href="/checkout?plan=everyday" className="font-semibold text-secondary hover:underline">
+                                Choose a membership
+                            </Link>{" "}
+                            and we&apos;ll help match you with a slot.
                         </div>
                     ) : (
                         <div className="divide-y divide-gray-100">
@@ -162,12 +170,21 @@ export default function EverydayYogaClient({
                                         </div>
 
                                         <div className="md:w-1/6 flex md:justify-end">
-                                            <TrialLink
-                                                href="/trial"
-                                                className="inline-block px-4 py-2 bg-secondary text-white text-xs font-bold uppercase tracking-wider rounded-lg hover:bg-primary transition-colors text-center"
-                                            >
-                                                Try Slot →
-                                            </TrialLink>
+                                            {canBook ? (
+                                                <Link
+                                                    href="/dashboard/classes"
+                                                    className="inline-block px-4 py-2 bg-secondary text-white text-xs font-bold uppercase tracking-wider rounded-lg hover:bg-primary transition-colors text-center"
+                                                >
+                                                    See My Classes →
+                                                </Link>
+                                            ) : (
+                                                <Link
+                                                    href="/checkout?plan=everyday"
+                                                    className="inline-block px-4 py-2 bg-secondary text-white text-xs font-bold uppercase tracking-wider rounded-lg hover:bg-primary transition-colors text-center"
+                                                >
+                                                    Join This Batch →
+                                                </Link>
+                                            )}
                                         </div>
                                     </div>
                                 );
@@ -181,19 +198,26 @@ export default function EverydayYogaClient({
                         * All classes run live over Google Meet. Unlimited access to any batch comes included with all Everyday Yoga memberships. First session is free for new practitioners.
                     </p>
                     <div className="flex flex-col sm:flex-row gap-4 justify-center pt-2">
-                        <TrialLink
-                            href="/trial"
+                        <Link
+                            href="/checkout?plan=everyday"
                             className="px-8 py-3.5 bg-secondary text-white font-sans font-bold uppercase tracking-widest text-xs rounded-xl hover:bg-primary transition-colors shadow-md text-center"
                         >
-                            Book Free Trial Class
-                        </TrialLink>
+                            Start Everyday Yoga
+                        </Link>
                         <Link
                             href="/programs"
                             className="px-8 py-3.5 border-2 border-primary text-primary font-sans font-bold uppercase tracking-widest text-xs rounded-xl hover:bg-primary hover:text-white transition-colors text-center"
                         >
-                            View All Pricing Plans
+                            Compare All Plans
                         </Link>
                     </div>
+                    <p className="font-sans text-xs text-text/50">
+                        Not ready for a membership?{" "}
+                        <Link href="/trial" className="font-semibold text-secondary hover:underline">
+                            Book one free trial class
+                        </Link>{" "}
+                        — it is optional, and it never blocks a paid booking.
+                    </p>
                 </div>
             </section>
         </main>

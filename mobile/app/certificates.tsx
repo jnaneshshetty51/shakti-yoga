@@ -42,10 +42,13 @@ export default function CertificatesScreen() {
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(file.uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf" });
       } else {
-        Alert.alert("Downloaded", "Saved to the app cache.");
+        Alert.alert(
+          "Couldn't open the share sheet",
+          "Your certificate was downloaded, but this device won't let us share it. Try again, or ask the Shakti team to email it to you.",
+        );
       }
     } catch {
-      Alert.alert("Download failed", "Please try again.");
+      Alert.alert("Couldn't download this", "Please check your connection and try again.");
     } finally {
       setDownloading(null);
     }
@@ -87,7 +90,7 @@ export default function CertificatesScreen() {
                 {data.certificates.length} Certificate{data.certificates.length !== 1 ? "s" : ""}
               </Heading>
               <BodyText muted style={{ fontSize: 12, marginTop: 2 }}>
-                Your achievements in your yoga journey
+                Milestones the Shakti team has recognised on your journey
               </BodyText>
             </View>
           </View>
@@ -135,6 +138,9 @@ export default function CertificatesScreen() {
 
                     <Pressable
                       onPress={() => copyCode(c.verificationCode)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Copy verification code ${c.verificationCode}`}
+                      hitSlop={6}
                       style={styles.metaItem}
                     >
                       <Ionicons name="copy-outline" size={14} color={colors.primary} />

@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from "react";
-import { ScrollView, View, StyleSheet, Alert, Pressable } from "react-native";
+import { ScrollView, View, StyleSheet, Alert, Pressable, Text } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { File, Paths } from "expo-file-system";
@@ -9,6 +9,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { api, ApiError, getToken, API_URL } from "@/lib/api";
 import { useResource } from "@/lib/useResource";
 import { formatPrice } from "@/lib/format";
+import { PAYMENT_LABEL, PLAN_LABEL, SUBSCRIPTION_LABEL } from "@/lib/labels";
 import { colors, spacing } from "@/theme";
 
 interface Subscription {
@@ -32,6 +33,11 @@ interface Payment {
   currency: string;
   status: "CREATED" | "PAID" | "FAILED" | "REFUNDED";
   createdAt: string;
+  // Optional because an older API build simply omits them.
+  promoCode?: string | null;
+  promoDiscountApplied?: number;
+  creditApplied?: number;
+  refereeDiscountApplied?: number;
 }
 interface BillingResponse {
   subscription: Subscription | null;
@@ -39,16 +45,23 @@ interface BillingResponse {
   credits: number;
 }
 
-const PLAN_LABEL: Record<string, string> = {
-  EVERYDAY_YOGA: "Everyday Yoga",
-  YOGA_THERAPY: "Yoga Therapy",
-  STARTER: "Starter",
-  FAMILY: "Family",
-  TRIAL: "Free Trial",
-};
 const STATUS_TONE: Record<string, "success" | "warning" | "danger" | "neutral"> = {
   ACTIVE: "success", TRIAL: "warning", CANCELLED: "danger", EXPIRED: "danger", PAUSED: "warning",
 };
+
+/** The price this order was quoted at, rebuilt from the discounts the payment row
+ *  itself recorded — same numbers the printed receipt uses, never a campaign lookup,
+ *  so renaming or retuning a promo can't rewrite someone's history. */
+function discountNote(p: Payment): { gross: number; label: string } | null {
+  const lines = [
+    (p.promoDiscountApplied ?? 0) > 0 ? `Promo ${p.promoCode ?? "code"}` : null,
+    (p.creditApplied ?? 0) > 0 ? "Referral credit" : null,
+    (p.refereeDiscountApplied ?? 0) > 0 ? "Referral discount" : null,
+  ].filter((l): l is string => l !== null);
+  if (!lines.length) return null;
+  const given = (p.promoDiscountApplied ?? 0) + (p.creditApplied ?? 0) + (p.refereeDiscountApplied ?? 0);
+  return { gross: Math.round((p.amount + given) * 100) / 100, label: lines.join(" · ") };
+}
 
 export default function MembershipScreen() {
   const { data, loading, error, reload } = useResource(() => api.get<BillingResponse>("/api/billing"), []);
@@ -147,7 +160,7 @@ export default function MembershipScreen() {
           <Card style={{ marginBottom: spacing.md }}>
             <View style={styles.rowBetween}>
               <BodyText style={{ fontWeight: "700", fontSize: 17, flex: 1 }}>{PLAN_LABEL[sub.planType] ?? sub.planType}</BodyText>
-              <Badge tone={STATUS_TONE[sub.status] ?? "neutral"}>{sub.status}</Badge>
+              <Badge tone={STATUS_TONE[sub.status] ?? "neutral"}>{SUBSCRIPTION_LABEL[sub.status] ?? sub.status}</Badge>
             </View>
             <BodyText muted style={{ marginTop: spacing.sm }}>
               {sub.amount > 0 ? `${formatPrice(sub.amount, sub.currency)} / ${sub.interval === "annual" ? "year" : "month"}` : "No charge"}
@@ -186,7 +199,7 @@ export default function MembershipScreen() {
                   </Button>
                 )}
                 <Button variant="ghost" loading={busy === "cancel"}
-                  onPress={() => confirm("cancel", "Cancel membership?", `Access continues until ${new Date(sub.renewalDate).toLocaleDateString("en-IN")}. No refunds for the current cycle.`)}>
+                  onPress={() => confirm("cancel", "Cancel membership?", `Access continues until ${new Date(sub.renewalDate).toLocaleDateString("en-IN")}. Refunds follow our Refund Policy — support can request one for you.`)}>
                   Cancel membership
                 </Button>
               </View>
@@ -199,12 +212,23 @@ export default function MembershipScreen() {
               {data!.payments.map((p) => (
                 <View key={p.id} style={styles.payRow}>
                   <BodyText>{new Date(p.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</BodyText>
-                  <BodyText muted>{formatPrice(p.amount, p.currency)}</BodyText>
-                  <Badge tone={p.status === "PAID" ? "success" : p.status === "FAILED" ? "danger" : "neutral"}>{p.status}</Badge>
+                  <View style={styles.payAmount}>
+                    <BodyText>{formatPrice(p.amount, p.currency)}</BodyText>
+                    {(() => {
+                      const d = discountNote(p);
+                      return d ? (
+                        <BodyText muted numberOfLines={1} style={{ fontSize: 11, marginTop: 1 }}>
+                          <Text style={{ textDecorationLine: "line-through" }}>{formatPrice(d.gross, p.currency)}</Text>
+                          {" · "}{d.label}
+                        </BodyText>
+                      ) : null;
+                    })()}
+                  </View>
+                  <Badge tone={p.status === "PAID" ? "success" : p.status === "FAILED" ? "danger" : "neutral"}>{PAYMENT_LABEL[p.status] ?? p.status}</Badge>
                   {p.status === "PAID" ? (
                     <Pressable onPress={() => downloadReceipt(p.id)} disabled={busy === `receipt-${p.id}`} hitSlop={8}>
                       <BodyText style={{ color: colors.primary, fontWeight: "600", fontSize: 13 }}>
-                        {busy === `receipt-${p.id}` ? "…" : "Receipt"}
+                        {busy === `receipt-${p.id}` ? "Opening…" : "Receipt"}
                       </BodyText>
                     </Pressable>
                   ) : (
@@ -223,4 +247,5 @@ export default function MembershipScreen() {
 const styles = StyleSheet.create({
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   payRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: spacing.xs, gap: spacing.sm },
+  payAmount: { alignItems: "flex-end", flexShrink: 1 },
 });

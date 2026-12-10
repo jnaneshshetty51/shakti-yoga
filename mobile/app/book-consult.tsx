@@ -9,6 +9,8 @@ import { useResource } from "@/lib/useResource";
 import { istParts, istYmd } from "@/lib/ist";
 import { colors, spacing, radius } from "@/theme";
 
+type SlotResponse = { slots: string[]; source?: "availability" | "default" };
+
 export default function BookConsultScreen() {
   const { user } = useAuth();
   const [date, setDate] = useState(istYmd(new Date(Date.now() + 86_400_000)));
@@ -17,8 +19,11 @@ export default function BookConsultScreen() {
   const [done, setDone] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const { data, loading, error, reload } = useResource(
-    () => user ? api.get<{ slots: string[] }>(`/api/therapy/slots?date=${date}`) : Promise.resolve({ slots: [] }),
+  const { data, loading, error, reload } = useResource<SlotResponse>(
+    () =>
+      user
+        ? api.get<SlotResponse>(`/api/therapy/slots?date=${date}`)
+        : Promise.resolve({ slots: [] } satisfies SlotResponse),
     [date, user?.id],
   );
   const days = Array.from({ length: 10 }, (_, i) => new Date(Date.now() + (i + 1) * 86_400_000));
@@ -31,7 +36,7 @@ export default function BookConsultScreen() {
       await api.post("/api/bookings", { date, slot, type: "CONSULTATION" });
       setDone(true);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Could not book your consultation");
+      setErr(e instanceof ApiError ? e.message : "Couldn't book that consultation.");
     } finally {
       setBusy(false);
     }
@@ -62,7 +67,7 @@ export default function BookConsultScreen() {
           <View style={{ alignItems: "center", paddingVertical: spacing.xl }}>
             <Heading size="md" style={{ textAlign: "center" }}>You&rsquo;re booked</Heading>
             <BodyText muted style={{ textAlign: "center", marginTop: spacing.sm }}>
-              You&rsquo;ll get a reminder before your consultation. See it any time in My Therapy.
+              We&rsquo;ll remind you before it starts. You can find the booking any time under My Therapy.
             </BodyText>
             <Button style={{ marginTop: spacing.lg }} onPress={() => router.replace("/therapy")}>View My Therapy</Button>
           </View>
@@ -104,6 +109,14 @@ export default function BookConsultScreen() {
                 ))}
               </View>
             )}
+            {/* /api/therapy/slots returns our standing studio hours (source: "default")
+                until a teacher publishes real availability. Say so rather than
+                letting them read as confirmed openings. */}
+            {data?.source === "default" && (data?.slots ?? []).length > 0 ? (
+              <BodyText muted style={{ fontSize: 12, marginTop: spacing.xs }}>
+                These are our usual session times. A member of the Shakti team confirms your slot by email.
+              </BodyText>
+            ) : null}
 
             {err && <BodyText style={{ color: colors.danger, marginTop: spacing.md }}>{err}</BodyText>}
 

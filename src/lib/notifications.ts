@@ -152,12 +152,29 @@ export async function buildAdminNotifications(db = getDb(), now = new Date()): P
         UNION ALL SELECT count(*), max(createdAt) FROM Story WHERE status = 'DRAFT'
         UNION ALL SELECT count(*), max(createdAt) FROM Content WHERE type = 'ARTICLE' AND status = 'DRAFT'
     `).bind(timestamp(+now - 7 * DAY));
-    const [operationalRows, otherRows, audits] = await db.batch([
-        operations, otherAlerts,
+    const promoAlerts = db.prepare(`
+        SELECT count(*) AS total, min(expiresAt) AS at FROM PromoCampaign
+            WHERE status = 'ACTIVE' AND expiresAt > ?1 AND expiresAt <= ?2 AND expiresAt IS NOT NULL
+        UNION ALL SELECT count(*), max(updatedAt) FROM PromoCampaign
+            WHERE status IN ('ACTIVE','SCHEDULED') AND (
+                (usageLimit IS NOT NULL AND redeemedCount >= usageLimit)
+                OR (budgetMinor IS NOT NULL AND discountSpentMinor >= budgetMinor))
+        UNION ALL SELECT count(*), max(updatedAt) FROM PromoCampaign
+            WHERE status = 'ACTIVE' AND budgetMinor IS NOT NULL AND discountSpentMinor < budgetMinor
+              AND discountSpentMinor >= budgetMinor * 0.8
+    `).bind(timestamp(+now), timestamp(+now + 7 * DAY));
+    const promoAbuse = db.prepare(`
+        SELECT count(*) AS total, max(createdAt) AS at FROM AuditLog
+            WHERE action = 'promo.quote_throttled' AND createdAt >= ?
+    `).bind(timestamp(+now - DAY));
+    const [operationalRows, otherRows, promoRows, abuseRow, audits] = await db.batch([
+        operations, otherAlerts, promoAlerts, promoAbuse,
         db.prepare('SELECT id, action, entity, actorEmail, createdAt FROM AuditLog ORDER BY createdAt DESC LIMIT 15'),
     ]);
     const [pendingBookings, noLinkBookings, unhandledMsgs, newLeads, expiringSubs, failedPayments,
         therapyNoCredits, storyDrafts, blogDrafts] = [...operationalRows.results, ...otherRows.results] as { total: number; at: string | null }[];
+    const [promoExpiring, promoDrained, promoBudgetWarn] = promoRows.results as { total: number; at: string | null }[];
+    const [throttledQuotes] = abuseRow.results as { total: number; at: string | null }[];
     const recentAudits = audits.results as { id: string; action: string; entity: string; actorEmail: string | null; createdAt: string }[];
     const out: AdminNotification[] = [];
 
@@ -239,6 +256,53 @@ export async function buildAdminNotifications(db = getDb(), now = new Date()): P
             title: `${plural(therapyNoCredits.total, 'therapy member')} with no session credits`,
             href: '/admin/members',
             at: iso(therapyNoCredits.at),
+        });
+    }
+
+    if (promoExpiring.total) {
+        out.push({
+            id: 'alert:promo-expiring',
+            kind: 'alert',
+            severity: 'medium',
+            title: `${plural(promoExpiring.total, 'promo code')} expiring within 7 days`,
+            body: 'Extend the campaign or let members know before the code stops working at checkout.',
+            href: '/admin/promo',
+            at: iso(promoExpiring.at),
+        });
+    }
+
+    if (promoDrained.total) {
+        out.push({
+            id: 'alert:promo-drained',
+            kind: 'alert',
+            severity: 'medium',
+            title: `${plural(promoDrained.total, 'live promo code')} at its usage or budget cap`,
+            body: 'Still advertised but no longer redeemable — archive it or raise the limit.',
+            href: '/admin/promo',
+            at: iso(promoDrained.at),
+        });
+    }
+
+    if (promoBudgetWarn.total) {
+        out.push({
+            id: 'alert:promo-budget-warn',
+            kind: 'alert',
+            severity: 'low',
+            title: `${plural(promoBudgetWarn.total, 'promo code')} past 80% of its budget`,
+            href: '/admin/promo',
+            at: iso(promoBudgetWarn.at),
+        });
+    }
+
+    if (throttledQuotes.total) {
+        out.push({
+            id: 'alert:promo-throttled',
+            kind: 'alert',
+            severity: 'high',
+            title: `${plural(throttledQuotes.total, 'blocked promo-code guess')} in the last day`,
+            body: 'Someone is trying codes faster than a customer types them. Rate limits stopped it.',
+            href: '/admin/audit',
+            at: iso(throttledQuotes.at),
         });
     }
 

@@ -211,10 +211,10 @@ function TherapyHome({
           <View style={styles.therapyJourneyContent}>
             <BodyText style={styles.therapyEyebrow}>YOGA THERAPY</BodyText>
             <Heading size="md" style={{ color: colors.primary, marginTop: 2 }}>
-              {t.completed} sessions completed
+              {t.completed} {t.completed === 1 ? "session" : "sessions"} completed
             </Heading>
             <BodyText muted style={{ fontSize: 13, marginTop: 2 }}>
-              {t.creditsRemaining} {t.creditsRemaining === 1 ? "credit" : "credits"} remaining in current cycle
+              {t.creditsRemaining} {t.creditsRemaining === 1 ? "credit" : "credits"} remaining in this cycle
             </BodyText>
           </View>
           <View style={styles.therapyJourneyArrow}>
@@ -315,9 +315,9 @@ export default function HomeScreen() {
         <LoadingView />
       ) : !data && error ? (
         <View style={{ flex: 1, padding: spacing.lg }}>
-          <EmptyState title="Couldn't load your home sanctuary" subtitle={error} />
+          <EmptyState title="Couldn't load your home" subtitle={error} />
           <Button variant="outline" onPress={reload} style={{ marginTop: spacing.md }}>
-            Tap to Refresh
+            Try again
           </Button>
         </View>
       ) : isTherapy ? (

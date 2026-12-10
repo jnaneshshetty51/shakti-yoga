@@ -16,7 +16,7 @@ function Row({
   icon, label, hint, state, onPress,
 }: { icon: keyof typeof Ionicons.glyphMap; label: string; hint: string; state: State; onPress: () => void }) {
   const tone = state === "granted" ? colors.success : state === "denied" ? colors.danger : colors.muted;
-  const word = { granted: "On", denied: "Off", undetermined: "Ask", unavailable: "N/A" }[state];
+  const word = { granted: "Allowed", denied: "Blocked", undetermined: "Not asked yet", unavailable: "Not available" }[state];
   return (
     <Pressable onPress={onPress} disabled={state === "unavailable"} accessibilityRole="button" style={styles.row}>
       <Ionicons name={icon} size={20} color={colors.primary} style={{ width: 28 }} />

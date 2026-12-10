@@ -9,6 +9,7 @@ import { recordEvent } from '@/lib/analytics';
 import { redeemReferral } from '@/lib/referral';
 import { linkLeadToUser } from '@/lib/leads';
 import { sendEmail, emailLayout } from '@/lib/email';
+import { trialInviteEligible } from '@/lib/subscription';
 import { SITE_URL } from '@/lib/site';
 
 const VERIFY_TOKEN_TTL_MS = 48 * 60 * 60 * 1000; // 48h — longer than the password-reset window since there's no urgency pressure
@@ -110,7 +111,12 @@ export async function POST(request: Request) {
         const { passwordHash: _, tokenVersion: _tv, ...userWithoutPassword } = user;
 
         return NextResponse.json({
-            user: { ...userWithoutPassword, role: mappedRole },
+            user: {
+                ...userWithoutPassword,
+                role: mappedRole,
+                // A brand-new account has no trial history and no live access.
+                trialEligible: trialInviteEligible({ trialStartedAt: null, subscription: null }, mappedRole),
+            },
             message: 'Account created successfully',
         }, { status: 201 });
     } catch (error) {

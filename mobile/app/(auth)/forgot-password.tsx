@@ -26,7 +26,7 @@ export default function ForgotPasswordScreen() {
       );
       setSent(true);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not send the reset link. Check your connection.");
+      setError(err instanceof ApiError ? err.message : "Couldn't send the reset link. Check your connection and try again.");
     } finally {
       setLoading(false);
     }

@@ -3,6 +3,7 @@ import { View, Modal, StyleSheet, Pressable, ScrollView } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Heading, BodyText, Button } from "@/components/ui";
 import { QRCode } from "@/components/QRCode";
+import { SITE_URL } from "@/lib/api";
 import { colors, spacing, radius, shadows } from "@/theme";
 
 interface Certificate {
@@ -31,6 +32,9 @@ export function CertificatePreview({
   onDownload,
   downloading,
 }: Props) {
+  // Same URL the downloaded PDF embeds, so a scanned QR actually opens the
+  // verification page instead of printing a code.
+  const verifyUrl = `${SITE_URL}/certificates/verify/${certificate.verificationCode}`;
   const issuedDate = new Date(
     certificate.approvedAt ?? certificate.issuedAt
   ).toLocaleDateString("en-IN", {
@@ -119,7 +123,7 @@ export function CertificatePreview({
               {/* QR verification */}
               <View style={styles.qrSection}>
                 <QRCode
-                  value={certificate.verificationCode}
+                  value={verifyUrl}
                   size={80}
                   color={colors.primary}
                 />

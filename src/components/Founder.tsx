@@ -36,14 +36,13 @@ export default function Founder({ image = "/founder-swasthik.webp" }: { image?: 
                     </div>
                     <h2 className="font-serif text-3xl md:text-4xl text-primary mb-4 sm:mb-6">Meet Acharya Swasthik</h2>
                     <p className="font-sans text-text/80 leading-relaxed mb-4 text-sm sm:text-base">
-                        Acharya Swasthik&rsquo;s path to yoga began far from a mat — in engineering — before a deeper calling
-                        led him to leave that path behind and pursue yoga as his life&rsquo;s work, earning an MSc in Yoga
-                        from Mangalore University.
+                        Acharya Swasthik&rsquo;s journey into yoga began with childhood temple service in coastal Karnataka.
+                        The Bhagavad Gita deepened his interest in how yoga can guide everyday life, a question he explored
+                        further during his M.Sc. in Yogic Science at Mangalore University.
                     </p>
                     <p className="font-sans text-text/80 leading-relaxed mb-8 text-sm sm:text-base">
-                        Shaped by a lifelong connection to the Devi tradition, he founded Shakti Yoga Kendra in Udupi to
-                        share an authentic, disciplined practice with students far beyond India&rsquo;s shores — creating a
-                        sanctuary where ancient yogic science meets everyday life.
+                        He founded Shakti Yoga Kendra in Udupi to make traditional yoga part of everyday life. Today, the
+                        centre welcomes students in Udupi and around the world through live classes and personalised guidance.
                     </p>
 
                     <Link

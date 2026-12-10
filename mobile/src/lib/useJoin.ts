@@ -9,20 +9,21 @@ export function useJoin() {
   const [joiningId, setJoiningId] = useState<string | null>(null);
   const [leavingId, setLeavingId] = useState<string | null>(null);
 
-  const handleError = (err: unknown) => {
+  const handleError = (err: unknown, action: "join" | "leave" = "join") => {
+    const title = action === "join" ? "Can't join yet" : "Couldn't leave that class";
     if (err instanceof ApiError) {
       const body = err.data as { outOfSessions?: boolean } | null;
       if (body?.outOfSessions) {
         Alert.alert("You're out of sessions this cycle", err.message, [
           { text: "Not now", style: "cancel" },
-          { text: "Contact Support", onPress: () => router.push("/support") },
+          { text: "View Plans", onPress: () => router.push("/subscribe") },
         ]);
         return;
       }
-      Alert.alert("Can't join yet", err.message);
+      Alert.alert(title, err.message);
       return;
     }
-    Alert.alert("Can't join yet", "Something went wrong.");
+    Alert.alert(title, "Please try again.");
   };
 
   const joinClass = async (instanceId: string) => {
@@ -58,7 +59,7 @@ export function useJoin() {
       await api.del(`/api/classes/${instanceId}/join`);
       return true;
     } catch (err) {
-      handleError(err);
+      handleError(err, "leave");
       return false;
     } finally {
       setLeavingId(null);

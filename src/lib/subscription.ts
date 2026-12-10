@@ -44,6 +44,18 @@ export function hasLiveAccess(
 }
 
 /**
+ * Whether to invite an account to the free trial class. This drives an
+ * invitation only — no purchase, booking or payment path reads it, because
+ * buying a membership has never required a trial.
+ */
+export function trialInviteEligible(
+    user: { trialStartedAt: Date | null; subscription?: { status: SubscriptionStatus; renewalDate: Date } | null },
+    mappedRole: string,
+): boolean {
+    return mappedRole === 'visitor' && !user.trialStartedAt && !hasLiveAccess(user.subscription);
+}
+
+/**
  * Lazily expire a user's subscription: if it is CANCELLED or already EXPIRED and
  * the renewal date has passed, mark it EXPIRED and drop the user back to VISITOR.
  * Safe to call on every auth check — it only writes when something actually changed.

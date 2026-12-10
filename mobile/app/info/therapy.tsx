@@ -21,7 +21,8 @@ export default function TherapyInfoScreen() {
         <Heading size="lg">One-to-one, for a real concern</Heading>
         <BodyText muted style={{ marginTop: spacing.sm }}>
           A structured assessment, a consultation, and an assigned therapist who plans and monitors every session.
-          20 live individual sessions per cycle. There is no free trial for Yoga Therapy — it starts with an assessment.
+          Yoga Therapy includes up to 20 personal 1:1 sessions a month (240 on the annual plan), plus every
+          Everyday Yoga class. There is no free trial — it starts with an assessment.
         </BodyText>
 
         <Heading size="sm" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>Plans</Heading>

@@ -193,7 +193,7 @@ function LockedPreview({ preview }: { preview: Extract<ContentDetailResponse, { 
 export default function ContentDetailScreen() {
   const { user } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, loading, error } = useResource(
+  const { data, loading, error, reload } = useResource(
     () => api.get<ContentDetailResponse>(`/api/content/${id}`),
     [id],
   );
@@ -209,8 +209,10 @@ export default function ContentDetailScreen() {
       <ScreenHeader title={item ? KIND_TITLE[item.kind] : "Content"} />
       {loading ? (
         <LoadingView />
-      ) : error || !data ? (
-        <EmptyState title="Not found" subtitle={error ?? undefined} />
+      ) : error ? (
+        <EmptyState title="Couldn't open this" subtitle={error} onRetry={reload} />
+      ) : !data ? (
+        <EmptyState title="This isn't available any more" subtitle="It may have been unpublished." onRetry={reload} />
       ) : data.locked ? (
         <LockedPreview preview={data.preview} />
       ) : (
@@ -264,7 +266,7 @@ export default function ContentDetailScreen() {
                   style={{ marginTop: spacing.lg }}
                   onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/blog/${item!.slug}`)}
                 >
-                  Read on shaktiyoga.in
+                  Read on {new URL(SITE_URL).hostname}
                 </Button>
               )}
             </View>

@@ -9,6 +9,7 @@ import { formatClassTime } from "@/lib/format";
 import { istParts, istYmd } from "@/lib/ist";
 import { TherapyProgress } from "@/components/TherapyProgress";
 import { colors, spacing, radius } from "@/theme";
+import { BOOKING_LABEL } from "@/lib/labels";
 import type { BookingRow } from "@/lib/types";
 
 const STATUS_TONE: Record<BookingRow["status"], "success" | "warning" | "danger" | "neutral"> = {
@@ -30,7 +31,7 @@ function RescheduleModal({ booking, onClose, onDone }: { booking: BookingRow; on
   const [err, setErr] = useState<string | null>(null);
 
   const { data: slotData, loading: slotsLoading } = useResource(
-    () => api.get<{ slots: string[] }>(`/api/therapy/slots?date=${date}`),
+    () => api.get<{ slots: string[]; source?: "availability" | "default" }>(`/api/therapy/slots?date=${date}`),
     [date],
   );
   const days = Array.from({ length: 14 }, (_, i) => new Date(Date.now() + (i + 1) * 86_400_000));
@@ -43,7 +44,7 @@ function RescheduleModal({ booking, onClose, onDone }: { booking: BookingRow; on
       await api.patch(`/api/bookings/${booking.id}`, { date, slot });
       onDone();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Could not reschedule");
+      setErr(e instanceof ApiError ? e.message : "Couldn't reschedule that session.");
     } finally {
       setBusy(false);
     }
@@ -82,6 +83,11 @@ function RescheduleModal({ booking, onClose, onDone }: { booking: BookingRow; on
               ))}
             </View>
           )}
+          {slotData?.source === "default" && (slotData?.slots ?? []).length > 0 ? (
+            <BodyText muted style={{ fontSize: 12, marginTop: spacing.xs }}>
+              Usual session times — the Shakti team confirms the new slot.
+            </BodyText>
+          ) : null}
 
           {err && <BodyText style={{ color: colors.danger, marginTop: spacing.sm }}>{err}</BodyText>}
 
@@ -118,7 +124,7 @@ export function TherapyScheduleView() {
           onPress: async () => {
             try {
               const res = await api.del<{ creditsRestored: number }>(`/api/bookings/${b.id}`);
-              Alert.alert("Cancelled", res.creditsRestored > 0 ? `${res.creditsRestored} credit restored.` : "Session cancelled.");
+              Alert.alert("Cancelled", res.creditsRestored > 0 ? `${res.creditsRestored} ${res.creditsRestored === 1 ? "credit" : "credits"} restored.` : "Session cancelled.");
               reload();
               void refreshUser();
             } catch (e) {
@@ -155,12 +161,12 @@ export function TherapyScheduleView() {
                 <BodyText style={{ fontWeight: "700" }}>
                   {new Date(b.date).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })} · {formatClassTime(b.date)}
                 </BodyText>
-                <Badge tone={STATUS_TONE[b.status]}>{b.status}</Badge>
+                <Badge tone={STATUS_TONE[b.status]}>{BOOKING_LABEL[b.status] ?? b.status}</Badge>
               </View>
               <BodyText muted style={{ marginTop: 2 }}>{b.teacher}</BodyText>
               <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm, flexWrap: "wrap" }}>
                 <Button loading={joiningId === b.id} onPress={() => joinBooking(b.id)}>Join</Button>
-                <Button variant="outline" onPress={() => (within24h(b.date) ? Alert.alert("Too close", "Sessions can only be rescheduled at least 24 hours in advance.") : setRescheduling(b))}>
+                <Button variant="outline" onPress={() => (within24h(b.date) ? Alert.alert("Too late to reschedule", "Sessions can be moved up to 24 hours before they start.") : setRescheduling(b))}>
                   Reschedule
                 </Button>
                 <Button variant="ghost" onPress={() => cancel(b)}>Cancel</Button>
@@ -176,7 +182,7 @@ export function TherapyScheduleView() {
               <Card key={b.id} style={{ marginBottom: spacing.sm }}>
                 <View style={styles.rowBetween}>
                   <BodyText>{new Date(b.date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</BodyText>
-                  <Badge tone={STATUS_TONE[b.status]}>{b.status}</Badge>
+                  <Badge tone={STATUS_TONE[b.status]}>{BOOKING_LABEL[b.status] ?? b.status}</Badge>
                 </View>
                 {b.notes && <BodyText muted style={{ marginTop: spacing.xs, fontSize: 13 }}>{b.notes}</BodyText>}
               </Card>

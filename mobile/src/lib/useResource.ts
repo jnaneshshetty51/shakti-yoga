@@ -15,7 +15,7 @@ export function useResource<T>(fetcher: () => Promise<T>, deps: unknown[] = []) 
       const result = await fetcher();
       if (version === requestVersion.current) setData(result);
     } catch (err) {
-      if (version === requestVersion.current) setError(err instanceof Error ? err.message : "Something went wrong.");
+      if (version === requestVersion.current) setError(err instanceof Error ? err.message : "We couldn't reach Shakti Yoga. Check your connection and try again.");
     } finally {
       if (version === requestVersion.current) setLoading(false);
     }

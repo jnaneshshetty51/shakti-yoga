@@ -7,6 +7,7 @@ import { TestimonialSubmitModal } from "@/components/TestimonialSubmitModal";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { useResource } from "@/lib/useResource";
+import { mediaUri } from "@/lib/media";
 import { colors, spacing, radius, shadows } from "@/theme";
 
 interface Testimonial {
@@ -128,7 +129,7 @@ export default function TestimonialsScreen() {
                   <View key={t.id} style={[styles.carouselCard, { width: CAROUSEL_WIDTH }]}>
                     <Card style={styles.featuredCard}>
                       {t.imageUrl && (
-                        <Image source={{ uri: t.imageUrl }} style={styles.featuredImage} />
+                        <Image source={{ uri: mediaUri(t.imageUrl)! }} style={styles.featuredImage} />
                       )}
                       <View style={styles.featuredContent}>
                         <Stars n={t.rating} />
@@ -173,7 +174,7 @@ export default function TestimonialsScreen() {
             <Card key={t.id} style={styles.storyCard}>
               <View style={styles.storyHeader}>
                 {t.imageUrl ? (
-                  <Image source={{ uri: t.imageUrl }} style={styles.storyAvatar} />
+                  <Image source={{ uri: mediaUri(t.imageUrl)! }} style={styles.storyAvatar} />
                 ) : (
                   <View style={[styles.storyAvatar, styles.avatarFallback]}>
                     <BodyText style={styles.avatarInitial}>

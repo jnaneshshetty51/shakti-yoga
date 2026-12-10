@@ -11,6 +11,9 @@ interface Invoice {
     amount: number;
     tax: number;
     currency: string;
+    /** Present only when the order carried discounts; amount stays what was charged. */
+    gross?: number;
+    discounts?: { label: string; amount: number }[];
     reference: string;
     provider: string;
 }
@@ -89,8 +92,18 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
                     <tbody className="divide-y divide-gray-100">
                         <tr>
                             <td className="py-4">{invoice.lineItem}</td>
-                            <td className="py-4 text-right font-medium whitespace-nowrap">{money(invoice.amount - invoice.tax, invoice.currency)}</td>
+                            <td className="py-4 text-right font-medium whitespace-nowrap">
+                                {money(invoice.gross ?? invoice.amount - invoice.tax, invoice.currency)}
+                            </td>
                         </tr>
+                        {(invoice.discounts ?? []).map((d) => (
+                            <tr key={d.label}>
+                                <td className="py-2 text-sm text-green-700">{d.label}</td>
+                                <td className="py-2 text-right text-sm text-green-700 whitespace-nowrap">
+                                    &minus; {money(d.amount, invoice.currency)}
+                                </td>
+                            </tr>
+                        ))}
                         {invoice.tax > 0 && (
                             <tr>
                                 <td className="py-2 text-sm text-gray-500">GST</td>

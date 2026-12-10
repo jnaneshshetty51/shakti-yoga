@@ -4,7 +4,7 @@ import { Screen, BodyText, Card, Button, Heading } from "@/components/ui";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useAuth } from "@/context/AuthContext";
 import { api, ApiError } from "@/lib/api";
-import { isAppLockOn, setAppLock, biometricAvailable, authenticateIfLocked } from "@/lib/appLock";
+import { isAppLockOn, setAppLock, biometricAvailable, authenticateIfLocked, BIOMETRIC_LABEL, PASSCODE_LABEL } from "@/lib/appLock";
 import { spacing, colors } from "@/theme";
 
 export default function AccountSecurityScreen() {
@@ -44,10 +44,10 @@ export default function AccountSecurityScreen() {
           onPress: async () => {
             setLoggingOutOthers(true);
             try {
-              const res = await api.post<{ message: string }>("/api/auth/logout-all");
-              Alert.alert("Success", res.message || "All other sessions have been logged out.");
+              await api.post("/api/auth/logout-all");
+              Alert.alert("Logged out elsewhere", "Every other device will need to sign in again.");
             } catch (e) {
-              Alert.alert("Error", e instanceof ApiError ? e.message : "Could not log out other sessions. Please try again.");
+              Alert.alert("Couldn't log out other devices", e instanceof ApiError ? e.message : "Please try again.");
             } finally {
               setLoggingOutOthers(false);
             }
@@ -59,7 +59,7 @@ export default function AccountSecurityScreen() {
 
   const toggleLock = async (next: boolean) => {
     if (next && !bioOk) {
-      Alert.alert("Set up biometrics first", "Add Face ID / fingerprint or a device passcode in your phone's settings.");
+      Alert.alert("Set up biometrics first", `Add ${BIOMETRIC_LABEL} or a device ${PASSCODE_LABEL} in your phone's settings.`);
       return;
     }
     if (next) {
@@ -81,7 +81,7 @@ export default function AccountSecurityScreen() {
           <Heading size="sm">Password</Heading>
           <BodyText muted style={{ marginTop: spacing.xs, marginBottom: spacing.md }}>
             {sentReset
-              ? `We've emailed a reset link to ${user?.email}. Open it on any device to set a new password.`
+              ? `We've emailed a reset link to ${user?.email ?? "your address"}. Open it on any device to set a new password.`
               : "We'll email a secure link to reset your password."}
           </BodyText>
           {!sentReset && (
@@ -90,12 +90,12 @@ export default function AccountSecurityScreen() {
         </Card>
 
         <Card style={{ marginBottom: spacing.md }}>
-          <Heading size="sm">Active Sessions</Heading>
+          <Heading size="sm">Signed in elsewhere</Heading>
           <BodyText muted style={{ marginTop: spacing.xs, marginBottom: spacing.md }}>
-            Signed in on another browser, tablet, or phone? You can immediately revoke all other sessions while staying signed in on this device.
+            Sign out every other browser, tablet or phone at once. You stay signed in here.
           </BodyText>
           <Button variant="outline" loading={loggingOutOthers} onPress={logoutOtherSessions}>
-            Log out of all other sessions
+            Log out of other devices
           </Button>
         </Card>
 
@@ -103,7 +103,7 @@ export default function AccountSecurityScreen() {
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
               <BodyText style={{ fontWeight: "700" }}>Biometric app lock</BodyText>
-              <BodyText muted style={{ fontSize: 13 }}>Require Face ID / fingerprint to open the app.</BodyText>
+              <BodyText muted style={{ fontSize: 13 }}>Require {BIOMETRIC_LABEL} or your {PASSCODE_LABEL} to open the app.</BodyText>
             </View>
             <Switch value={lock} onValueChange={toggleLock} trackColor={{ true: colors.primary }} />
           </View>

@@ -8,7 +8,7 @@ import {
     SESSION_MAX_AGE,
     SESSION_MAX_AGE_REMEMBER,
 } from '@/lib/auth';
-import { syncSubscriptionState } from '@/lib/subscription';
+import { syncSubscriptionState, trialInviteEligible } from '@/lib/subscription';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { adminTier } from '@/lib/permissions';
 
@@ -40,7 +40,10 @@ export async function POST(request: Request) {
             );
         }
 
-        const user = await prisma.user.findUnique({ where: { email } });
+        const user = await prisma.user.findUnique({
+            where: { email },
+            include: { subscription: { select: { status: true, renewalDate: true } } },
+        });
 
         // Always run a bcrypt comparison so the response time doesn't reveal
         // whether the email maps to a real account. DUMMY_HASH is a valid bcrypt
@@ -74,10 +77,17 @@ export async function POST(request: Request) {
         );
         await setSessionCookie(token, maxAge);
 
-        const { passwordHash: _passwordHash, tokenVersion: _tv, adminDepartment, ...safeUser } = user;
+        const { passwordHash: _passwordHash, tokenVersion: _tv, adminDepartment, subscription, ...safeUser } = user;
 
         return NextResponse.json({
-            user: { ...safeUser, role: mappedRole, tier: adminTier(effectiveRole), department: adminDepartment },
+            user: {
+                ...safeUser,
+                role: mappedRole,
+                tier: adminTier(effectiveRole),
+                department: adminDepartment,
+                // Invitation only — never a purchase gate (see trialInviteEligible).
+                trialEligible: trialInviteEligible({ trialStartedAt: user.trialStartedAt, subscription }, mappedRole),
+            },
             message: 'Logged in successfully',
         });
     } catch (error) {

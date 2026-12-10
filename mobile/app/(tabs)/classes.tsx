@@ -92,16 +92,17 @@ export default function ClassesScreen() {
           <Card>
             <Heading size="sm">
               {access && !access.ok && access.outOfSessions
-                ? "You've used all your sessions"
+                ? "You're out of sessions"
                 : "No class access"}
             </Heading>
             <BodyText muted style={{ marginTop: spacing.xs, marginBottom: access && !access.ok && (access.outOfSessions || access.paywall) ? spacing.md : 0 }}>
               {access && !access.ok ? access.reason : "Join Shakti to access the daily class timetable."}
             </BodyText>
-            {access && !access.ok && access.outOfSessions ? (
-              <Link href="/support" asChild><Button>Contact Support</Button></Link>
-            ) : access && !access.ok && access.paywall ? (
-              <Link href="/subscribe" asChild><Button>Renew Membership</Button></Link>
+            {/* Both gates lead to the same place: the server's reason already
+                says whether it's an exhausted cycle, an expired plan, or a
+                Starter weekly cap. */}
+            {access && !access.ok && (access.outOfSessions || access.paywall) ? (
+              <Link href="/subscribe" asChild><Button>View Plans</Button></Link>
             ) : null}
           </Card>
           {access && !access.ok && <SessionBalanceCard balance={access.sessionBalance} style={{ marginTop: spacing.md }} />}

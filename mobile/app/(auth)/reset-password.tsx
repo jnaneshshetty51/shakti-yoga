@@ -40,7 +40,7 @@ export default function ResetPasswordScreen() {
       setDone(true);
       setTimeout(() => router.replace("/(auth)/login"), 1800);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not reset your password. Please try again.");
+      setError(err instanceof ApiError ? err.message : "Couldn't reset your password. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -51,9 +51,9 @@ export default function ResetPasswordScreen() {
       <Screen>
         <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           <Image source={logo} style={styles.logo} resizeMode="contain" />
-          <Heading size="lg">Link missing its token</Heading>
+          <Heading size="lg">This reset link isn&rsquo;t valid</Heading>
           <BodyText muted style={{ marginTop: spacing.sm }}>
-            This reset link is missing its token. Please request a new one.
+            The link is incomplete or has expired. Request a fresh one and try again.
           </BodyText>
           <Link href="/(auth)/forgot-password" style={styles.switchLink}>
             <BodyText style={{ color: colors.primary, fontWeight: "700" }}>Request a new link</BodyText>

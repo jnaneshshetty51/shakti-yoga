@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import TrialLink from '@/components/TrialLink';
 import { priceFor, formatPrice, type PlanConfig } from '@/lib/pricing';
 import { resolvedPlans } from '@/lib/plans';
 import { resolveRegion } from '@/lib/region';
@@ -52,13 +51,18 @@ export default async function Programs() {
                                 <li key={f} className="flex gap-3">{CHECK}<span>{f}</span></li>
                             ))}
                         </ul>
-                        <TrialLink
-                            href="/trial"
+                        <Link
+                            href="/checkout?plan=everyday"
                             className="mt-7 block rounded-full bg-primary py-3.5 text-center font-sans text-sm font-bold uppercase tracking-widest text-white transition-colors hover:bg-primary/90"
                         >
-                            Start with free trial
-                        </TrialLink>
-                        <p className="mt-3 text-center font-sans text-xs text-text/50">First session free · no card required</p>
+                            Start membership
+                        </Link>
+                        <p className="mt-3 text-center font-sans text-xs text-text/50">
+                            <Link href="/trial" className="font-semibold text-secondary underline-offset-2 hover:underline">
+                                Try your first class free
+                            </Link>{" "}
+                            · no card required
+                        </p>
                     </div>
 
                     {/* Yoga Therapy */}

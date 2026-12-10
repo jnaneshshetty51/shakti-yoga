@@ -4,6 +4,7 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { auditAs } from '@/lib/audit';
 import { refundPayment, isRazorpayConfigured } from '@/lib/razorpay';
 import { PaymentStatus } from '@/generated/prisma/client';
+import { applyPromoRefundPolicy } from '@/lib/promo';
 
 export const dynamic = 'force-dynamic';
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -64,7 +65,31 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
             after: { status: updated.status, refundedAmount: newRefundedAmount, refundedNow: refundNow },
         });
 
-        return NextResponse.json({ ok: true, status: updated.status, refundedAmount: newRefundedAmount, partial: !full });
+        // Promo restoration is per campaign (`restoreOnRefund`) and only on a *full*
+        // refund: a partial refund still delivered most of the membership, so the
+        // discount was still used. A no-op for payments that had no code.
+        const promo = full
+            ? await applyPromoRefundPolicy(id).catch((err) => {
+                console.error(`[refund] promo policy failed for payment ${id}`, err);
+                return null;
+            })
+            : null;
+        if (promo?.campaignId) {
+            await auditAs({ id: admin.id, email: admin.email }, request)({
+                action: promo.restored ? 'promo.refund_restored' : 'promo.refund_kept',
+                entity: 'PromoCampaign',
+                entityId: promo.campaignId,
+                after: { paymentId: id, discount: promo.discountMajor, restored: promo.restored },
+            });
+        }
+
+        return NextResponse.json({
+            ok: true,
+            status: updated.status,
+            refundedAmount: newRefundedAmount,
+            partial: !full,
+            promoRestored: promo?.restored ?? false,
+        });
     } catch (error) {
         console.error('Refund error:', error);
         const message = error instanceof Error && error.message.length < 200 ? error.message : 'Refund failed at the payment provider.';

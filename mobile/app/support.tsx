@@ -42,7 +42,7 @@ export default function SupportScreen() {
       setSubject("");
       await reload();
     } catch (err) {
-      setSendError(err instanceof ApiError ? err.message : "Could not start conversation");
+      setSendError(err instanceof ApiError ? err.message : "Couldn't start that conversation. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -57,7 +57,7 @@ export default function SupportScreen() {
       setDraft("");
       await reload();
     } catch (err) {
-      setSendError(err instanceof ApiError ? err.message : "Could not send message");
+      setSendError(err instanceof ApiError ? err.message : "Couldn't send that message. Please try again.");
     } finally {
       setBusy(false);
     }

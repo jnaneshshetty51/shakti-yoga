@@ -81,7 +81,7 @@ export default function ActivityScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Activity" />
+      <ScreenHeader title="Notifications" />
       {data && data.items.length > 0 && (
         <Pressable onPress={markAllRead} disabled={busy} style={styles.markAll}>
           <BodyText style={{ color: colors.primary, fontWeight: "700" }}>Mark all read</BodyText>

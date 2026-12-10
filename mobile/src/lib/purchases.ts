@@ -1,4 +1,10 @@
-import Purchases, { LOG_LEVEL, type PurchasesPackage, type CustomerInfo } from "react-native-purchases";
+import Purchases, {
+  LOG_LEVEL,
+  PURCHASES_ERROR_CODE,
+  type CustomerInfo,
+  type PurchasesError,
+  type PurchasesPackage,
+} from "react-native-purchases";
 import { Platform } from "react-native";
 
 /**
@@ -97,14 +103,42 @@ async function ensurePurchaseUser(userId: string): Promise<void> {
   if ((await Purchases.getAppUserID()) !== userId) await Purchases.logIn(userId);
 }
 
+/**
+ * The SDK's own messages are written for developers ("Error Domain=StoreKit
+ * Code=7 ..."), and subscribe.tsx shows this string verbatim in an alert. The
+ * detail goes to the console instead.
+ */
+const PURCHASE_ERROR_TEXT: Partial<Record<PURCHASES_ERROR_CODE, string>> = {
+  [PURCHASES_ERROR_CODE.PURCHASE_NOT_ALLOWED_ERROR]: "Purchases are turned off on this device. Check Screen Time settings and try again.",
+  [PURCHASES_ERROR_CODE.PURCHASE_INVALID_ERROR]: "The store rejected this purchase. Please try again.",
+  [PURCHASES_ERROR_CODE.PRODUCT_ALREADY_PURCHASED_ERROR]: "You already own this membership. Restore purchases to sync it with your account.",
+  [PURCHASES_ERROR_CODE.NETWORK_ERROR]: "We couldn't reach the store. Check your connection and try again.",
+  [PURCHASES_ERROR_CODE.OFFLINE_CONNECTION_ERROR]: "You appear to be offline. Reconnect and try again.",
+  [PURCHASES_ERROR_CODE.STORE_PROBLEM_ERROR]: "The store is unavailable right now. Please try again in a few minutes.",
+  [PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR]: "Your payment is pending with the store. Your membership unlocks as soon as it clears.",
+  [PURCHASES_ERROR_CODE.PRODUCT_NOT_AVAILABLE_FOR_PURCHASE_ERROR]: "This plan isn't available for purchase right now. Please try another plan.",
+};
+
 export async function purchase(pkg: PurchasesPackage, userId: string): Promise<PurchaseOutcome> {
+  if (!configured) {
+    return { ok: false, cancelled: false, message: "Store purchases aren't available in this build yet." };
+  }
   try {
     await ensurePurchaseUser(userId);
     await Purchases.purchasePackage(pkg);
     return { ok: true };
   } catch (e) {
-    const err = e as { userCancelled?: boolean; message?: string };
-    return { ok: false, cancelled: !!err.userCancelled, message: err.message ?? "Purchase failed. Please try again." };
+    const err = e as Partial<PurchasesError>;
+    const code = err.code;
+    const cancelled = code === PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR || Boolean(err.userCancelled);
+    console.warn("[purchases] purchasePackage failed", code, err.message);
+    return {
+      ok: false,
+      cancelled,
+      message:
+        (code && PURCHASE_ERROR_TEXT[code]) ||
+        "We couldn't complete that purchase. Please try again.",
+    };
   }
 }
 

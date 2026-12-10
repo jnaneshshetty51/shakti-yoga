@@ -7,7 +7,10 @@ import * as SecureStore from "expo-secure-store";
  * cookie; every other route is shared with the web dashboard).
  * Set EXPO_PUBLIC_API_URL in `.env` for local dev against `next dev`.
  */
-export const SITE_URL = "https://shaktiyoga.in";
+/** Website links (legal pages, articles, calendar notes) follow the same environment as the API. */
+export const SITE_URL = (
+  process.env.EXPO_PUBLIC_SITE_URL || process.env.EXPO_PUBLIC_API_URL || "https://shaktiyoga.in"
+).replace(/\/+$/, "");
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL || SITE_URL).replace(/\/+$/, "");
 
 const TOKEN_KEY = "shakti_session_token";
@@ -89,6 +92,32 @@ export class ApiError extends Error {
 const REQUEST_TIMEOUT_MS = 15_000;
 
 /**
+ * Route handlers use these tokens for their own logs and admin UIs (they
+ * appear ~300 times across src/app/api). On mobile they land straight in an
+ * alert, so swap them for a sentence a member can act on. Any specific message
+ * a route writes ("Pick a valid date and time slot.") passes through.
+ */
+const GENERIC_SERVER_ERRORS = new Set([
+  "unauthorized",
+  "forbidden",
+  "not found",
+  "internal server error",
+  "bad request",
+  "method not allowed",
+  "failed to load",
+]);
+
+function userFacingError(raw: string | undefined, status: number): string {
+  const generic = !raw || GENERIC_SERVER_ERRORS.has(raw.trim().toLowerCase());
+  if (!generic) return raw;
+  if (status === 401) return "Your session has expired. Please sign in again.";
+  if (status === 403) return "You don't have access to this.";
+  if (status === 404) return "We couldn't find what you were looking for.";
+  if (status === 0 || status >= 500) return "Something went wrong on our side. Please try again.";
+  return "Something went wrong. Please try again.";
+}
+
+/**
  * Called on a 401 from an authenticated request — i.e. the token this app is
  * holding has been revoked server-side (password reset, admin deactivation)
  * mid-session, not just "this login attempt had the wrong password." Set by
@@ -150,7 +179,7 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
       data = JSON.parse(text);
     } catch {
       throw new ApiError(
-        res.ok ? "Unexpected response from the server." : `Something went wrong (${res.status}). Please try again.`,
+        res.ok ? "We got an unexpected answer from our servers. Please try again." : userFacingError(undefined, res.status),
         res.status,
       );
     }
@@ -158,7 +187,7 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
 
   if (!res.ok) {
     if (res.status === 401 && token && token === cachedToken) onUnauthorized?.();
-    throw new ApiError((data?.error as string) || `Request failed (${res.status})`, res.status, data);
+    throw new ApiError(userFacingError(data?.error as string | undefined, res.status), res.status, data);
   }
 
   // Some routes (e.g. /api/auth/me) roll the session forward and hand back a
@@ -218,7 +247,7 @@ export const api = {
         data = JSON.parse(text);
       } catch {
         throw new ApiError(
-          res.ok ? "Unexpected response from server." : `Upload failed (${res.status}).`,
+          res.ok ? "We got an unexpected answer from our servers." : userFacingError(undefined, res.status),
           res.status,
         );
       }
@@ -226,7 +255,7 @@ export const api = {
 
     if (!res.ok) {
       if (res.status === 401 && token && token === cachedToken) onUnauthorized?.();
-      throw new ApiError((data?.error as string) || `Upload failed (${res.status})`, res.status, data);
+      throw new ApiError(userFacingError(data?.error as string | undefined, res.status), res.status, data);
     }
 
     return data as T;

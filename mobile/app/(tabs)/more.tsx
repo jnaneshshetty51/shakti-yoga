@@ -48,30 +48,30 @@ export default function MoreScreen() {
             <Row icon="card-outline" label="Membership" onPress={() => router.push("/membership")} />
             <Row icon="qr-code-outline" label="Membership Card" onPress={() => router.push("/membership-card")} />
             <Row icon="gift-outline" label="Refer & Earn" onPress={() => router.push("/refer")} />
-            <Row icon="people-outline" label="Family" onPress={() => router.push("/family")} />
-            <Row icon="ribbon-outline" label="Certificates" onPress={() => router.push("/certificates")} />
+            <Row icon="people-outline" label="Family Plan" onPress={() => router.push("/family")} />
+            <Row icon="ribbon-outline" label="My Certificates" onPress={() => router.push("/certificates")} />
           </Card>
         ) : (
           <Card style={styles.section}>
             <Row icon="card-outline" label="Membership" onPress={() => router.push("/membership")} />
             <Row icon="gift-outline" label="Refer & Earn" onPress={() => router.push("/refer")} />
-            <Row icon="people-outline" label="Family Plan (Join with code)" onPress={() => router.push("/family")} />
+            <Row icon="people-outline" label="Family Plan" onPress={() => router.push("/family")} />
           </Card>
         )}
 
         <Card style={styles.section}>
           <Row icon="notifications-outline" label="Notifications" onPress={() => router.push("/activity")} />
-          <Row icon="newspaper-outline" label="News & updates" onPress={() => router.push("/updates")} />
+          <Row icon="newspaper-outline" label="News & Updates" onPress={() => router.push("/updates")} />
           <Row icon="chatbubbles-outline" label="Community Feed" onPress={() => router.push("/community")} />
           <Row icon="leaf-outline" label="Practices" onPress={() => router.push("/practices")} />
-          <Row icon="water-outline" label="Daily habits" onPress={() => router.push("/habits")} />
+          <Row icon="water-outline" label="Daily Habits" onPress={() => router.push("/habits")} />
           <Row icon="trophy-outline" label="Challenges" onPress={() => router.push("/challenges")} />
           <Row icon="calendar-clear-outline" label="Calendar" onPress={() => router.push("/calendar")} />
           <Row icon="sparkles-outline" label="Workshops & Retreats" onPress={() => router.push("/events")} />
-          <Row icon="bookmark-outline" label="Saved" onPress={() => router.push("/saved")} />
+          <Row icon="bookmark-outline" label="Saved & Downloads" onPress={() => router.push("/saved")} />
           <Row icon="heart-outline" label="From the Founder" onPress={() => router.push("/founder-messages")} />
           {user?.role !== "member_therapy" && (
-            <Row icon="medkit-outline" label="Begin Yoga Therapy Assessment" onPress={() => router.push("/therapy-intake")} />
+            <Row icon="medkit-outline" label="Yoga Therapy Assessment" onPress={() => router.push("/therapy-intake")} />
           )}
         </Card>
 

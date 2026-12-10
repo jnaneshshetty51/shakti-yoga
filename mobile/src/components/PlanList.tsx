@@ -2,6 +2,7 @@ import React from "react";
 import { View, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { BodyText, Card, Badge } from "@/components/ui";
+import { formatPrice } from "@/lib/format";
 import { colors, spacing } from "@/theme";
 
 export interface PlanRung {
@@ -14,12 +15,6 @@ export interface PlanRung {
   recommended: boolean;
 }
 
-function money(amount: number, currency: string) {
-  if (amount <= 0) return "Free";
-  const sym = currency === "INR" ? "₹" : currency === "USD" ? "$" : `${currency} `;
-  return `${sym}${amount.toLocaleString()}`;
-}
-
 export function PlanList({ plans }: { plans: PlanRung[] }) {
   return (
     <View style={{ gap: spacing.md }}>
@@ -30,7 +25,7 @@ export function PlanList({ plans }: { plans: PlanRung[] }) {
             {p.recommended && <Badge tone="success">Popular</Badge>}
           </View>
           <BodyText style={{ fontWeight: "800", fontSize: 20, marginTop: spacing.xs }}>
-            {money(p.price, p.currency)}
+            {formatPrice(p.price, p.currency)}
             <BodyText muted style={{ fontSize: 13, fontWeight: "400" }}> / {p.period}</BodyText>
           </BodyText>
           <View style={{ marginTop: spacing.sm, gap: spacing.xs }}>

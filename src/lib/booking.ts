@@ -118,9 +118,11 @@ export async function cancelBooking(
         const refund = isTherapy && (opts.byStaff || hoursOut >= 24);
 
         // Claim the cancellation with a conditional write. The status check above
-        // is only a read: under READ COMMITTED two concurrent cancels both pass
-        // it, and an unconditional update would let each of them refund a credit.
-        // Postgres re-checks this WHERE after the row lock, so exactly one wins.
+        // is only a read: two concurrent cancels can both pass it, and an
+        // unconditional update would let each of them refund a credit. D1 applies
+        // this single UPDATE...WHERE as one write, so exactly one wins — which is
+        // why the claim is a guarded update rather than a reliance on the
+        // $transaction wrapper (the D1 adapter runs these as individual statements).
         const claimed = await tx.booking.updateMany({
             where: { id: bookingId, status: { in: ['PENDING', 'CONFIRMED'] } },
             data: { status: 'CANCELLED' },
@@ -148,9 +150,9 @@ export async function cancelBooking(
         return { ok: true as const, status: 200, creditsRestored, booking };
     });
 
-    // Send after the transaction commits — a confirmation email is created on
-    // booking (see api/bookings POST) but cancellation never sent one, leaving
-    // members with no record of the cancellation or credit refund.
+    // Send once the cancellation is actually written — a confirmation email is
+    // created on booking (see api/bookings POST) but cancellation never sent one,
+    // leaving members with no record of the cancellation or credit refund.
     if (result.ok) {
         const { booking, creditsRestored } = result;
         const whenLabel = booking.date.toLocaleString('en-IN', {

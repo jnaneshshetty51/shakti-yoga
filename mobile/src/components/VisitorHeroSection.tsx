@@ -51,7 +51,7 @@ export function VisitorHeroSection() {
     } catch (err) {
       Alert.alert(
         "Trial Activation",
-        err instanceof ApiError ? err.message : "Could not activate your complimentary pass. Please try again."
+        err instanceof ApiError ? err.message : "Couldn't activate your free pass. Please try again."
       );
     } finally {
       setActivating(false);
@@ -72,7 +72,7 @@ export function VisitorHeroSection() {
         </Heading>
 
         <BodyText muted style={styles.heroSubtitle}>
-          Live daily yoga batches and personalized 1:1 yoga therapy. Experienced by practitioners across 14+ countries.
+          Live daily yoga batches and personalized 1:1 yoga therapy, guided live from India.
         </BodyText>
 
         <View style={styles.trialCard}>
@@ -118,7 +118,7 @@ export function VisitorHeroSection() {
               Everyday Yoga
             </Heading>
             <BodyText muted style={styles.pathwayDesc}>
-              5 daily live batches matching your global timezone. Deep asana practice, pranayama, and mindful meditation.
+              Daily live batches timed for your timezone. Deep asana practice, pranayama, and mindful meditation.
             </BodyText>
             <View style={styles.linkActionRow}>
               <BodyText style={styles.linkActionText}>Learn more &amp; view timetable</BodyText>

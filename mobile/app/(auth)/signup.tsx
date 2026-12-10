@@ -49,7 +49,7 @@ export default function SignupScreen() {
       });
       router.replace("/(tabs)");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not create your account. Check your connection.");
+      setError(err instanceof ApiError ? err.message : "Couldn't create your account. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -69,7 +69,7 @@ export default function SignupScreen() {
         {initialRef ? (
           <View style={styles.referralBanner}>
             <BodyText style={{ color: colors.primary, fontSize: 13 }}>
-              Referral code <BodyText style={{ fontWeight: "700" }}>{initialRef}</BodyText> applied — you&rsquo;ll get a discount on your first month at checkout.
+              Referral code <BodyText style={{ fontWeight: "700" }}>{initialRef}</BodyText> applied — you&rsquo;ll get a discount on your first membership payment.
             </BodyText>
           </View>
         ) : null}

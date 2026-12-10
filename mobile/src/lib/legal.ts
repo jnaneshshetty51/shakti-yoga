@@ -6,7 +6,6 @@ export const LEGAL_PAGES = {
   privacy: { label: "Privacy Policy", path: "/privacy" },
   terms: { label: "Terms of Service", path: "/terms" },
   refund: { label: "Refund Policy", path: "/refund-policy" },
-  deletion: { label: "Delete my account (web)", path: "/delete-account" },
 } as const;
 
 export type LegalPage = keyof typeof LEGAL_PAGES;

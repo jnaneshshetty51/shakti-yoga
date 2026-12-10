@@ -16,6 +16,7 @@ import { Screen, BodyText, Heading, Card, LoadingView, EmptyState, Badge } from 
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { FeedCard } from "@/components/FeedCard";
 import { usePlayer } from "@/context/PlayerContext";
+import { categoryLabel } from "@/lib/practice";
 import {
   listOfflineItems,
   deleteOfflineItem,
@@ -211,7 +212,7 @@ export default function SavedScreen() {
           {/* Storage Size Card */}
           <View style={styles.storageCard}>
             <View style={{ flex: 1 }}>
-              <BodyText style={{ fontWeight: "700", fontSize: 14 }}>Offline Yoga Cache</BodyText>
+              <BodyText style={{ fontWeight: "700", fontSize: 14 }}>Available offline</BodyText>
               <BodyText muted style={{ fontSize: 12 }}>
                 {offlineItems.length} practice{offlineItems.length !== 1 ? "s" : ""} saved ({formatBytes(totalOfflineBytes)})
               </BodyText>
@@ -257,7 +258,7 @@ export default function SavedScreen() {
                       <BodyText style={{ fontWeight: "700", fontSize: 14 }}>{item.title}</BodyText>
                       <View style={styles.downloadMetaRow}>
                         {item.category ? (
-                          <Badge tone="neutral">{item.category}</Badge>
+                          <Badge tone="neutral">{categoryLabel(item.category)}</Badge>
                         ) : null}
                         <BodyText muted style={{ fontSize: 11 }}>
                           {formatBytes(item.fileSizeBytes)}

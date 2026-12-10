@@ -130,7 +130,7 @@ export default function TherapyIntakeScreen() {
       await api.post("/api/therapy/intake", payload());
       return true;
     } catch (err) {
-      setSaveError(err instanceof ApiError ? err.message : "Could not save your answers");
+      setSaveError(err instanceof ApiError ? err.message : "Couldn't save your answers.");
       return false;
     } finally {
       setSaving(false);
@@ -151,7 +151,7 @@ export default function TherapyIntakeScreen() {
       setEditing(false);
       await reload();
     } catch (err) {
-      setSaveError(err instanceof ApiError ? err.message : "Could not submit your assessment");
+      setSaveError(err instanceof ApiError ? err.message : "Couldn't submit your assessment.");
     } finally {
       setSaving(false);
     }
@@ -190,7 +190,7 @@ export default function TherapyIntakeScreen() {
                 Book Your Free Consultation
               </Button>
               <BodyText muted style={{ fontSize: 12, marginTop: spacing.sm }}>
-                To start your plan, open shaktiyoga.in on the web to complete payment.
+                When you&rsquo;re ready, pick a membership in the app to start your plan.
               </BodyText>
             </Card>
           ) : (

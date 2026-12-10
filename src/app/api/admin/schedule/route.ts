@@ -7,6 +7,7 @@ import { eligibleEverydayMembers } from '@/lib/class-access';
 import { assertNoInstanceConflict } from '@/lib/class-schedule';
 import { sendEmail, emailLayout } from '@/lib/email';
 import { sendPush } from '@/lib/push';
+import { pushTemplates } from '@/lib/push-templates';
 import { Role } from '@/generated/prisma/client';
 
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -261,6 +262,28 @@ export async function PATCH(request: Request) {
                 { title: 'Class cancelled', body: `${before.batch.name} on ${when} IST has been cancelled.`, channelId: 'classes' },
             ).catch(() => { });
         }
+
+        // A class that moved in time, or whose teacher changed, is still a
+        // promise the member made — cancelling isn't the only change worth
+        // telling them about.
+        const movedTime = newDate !== undefined && newDate.getTime() !== before.date.getTime();
+        const previousTeacherId = before.teacherId ?? before.batch.teacherId;
+        const swappedTeacher = newTeacherId !== undefined
+            && (newTeacherId ?? before.batch.teacherId) !== previousTeacherId;
+        if ((movedTime || swappedTeacher) && instance.status === 'Scheduled'
+            && before.status === 'Scheduled' && instance.date.getTime() > Date.now()) {
+            const when = instance.date.toLocaleString('en-IN', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
+            let message = pushTemplates.classRescheduled(before.batch.name, when);
+            if (!movedTime) {
+                const teacher = newTeacherId
+                    ? await prisma.user.findUnique({ where: { id: newTeacherId }, select: { name: true } })
+                    : null;
+                message = pushTemplates.classTeacherChanged(before.batch.name, when, teacher?.name || 'a substitute');
+            }
+            const movedMembers = await eligibleEverydayMembers();
+            sendPush(movedMembers.map((m) => m.id), message).catch(() => { });
+        }
+
         return NextResponse.json({ instance: { id: instance.id, status: instance.status, date: instance.date } });
     } catch (error) {
         console.error('Admin schedule PATCH error:', error);

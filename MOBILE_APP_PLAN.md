@@ -24,85 +24,125 @@ of that lost work is very much still here).
 
 ---
 
-## STATUS — 2026-09-10
+## STATUS — 2026-12-10 (store-launch audit)
 
-Built this session, entirely untested (no Node.js in this environment — see
-`mobile/README.md` for the exact verification steps to run before trusting it):
+Feature-complete for a v1 launch and verified locally: `npx tsc --noEmit` clean,
+`npx expo-doctor` 20/21 (the one failure is CocoaPods missing on *this* machine — EAS
+builders have it), generated native config checked against `mobile/android/app/src/main/AndroidManifest.xml`
+and `mobile/ios/ShaktiYogaKendra/Info.plist`. Every client call in `mobile/` maps to a
+real route in `src/app/api/**` (cross-checked, no orphans). Store-facing gaps are listed
+in `mobile/release/STORE_SUBMISSION.md`.
 
 | Area | Status | Notes |
 |---|---|---|
-| Auth (login/signup/session restore) | ✅ built | `/api/auth/mobile/*` + `/api/auth/me`, token in AsyncStorage. |
+| Auth (login/signup/session restore) | ✅ built | `/api/auth/mobile/*` + `/api/auth/me`, token in SecureStore. Email+password only — no third-party login, so Sign in with Apple (4.8) is not triggered. |
 | Main nav (Home · Classes · Practice · Progress · More) | ✅ built | Matches the proposal's section 5. |
 | Everyday Yoga home (next class, join) | ✅ built | `/api/classes`, `/api/classes/[id]/join`. |
-| Yoga Therapy home (next session, join) | ✅ built | `/api/bookings`, `/api/bookings/[id]`. Lighter than Everyday — no charts yet. |
+| Yoga Therapy home (next session, join) | ✅ built | `/api/bookings`, `/api/bookings/[id]`, plus `/api/therapy/measurements` charts (`TherapyProgress`). |
 | Classes timetable (today/upcoming) | ✅ built | Same `/api/classes` payload as Home. |
-| Practice list | ✅ built | `/api/practices` — list only, no like/save/comment (that's mobile-app-only per `CONTENT_PLATFORM_PLAN.md`, not rebuilt here — see Phase 1 below). |
+| Practice list | ✅ built | `/api/practices` + detail, in-app player (`PlayerContext`, offline copies) and like/save/comment via `/api/content/[id]/[action]`. |
 | Progress (sessions, weekly bars, streak) | ✅ built | `/api/progress`. |
-| Membership | ✅ built (view-only) | `/api/billing`. "Change Plan" opens the web pricing page in-browser — no native checkout. |
+| Membership | ✅ built | `/api/billing`. Store-managed plans open Apple/Play subscription pages, never web checkout. |
 | Refer & Earn | ✅ built | `/api/referral` — code, link, share, stats. |
 | Family (join by code + owner view) | ✅ built | `/api/family`, `/api/family/join`. |
-| Profile + logout | ✅ built | Delete account is a support-contact message, not self-service (no backend endpoint). |
-| Support | ✅ built (minimal) | Opens WhatsApp — matches what the website already uses. No in-app "Start a Conversation" (no backend for it — see Phase 3). |
-| Yoga Therapy assessment/intake | ⬜ not in mobile | Already built on the **web** this session (`/yoga-therapy/intake`, see `WEBSITE_ARCHITECTURE_PLAN.md` Phase B) with its own API (`/api/therapy/intake`). Mobile should call the same API rather than duplicate the flow — Phase 1 below. |
-| Push notifications | ⬜ not in mobile | Server-side `/api/push/register` + `notifyContentPublished` already exist (per `CONTENT_PLATFORM_PLAN.md`). Mobile never registers a token. Phase 2. |
-| In-app purchases (RevenueCat) | ⬜ not in mobile | Server-side webhook (`/api/webhooks/revenuecat`, `src/lib/revenuecat.ts`) already exists and is live for some other client. `react-native-purchases` is a **native module** — needs a custom EAS dev client, breaks Expo Go. Real scoping decision, see Phase 4. |
-| Offline content, digital membership card/QR, certificates | ⬜ not in mobile | No backend for any of these yet either (checked: no certificate/QR model in `prisma/schema.prisma`). New feature, not just a mobile gap. |
-| Corporate/Retreats/Events, Founder messages | ⬜ not in mobile | Mirrors the same gaps already logged in `WEBSITE_ARCHITECTURE_PLAN.md` (#12–14, founder page) — content-dependent, not started on web either. |
-| Same-day therapy rescheduling, substitute-therapist notice | ⬜ not in mobile | No backend support (`Booking` has no reschedule-request or substitute-teacher concept beyond the existing `PATCH /api/bookings/[id]`, which requires ≥24h notice — the opposite of "same-day"). |
+| Profile + logout | ✅ built | In-app account deletion on `DELETE /api/profile` → `deleteAccount()` (`src/lib/account.ts`) anonymises the row and revokes every session. Required by App Store 5.1.1(v) and Play. |
+| Support | ✅ built | Real thread on `/api/support` + `/api/support/[id]/messages`; WhatsApp kept as a shortcut. |
+| Yoga Therapy assessment/intake | ✅ built | Native 5-step form in `app/therapy-intake.tsx` on `/api/therapy/intake` — no webview, no duplicated backend. |
+| Push notifications | ✅ built | `src/lib/push.ts` registers the Expo token on sign-in, creates the Android channels (`default`/`classes`/`sessions`/`billing`), and drops the token on sign-out. Server sends fire for class reminders, cancellation, reschedule, content publish, therapy reassignment and fee reminders. Needs the Firebase `google-services.json` + FCM v1 credentials on EAS. |
+| In-app purchases (RevenueCat) | ✅ built | `react-native-purchases` on a custom EAS dev client (Expo Go can't run it). `app/subscribe.tsx` is a real paywall with restore, the 3.1.2 renewal disclosure, and a wait for the `/api/webhooks/revenuecat` activation. Blocked only on the store API keys + configured products. |
+| Offline content, digital membership card/QR, certificates | ✅ built | `src/lib/offlineStorage.ts` + downloads in `app/saved.tsx`; `app/membership-card.tsx` (QR) and `app/certificates.tsx` on `/api/certificates`. |
+| Events/Retreats, Founder messages | ✅ built | `app/events.tsx` (+ detail, enquiry form) on `/api/retreats`, and `app/founder-messages.tsx` on `/api/content/feed?type=FOUNDER_MESSAGE`. Community, challenges, testimonials, updates and calendar are in too. Corporate programmes remain a **web-only** surface. |
+| Same-day therapy rescheduling, substitute-therapist notice | ⚠️ partial | Members reschedule through `PATCH /api/bookings/[id]`, which still enforces ≥24h notice (`src/components/TherapyScheduleView.tsx`), so a true same-day move is admin-side only. Staff *can* reassign a therapist and the member gets a push (`src/app/api/admin/bookings/route.ts`). |
 
 ---
 
-## Next phases
+## Copy & live-API audit — 2026-12-10
 
-### Phase 1 — Wire mobile to what the web already has
-- Yoga Therapy assessment: either open `shaktiyoga.in/yoga-therapy/intake` in-browser
-  (fast, but same cookie/bearer session mismatch as the Membership screen), or build a
-  native form against the already-existing `/api/therapy/intake` API (better, and the
-  API is already bearer-token-compatible — no backend work needed, just a mobile screen
-  mirroring `src/app/yoga-therapy/intake/page.tsx`'s 5 steps).
-- Content engagement (like/save/comment) on Practice items, per `CONTENT_PLATFORM_PLAN.md`
-  Phase 2 — backend (`ContentInteraction`) already exists.
+Read every user-facing string in `mobile/` and cross-checked each screen against the route
+it claims to use. `node scripts/test-mobile-live-apis.mjs` → **PASS 8 / WARN 8 / FAIL 0**
+against `https://shaktiyoga.in`; no endpoint is missing, no call is orphaned, and nothing
+renders seeded or fabricated data.
 
-### Phase 2 — Push notifications
-- `expo-notifications` token registration on login/foreground → `POST /api/push/register`
-  (endpoint already exists). Needs an Expo project ID (`app.json` `extra.eas.projectId`,
-  set once the app is registered with EAS) and Android notification channel setup.
-- Wire the existing server-side triggers (class cancellation, schedule change, content
-  publish) to actually reach a registered device — confirm `sendPush`/`PushToken` in
-  `src/lib/` fire for these events already, or extend them.
+**Fixed (would have failed review or misled a member)**
+- Every server media path is root-relative (`/api/media/<key>`, private R2). React Native
+  does not resolve relative URIs, so avatars, post images, testimonials and the profile
+  photo rendered blank. Now all of them go through `mediaUri()` — `app/community.tsx`,
+  `app/community/[id].tsx`, `app/testimonials.tsx`, `app/profile.tsx`,
+  `app/membership-card.tsx`, `src/components/MemberProfileModal.tsx`.
+- `/api/therapy/slots` returns the studio's standing hours (`source: "default"`) until a
+  teacher publishes real availability. Both clients discarded `source` and showed those
+  times as confirmed openings; they now disclose it (`app/book-consult.tsx`,
+  `src/components/TherapyScheduleView.tsx`, and `src/app/dashboard/therapy/book/page.tsx`).
+- The seeded FAQ promised Stripe/PayPal payment, which the app cannot offer under store
+  rules. `src/lib/faq-defaults.ts` now describes Razorpay on the web and Apple/Play billing
+  in the app.
+- Developer strings reached members: `api.ts` maps the generic route tokens
+  (`Unauthorized`, `Internal server error`, …) to sentences, and RevenueCat's raw
+  `PurchasesError.message` is replaced by a code→copy table in `src/lib/purchases.ts`.
+- Enum labels had drifted into three local copies; `mobile/src/lib/labels.ts` is the single
+  source (`PLAN_LABEL.TRIAL` was "Complimentary Pass" in one screen, "Free Trial" in another).
+- `/api/retreats/[id]` now returns the same `converted` figure `/api/retreats` does, and both
+  events screens use it; prices group per currency (₹1,00,000 / $100,000) instead of the
+  phone's locale.
 
-### Phase 3 — Support messaging
-- No backend exists for a member-facing "Start a Conversation" thread today (only
-  `Lead`/`LeadActivity` for pre-signup leads, and `admin/messages` which is a different
-  surface). Needs a new `SupportThread`/`SupportMessage` model + API before mobile can
-  build the real "type a message, staff replies" flow the proposal describes.
+**Also in this pass**: screen titles normalised to title case; "Could not …" alerts → the
+app's "Couldn't …" voice; the certificate preview QR encodes the real
+`/certificates/verify/<code>` URL (a bare code scanned to nothing); the "Membership Card"
+share actually shares; `ContentRail.tsx` and the unused `deletion` legal entry deleted
+(Home never rendered the rail, and deletion is in-app); community post/comment buttons now
+announce the right action to VoiceOver; `eas.json` development profile points at production.
 
-### Phase 4 — Native checkout decision
-- Real subscribe/renew from inside the app requires either:
-  (a) RevenueCat + `react-native-purchases`, which means leaving Expo Go for a custom
-      EAS dev client (bigger project-structure decision — affects every contributor's
-      workflow, not just this feature), or
-  (b) a bearer-token-aware web checkout view (open `checkout?plan=X` in an in-app
-      browser pre-authenticated via a short-lived link/token the API mints for mobile).
-  Recommend deciding this explicitly before building either — it's a one-way door for
-  the project's tooling.
+**Open — needs a decision, not code**
+1. Eight live endpoints return empty arrays (audio/meditation, founder messages, practices,
+   updates, challenges, retreats, stories). Core tabs will look bare to App Review. Publish
+   in Admin before submitting.
+2. `mobile/release/STORE_SUBMISSION.md` lists `shaktiyogakendra@gmail.com` /
+   `hello@shaktiyoga.in` as the support address while the app shows `contactus@shaktiyoga.in`.
+   Pick one; a reviewer who emails the store address and gets no reply is a rejection risk.
+3. `FeedCardCompact` in `src/components/FeedCard.tsx` has no caller since the rail was
+   deleted. Keep it if the Home rails are still planned, otherwise delete it.
 
-### Phase 5 — New product surfaces (mirrors the website plan's gaps)
-Digital membership card + QR, certificates, offline content, corporate/retreats/events,
-founder messages — none of these have a backend yet. Scope and build the API alongside
-whichever surface (web or mobile) needs it first, per `WEBSITE_ARCHITECTURE_PLAN.md`.
+---
+
+## What's left before the stores open
+
+Everything below is an account / key / asset step, not code. Exact values and where to
+paste them are in `mobile/release/STORE_SUBMISSION.md`.
+
+1. **Secrets** — RevenueCat platform keys, Firebase `google-services.json` + FCM v1
+   credentials on EAS; `REVENUECAT_WEBHOOK_SECRET`, `APPLE_TEAM_ID`,
+   `ANDROID_SHA256_CERT_FINGERPRINTS` and the Resend/Razorpay/cron set on Cloudflare.
+   Without the RevenueCat keys the paywall renders "Plans are unavailable" and App Review
+   rejects the build.
+2. **Store products** — the six `sy_*` subscriptions must exist in App Store Connect and
+   Play Console and be in RevenueCat's current offering at website-matched prices.
+3. **Screenshots** — capture from the first signed build (6.9" iPhone for Apple, phone set
+   for Play). Everything else in the submission pack is present and committed.
+4. **Console forms** — App Store Connect privacy answers, and Play's Data safety / Health
+   apps / foreground-service declarations; both are written out value-by-value already.
+5. **Play 16 KB page size** — verify on the first production AAB. RN 0.86 is compliant, but
+   the RevenueCat and Sentry native libraries should be checked in the build report.
+
+### Deferred on purpose
+- Corporate programmes stay web-only; there is no mobile surface.
+- A member cannot move a therapy session from inside 24h; staff reassignment plus push
+  covers the case that actually happens.
+- `mobile/` has no ESLint config of its own, so `npx expo lint` falls back to the root
+  config — which deliberately `globalIgnores` `mobile/**` — and exits with an error.
+  `tsc --noEmit` is the gate in the meantime; adding `eslint` + `eslint-config-expo` as
+  mobile devDependencies plus a `mobile/eslint.config.mjs` fixes it.
 
 ---
 
 ## Explicitly deferred / open questions
 
-1. **Therapy credit accounting mismatch** — the proposal describes therapy sessions
-   being deducted on trainer-verified attendance (same as group classes); the actual
-   backend currently debits at booking time (`POST /api/bookings`). Changing this is a
-   backend decision with billing implications — flagging it, not fixing it silently.
-2. **Stories/testimonials on mobile** — the website has `Story` with admin approval;
-   mobile has no testimonials surface yet. Low priority, straightforward when needed.
-3. **`react-native-reanimated`/`gesture-handler` versions** — pinned to match the one
-   other SDK-57 Expo project on this account (`astrayoga-app`, private) as a known-good
-   baseline, since nothing here could be installed or tested. Run `npx expo install`
-   before trusting any version number in `mobile/package.json`.
+1. **Therapy credit accounting** — still an open decision. Group classes now debit through
+   a real `SessionCredit` ledger on teacher-confirmed attendance (`src/lib/sessionCredits.ts`,
+   reasons `CYCLE_GRANT` / `CLASS_ATTENDED` / `CLASS_REVERSED` / `ADMIN_ADJUST`), but yoga
+   therapy is untouched by it: `POST /api/bookings` still debits at booking time, not on
+   verified attendance. Adding a therapy reason is a billing decision, not a mobile task.
+2. **Stories/testimonials on mobile** — `app/testimonials.tsx` and `app/activity.tsx` are
+   built against `/api/content/feed` and `/api/stories/submit`. Closed.
+3. **`react-native-reanimated`/`gesture-handler` versions** — no longer a guess: the tree is
+   installed and `npx expo-doctor` passes every dependency check (only the local CocoaPods
+   version check fails, which is a machine gap — EAS builders supply it).

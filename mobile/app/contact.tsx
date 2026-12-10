@@ -5,11 +5,18 @@ import { Screen, BodyText, Button, Card, Heading } from "@/components/ui";
 import { router } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { SITE_URL } from "@/lib/api";
 import { colors, spacing } from "@/theme";
 
 function Row({ icon, label, value, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string; onPress?: () => void }) {
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={styles.row}>
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={`${label}: ${value}`}
+      style={styles.row}
+    >
       <Ionicons name={icon} size={20} color={colors.primary} style={{ width: 28 }} />
       <View style={{ flex: 1 }}>
         <BodyText muted style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 0.5 }}>{label}</BodyText>
@@ -37,7 +44,7 @@ export default function ContactScreen() {
           <Row icon="logo-whatsapp" label="WhatsApp" value="+91 77602 22478" onPress={() => openContact("https://wa.me/917760222478")} />
           <Row icon="call-outline" label="Phone" value="+91 77602 22478" onPress={() => openContact("tel:+917760222478")} />
           <Row icon="mail-outline" label="Email" value="contactus@shaktiyoga.in" onPress={() => openContact("mailto:contactus@shaktiyoga.in")} />
-          <Row icon="globe-outline" label="Website" value="shaktiyoga.in" onPress={() => openContact("https://shaktiyoga.in")} />
+          <Row icon="globe-outline" label="Website" value={new URL(SITE_URL).hostname} onPress={() => openContact(SITE_URL)} />
         </Card>
         <BodyText muted style={{ marginTop: spacing.md, fontSize: 12 }}>
           For account questions, contact the Shakti team through in-app support.

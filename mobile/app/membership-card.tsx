@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from "react";
-import { View, Image, StyleSheet, Alert, Pressable } from "react-native";
+import { View, Image, StyleSheet, Alert, Pressable, Share } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as Clipboard from "expo-clipboard";
 import { Ionicons } from "@expo/vector-icons";
@@ -9,6 +9,8 @@ import { QRCode } from "@/components/QRCode";
 import { useAuth } from "@/context/AuthContext";
 import { api, appendImageFile } from "@/lib/api";
 import { useResource } from "@/lib/useResource";
+import { mediaUri } from "@/lib/media";
+import { PLAN_LABEL } from "@/lib/labels";
 import { colors, spacing, radius, shadows } from "@/theme";
 
 interface BillingResponse {
@@ -20,17 +22,10 @@ interface BillingResponse {
   } | null;
 }
 
-const PLAN_LABEL: Record<string, string> = {
-  EVERYDAY_YOGA: "Everyday Yoga",
-  YOGA_THERAPY: "Yoga Therapy",
-  STARTER: "Starter",
-  FAMILY: "Family",
-  TRIAL: "Complimentary Pass",
-};
-
 const STATUS_LABEL: Record<string, { label: string; color: string }> = {
   ACTIVE: { label: "Active", color: "#10B981" },
   TRIAL: { label: "Trial", color: colors.secondary },
+  CANCELLED: { label: "Cancelled", color: colors.danger },
   EXPIRED: { label: "Expired", color: colors.danger },
   PAUSED: { label: "Paused", color: colors.muted },
 };
@@ -68,7 +63,7 @@ export default function MembershipCardScreen() {
       await refreshUser();
       Alert.alert("Photo updated", "Your membership card has been updated.");
     } catch (err) {
-      Alert.alert("Upload failed", err instanceof Error ? err.message : "Please try again.");
+      Alert.alert("Couldn't update your photo", err instanceof Error ? err.message : "Please try again.");
     } finally {
       setUploading(false);
     }
@@ -79,16 +74,20 @@ export default function MembershipCardScreen() {
     const plan = sub ? (PLAN_LABEL[sub.planType] ?? sub.planType) : "Guest";
     const text = `🧘 Shakti Yoga Kendra\n\n${user.name}\n${plan} member\n\nMember ID: ${user.id}`;
     try {
-      await Clipboard.setStringAsync(text);
-      Alert.alert(
-        "Card info copied",
-        "Your membership details have been copied. You can also take a screenshot of the card to share it."
-      );
+      await Share.share({ message: text });
     } catch {
-      Alert.alert(
-        "Tip",
-        "Take a screenshot of your membership card to share it."
-      );
+      try {
+        await Clipboard.setStringAsync(text);
+        Alert.alert(
+          "Card details copied",
+          "Paste them wherever you need to share your membership.",
+        );
+      } catch {
+        Alert.alert(
+          "Couldn't share",
+          "Take a screenshot of your membership card instead.",
+        );
+      }
     }
   }, [user, sub]);
 
@@ -145,9 +144,9 @@ export default function MembershipCardScreen() {
             {/* Avatar */}
             <View style={styles.avatarContainer}>
               <Pressable onPress={uploadAvatar} style={styles.avatarPressable}>
-                {user?.avatarUrl ? (
+                {mediaUri(user?.avatarUrl) ? (
                   <Image
-                    source={{ uri: user.avatarUrl }}
+                    source={{ uri: mediaUri(user!.avatarUrl)! }}
                     style={styles.avatar}
                   />
                 ) : (
@@ -189,7 +188,7 @@ export default function MembershipCardScreen() {
                   backgroundColor={colors.white}
                 />
                 <BodyText muted style={styles.qrHint}>
-                  Scan for check-in
+                  Your member ID
                 </BodyText>
               </View>
             )}
@@ -236,7 +235,7 @@ export default function MembershipCardScreen() {
           </View>
 
           <BodyText muted style={styles.note}>
-            Show this card to your teacher for in-studio check-in.
+            Share this card with the Shakti team if they ask to confirm your membership.
           </BodyText>
         </View>
       )}
