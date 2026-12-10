@@ -3,7 +3,7 @@ import { getPlan, PLANS } from '@/lib/pricing';
 import { activatePlan, SubscriptionProviderConflictError } from '@/lib/subscription';
 import { mapDatabaseRole } from '@/lib/auth';
 import { recordEvent } from '@/lib/analytics';
-import { Role, SubscriptionStatus } from '@prisma/client';
+import { Role, SubscriptionStatus } from '@/generated/prisma/client';
 
 const FAMILY_SEATS = 1 + PLANS.family.extraSeats; // owner + extra
 

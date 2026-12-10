@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-auth';
 import { recordAudit } from '@/lib/audit';
 import { getClientIp } from '@/lib/rate-limit';
-import { CertificateStatus, Prisma } from '@prisma/client';
+import { CertificateStatus, Prisma } from '@/generated/prisma/client';
 
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
@@ -21,9 +21,9 @@ export async function GET(request: Request) {
     const where: Prisma.CertificateWhereInput = {
         ...(status && status !== 'all' ? { status: status.toUpperCase() as CertificateStatus } : {}),
         ...(q ? { OR: [
-            { title: { contains: q, mode: 'insensitive' } },
-            { user: { name: { contains: q, mode: 'insensitive' } } },
-            { user: { email: { contains: q, mode: 'insensitive' } } },
+            { title: { contains: q } },
+            { user: { name: { contains: q } } },
+            { user: { email: { contains: q } } },
         ] } : {}),
     };
 

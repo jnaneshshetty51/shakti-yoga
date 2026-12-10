@@ -10,10 +10,21 @@ import {
     getPublicKeyId,
     isRazorpayConfigured,
 } from '@/lib/razorpay';
+import { findReusableCheckout } from '@/lib/checkoutPending';
 import { activatePlan, SubscriptionProviderConflictError } from '@/lib/subscription';
 import { previewCheckoutDiscount, consumeCheckoutDiscount, markReferralConverted } from '@/lib/referral';
 import { readJson, ValidationError, handleValidationError } from '@/lib/validation';
 import { recordEvent } from '@/lib/analytics';
+import {
+    attachPromoReservation,
+    normalizeCode,
+    promoCustomerMessage,
+    quotePromoCode,
+    releasePromoHold,
+    reservePromo,
+    settlePromoForPayment,
+    type PromoQuote,
+} from '@/lib/promo';
 
 const KEYS = ['trial', ...LADDER] as const;
 
@@ -99,20 +110,56 @@ export async function POST(request: Request) {
         // Referral: ₹ wallet credit + one-time referee discount (INR only, non-trial).
         const discount = await previewCheckoutDiscount(user.id, price.currency, plan.interval, price.amount);
         const totalDiscount = round2(discount.creditApplied + discount.refereeDiscountApplied);
-        const netAmount = Math.max(0, round2(price.amount - totalDiscount));
 
-        // Fully covered by referral credit — no gateway, activate immediately.
-        if (totalDiscount > 0 && netAmount <= 0) {
+        // Promo code: quoted here on the server's own price, then held. The browser
+        // never supplies an amount, so a tampered body cannot change what is charged.
+        const requestedCode = normalizeCode(body.promoCode ?? '');
+        let promo: Extract<PromoQuote, { ok: true }> | null = null;
+        let reservationId: string | null = null;
+        if (requestedCode) {
+            const quote = await quotePromoCode({
+                code: requestedCode,
+                userId: user.id,
+                planKey: key,
+                planType: plan.dbPlanType,
+                currency: price.currency,
+                grossAmount: price.amount,
+                otherDiscountAmount: totalDiscount,
+            });
+            if (!quote.ok) {
+                return NextResponse.json({ error: quote.message, promoReason: quote.reason }, { status: 400 });
+            }
+            const held = await reservePromo(quote, user.id, key);
+            if (!held.ok) {
+                return NextResponse.json(
+                    { error: promoCustomerMessage(held.reason), promoReason: held.reason },
+                    { status: 400 },
+                );
+            }
+            promo = quote;
+            reservationId = held.reservationId;
+        }
+        const promoDiscount = promo ? round2(promo.discountMinor / 100) : 0;
+        const netAmount = Math.max(0, round2(price.amount - totalDiscount - promoDiscount));
+        const promoSnapshot = promo
+            ? { promoCampaignId: promo.campaignId, promoCode: promo.code, promoDiscountApplied: promoDiscount }
+            : {};
+
+        // Fully covered — no gateway call, activate immediately. Either the customer's
+        // own referral credit paid for it or a 100% promo code did; both are the same
+        // shape downstream: a PAID ₹0 row and a live membership.
+        if ((totalDiscount > 0 || promo) && netAmount <= 0) {
             // Atomic, all-or-nothing spend: a parallel checkout may have used the
             // same balance since previewCheckoutDiscount read it.
             const consumed = await consumeCheckoutDiscount(user.id, discount);
             if (!consumed) {
+                await releasePromoHold({ reservationId: reservationId ?? undefined });
                 return NextResponse.json(
                     { error: 'Your referral credit changed while checking out. Please refresh and try again.' },
                     { status: 409 },
                 );
             }
-            await prisma.payment.create({
+            const freePayment = await prisma.payment.create({
                 data: {
                     userId: user.id,
                     planType: plan.dbPlanType,
@@ -123,14 +170,26 @@ export async function POST(request: Request) {
                     provider: 'razorpay',
                     creditApplied: discount.creditApplied,
                     refereeDiscountApplied: discount.refereeDiscountApplied,
+                    ...promoSnapshot,
                 },
             });
+            // Settle from the hold rather than from the quote: the ledger row is then
+            // written the same way whether payment went through the gateway or not.
+            const settled = reservationId
+                ? await settlePromoForPayment({
+                    paymentId: freePayment.id,
+                    planKey: key,
+                    planType: plan.dbPlanType,
+                    reservationId,
+                })
+                : null;
             const { mappedRole } = await activatePlan(user.id, plan, { region, amount: 0, currency: price.currency });
             void markReferralConverted(user.id, plan.dbPlanType).catch(() => {});
             return NextResponse.json({
                 free: true,
                 covered: true,
                 user: { id: user.id, name: user.name, email: user.email, role: mappedRole },
+                promo: settled?.applied ? { code: settled.code, discount: settled.discountMajor } : null,
             });
         }
 
@@ -142,6 +201,10 @@ export async function POST(request: Request) {
         }
 
         const prefill = { name: user.name, email: user.email, contact: user.phone ?? '' };
+        // A promo checkout can never resume an abandoned one: that pending order was
+        // created at the undiscounted price, and the hold written just now belongs to
+        // this attempt. The old row's hold expires on its own.
+        const reusable = promo ? null : await findReusableCheckout(user.id, key, price.currency, netAmount).catch(() => null);
         const paymentBase = {
             userId: user.id,
             planType: plan.dbPlanType,
@@ -152,19 +215,48 @@ export async function POST(request: Request) {
             provider: 'razorpay',
             creditApplied: discount.creditApplied,
             refereeDiscountApplied: discount.refereeDiscountApplied,
+            ...promoSnapshot,
         };
 
-        // A referral discount only reduces this one payment, so it can't ride on an
-        // auto-renewing subscription — take the one-time order path instead (renewal
-        // is manual anyway).
-        if (totalDiscount > 0) {
-            const order = await createOrder({
-                amountMajor: netAmount,
-                currency: price.currency,
-                receipt: `sub_${user.id.slice(0, 8)}_${Date.now()}`,
-                notes: { userId: user.id, planKey: key, region },
-            });
-            await prisma.payment.create({ data: { ...paymentBase, providerOrderId: order.id } });
+        // A discount that applies to this payment only — referral credit or a promo
+        // code — can't ride on an auto-renewing subscription, which would charge full
+        // price at renewal. Take the one-time order path instead (renewal is manual).
+        if (totalDiscount > 0 || promo) {
+            if (reusable?.kind === 'order') {
+                return NextResponse.json({
+                    mode: 'order',
+                    resumed: true,
+                    orderId: reusable.orderId,
+                    amount: reusable.amount,
+                    currency: reusable.currency,
+                    keyId: getPublicKeyId(),
+                    planName: plan.name,
+                    grossAmount: price.amount,
+                    discount: {
+                        creditApplied: reusable.payment.creditApplied,
+                        refereeDiscountApplied: reusable.payment.refereeDiscountApplied,
+                    },
+                    prefill,
+                });
+            }
+            let order;
+            try {
+                order = await createOrder({
+                    amountMajor: netAmount,
+                    currency: price.currency,
+                    receipt: `sub_${user.id.slice(0, 8)}_${Date.now()}`,
+                    notes: { userId: user.id, planKey: key, region, ...(promo ? { promoCode: promo.code } : {}) },
+                });
+            } catch (err) {
+                // The gateway never took the order, so the slot goes straight back.
+                await releasePromoHold({ reservationId: reservationId ?? undefined });
+                throw err;
+            }
+            const payment = await prisma.payment.create({ data: { ...paymentBase, providerOrderId: order.id } });
+            if (reservationId) {
+                const attached = await attachPromoReservation(reservationId, payment.id);
+                if (!attached) console.warn('[promo] hold already bound to another payment', reservationId);
+            }
             return NextResponse.json({
                 mode: 'order',
                 orderId: order.id,
@@ -173,13 +265,36 @@ export async function POST(request: Request) {
                 keyId: getPublicKeyId(),
                 planName: plan.name,
                 grossAmount: price.amount,
-                discount,
+                discount: { ...discount, promoDiscount },
+                promo: promo ? { code: promo.code, discount: promoDiscount } : null,
                 prefill,
             });
         }
 
         // Prefer an auto-renewing subscription; fall back to a one-time order if
         // the Razorpay account has Subscriptions disabled.
+        if (reusable?.kind === 'subscription') {
+            return NextResponse.json({
+                mode: 'subscription',
+                resumed: true,
+                subscriptionId: reusable.subscriptionId,
+                keyId: getPublicKeyId(),
+                planName: plan.name,
+                prefill,
+            });
+        }
+        if (reusable?.kind === 'order') {
+            return NextResponse.json({
+                mode: 'order',
+                resumed: true,
+                orderId: reusable.orderId,
+                amount: reusable.amount,
+                currency: reusable.currency,
+                keyId: getPublicKeyId(),
+                planName: plan.name,
+                prefill,
+            });
+        }
         try {
             const planId = await getOrCreatePlanId(plan, region);
             const subscription = await createSubscription({ planId, notes: { userId: user.id, planKey: key, region } });

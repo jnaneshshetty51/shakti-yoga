@@ -1,38 +1,14 @@
-import {
-    S3Client,
-    PutObjectCommand,
-    GetObjectCommand,
-    DeleteObjectCommand,
-    HeadBucketCommand,
-    CreateBucketCommand,
-    DeleteBucketPolicyCommand,
-} from "@aws-sdk/client-s3";
-import { Readable } from "node:stream";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 
-// Internal endpoint the server talks S3 to (localhost inside the box).
-const MINIO_ENDPOINT = process.env.MINIO_ENDPOINT || "http://localhost:9000";
-const MINIO_ACCESS_KEY = process.env.MINIO_ACCESS_KEY;
-const MINIO_SECRET_KEY = process.env.MINIO_SECRET_KEY;
-
-// The "minioadmin"/"minioadmin" fallback below is a well-known credential
-// pair — fine for a local dev bucket, never acceptable in production. Fail
-// closed rather than silently serving the object store behind a public
-// default password.
-if (process.env.NODE_ENV === "production" && (!MINIO_ACCESS_KEY || !MINIO_SECRET_KEY)) {
-    throw new Error("MINIO_ACCESS_KEY and MINIO_SECRET_KEY must be set in production.");
+// Media lives in the R2 bucket bound as MEDIA (wrangler.jsonc). The bucket is
+// private: objects are served only through /api/media.
+function bucket() {
+    return getCloudflareContext().env.MEDIA;
 }
 
-const s3Client = new S3Client({
-    region: "us-east-1",
-    endpoint: MINIO_ENDPOINT,
-    credentials: {
-        accessKeyId: MINIO_ACCESS_KEY || "minioadmin",
-        secretAccessKey: MINIO_SECRET_KEY || "minioadmin",
-    },
-    forcePathStyle: true, // MinIO
-});
-
-const BUCKET_NAME = process.env.MINIO_BUCKET || "shakti-yoga-assets";
+// Legacy URLs stored before the move to R2 embed the old MinIO bucket name;
+// toStorageKey() strips it.
+const BUCKET_NAME = "shakti-yoga-assets";
 
 /**
  * Object-key prefixes the app is allowed to read/write. Every one of these
@@ -48,33 +24,6 @@ const BUCKET_NAME = process.env.MINIO_BUCKET || "shakti-yoga-assets";
  */
 export const MEDIA_PREFIXES = ["avatars", "staff", "blog", "stories", "content", "content-audio", "practices", "challenges", "community", "therapy"] as const;
 const KEY_RE = new RegExp(`^(${MEDIA_PREFIXES.join("|")})/[A-Za-z0-9][A-Za-z0-9._-]{0,200}$`);
-
-let bucketReady: Promise<void> | null = null;
-
-/** Create the bucket on first use and make sure it has NO anonymous-read policy
- *  (an earlier version set one). Objects are served only through /api/media,
- *  which fetches them with signed SDK credentials. Cached per process. */
-async function ensureBucket(): Promise<void> {
-    if (bucketReady) return bucketReady;
-    bucketReady = (async () => {
-        try {
-            await s3Client.send(new HeadBucketCommand({ Bucket: BUCKET_NAME }));
-        } catch {
-            try {
-                await s3Client.send(new CreateBucketCommand({ Bucket: BUCKET_NAME }));
-            } catch (err) {
-                const name = (err as { name?: string })?.name;
-                if (name !== "BucketAlreadyOwnedByYou" && name !== "BucketAlreadyExists") throw err;
-            }
-        }
-        // Revoke any public-read bucket policy left by an older deploy.
-        await s3Client.send(new DeleteBucketPolicyCommand({ Bucket: BUCKET_NAME })).catch(() => { });
-    })().catch((e) => {
-        bucketReady = null;
-        throw e;
-    });
-    return bucketReady;
-}
 
 const ALLOWED_CONTENT_TYPES = new Set([
     "image/jpeg",
@@ -109,12 +58,22 @@ export function mediaSrc(key: string): string {
     return `/api/media/${key}`;
 }
 
+type R2Range = { offset: number; length?: number } | { suffix: number };
+
+/** Parse a single "bytes=a-b" / "bytes=a-" / "bytes=-n" Range header for R2. */
+function r2Range(range: string | null | undefined): R2Range | undefined {
+    const m = range?.match(/^bytes=(\d*)-(\d*)$/);
+    if (!m || (!m[1] && !m[2])) return undefined;
+    if (!m[1]) return { suffix: Number(m[2]) };
+    const offset = Number(m[1]);
+    return m[2] ? { offset, length: Number(m[2]) - offset + 1 } : { offset };
+}
+
 /**
- * Fetch an object's stream + metadata (SigV4-signed request to MinIO).
- * Pass `range` (e.g. "bytes=0-1023", straight from the incoming request's
- * Range header) to fetch a byte range instead of the whole object — needed
- * for video seeking/streaming. When a range was honored, `contentRange` and
- * `partial: true` are set so the caller can respond 206 instead of 200.
+ * Fetch an object's stream + metadata from R2. Pass `range` (the incoming
+ * request's Range header) to fetch a byte range instead — needed for video
+ * seeking. When a range was honored, `contentRange` and `partial: true` are
+ * set so the caller can respond 206 instead of 200.
  */
 export async function getObjectStream(key: string, range?: string | null): Promise<{
     body: ReadableStream | null;
@@ -123,17 +82,22 @@ export async function getObjectStream(key: string, range?: string | null): Promi
     contentRange?: string;
     partial: boolean;
 }> {
-    const res = await s3Client.send(
-        new GetObjectCommand({ Bucket: BUCKET_NAME, Key: key, ...(range ? { Range: range } : {}) }),
-    );
-    const node = res.Body as Readable | undefined;
+    const requested = r2Range(range);
+    const obj = await bucket().get(key, requested ? { range: requested } : undefined);
+    if (!obj) return { body: null, partial: false };
+    const r = obj.range as { offset?: number; length?: number; suffix?: number } | undefined;
+    if (!requested || !r) {
+        return { body: obj.body, contentType: obj.httpMetadata?.contentType, contentLength: obj.size, partial: false };
+    }
+    const start = r.suffix != null ? Math.max(0, obj.size - r.suffix) : (r.offset ?? 0);
+    const length = r.suffix != null ? obj.size - start : (r.length ?? obj.size - start);
+    const end = Math.min(obj.size, start + length) - 1;
     return {
-        // In the Node runtime the SDK gives a Node Readable; convert to a web stream.
-        body: node ? (Readable.toWeb(node) as unknown as ReadableStream) : null,
-        contentType: res.ContentType,
-        contentLength: typeof res.ContentLength === "number" ? res.ContentLength : undefined,
-        contentRange: res.ContentRange,
-        partial: !!res.ContentRange,
+        body: obj.body,
+        contentType: obj.httpMetadata?.contentType,
+        contentLength: end - start + 1,
+        contentRange: `bytes ${start}-${end}/${obj.size}`,
+        partial: true,
     };
 }
 
@@ -158,21 +122,17 @@ export async function uploadFile(
     }
 
     try {
-        await ensureBucket();
-        const buffer = Buffer.isBuffer(file) ? file : Buffer.from(await file.arrayBuffer());
-        await s3Client.send(
-            new PutObjectCommand({
-                Bucket: BUCKET_NAME,
-                Key: key,
-                Body: buffer,
-                ContentType: opts.contentType,
-                ContentDisposition: "inline",
-                CacheControl: "public, max-age=31536000, immutable",
-            }),
-        );
+        const data = file instanceof Uint8Array ? file : await file.arrayBuffer();
+        await bucket().put(key, data, {
+            httpMetadata: {
+                contentType: opts.contentType,
+                contentDisposition: "inline",
+                cacheControl: "public, max-age=31536000, immutable",
+            },
+        });
         return key;
     } catch (error) {
-        console.error("Error uploading file to MinIO:", error);
+        console.error("Error uploading file to R2:", error);
         throw new Error("Failed to upload file");
     }
 }
@@ -181,9 +141,9 @@ export async function deleteFile(keyOrUrl: string): Promise<void> {
     const key = toStorageKey(keyOrUrl);
     if (!key) return;
     try {
-        await s3Client.send(new DeleteObjectCommand({ Bucket: BUCKET_NAME, Key: key }));
+        await bucket().delete(key);
     } catch (error) {
-        console.error("Error deleting file from MinIO:", error);
+        console.error("Error deleting file from R2:", error);
     }
 }
 

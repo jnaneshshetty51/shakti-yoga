@@ -44,12 +44,14 @@ export default function TherapyBookingPage() {
     });
     const [pickDate, setPickDate] = useState(istDateKey(dates[1]));
     const [slots, setSlots] = useState<string[]>([]);
+    const [slotsSource, setSlotsSource] = useState<"availability" | "default">("availability");
     const [slotsLoading, setSlotsLoading] = useState(false);
     const [pickSlot, setPickSlot] = useState<string | null>(null);
 
     const [reschedulingSession, setReschedulingSession] = useState<Session | null>(null);
     const [rescheduleDate, setRescheduleDate] = useState(istDateKey(dates[1]));
     const [rescheduleSlots, setRescheduleSlots] = useState<string[]>([]);
+    const [rescheduleSlotsSource, setRescheduleSlotsSource] = useState<"availability" | "default">("availability");
     const [rescheduleSlotsLoading, setRescheduleSlotsLoading] = useState(false);
     const [reschedulePickSlot, setReschedulePickSlot] = useState<string | null>(null);
 
@@ -63,7 +65,7 @@ export default function TherapyBookingPage() {
             setSessionsError(null);
         } catch (err) {
             console.error(err);
-            setSessionsError("Could not load your sessions.");
+            setSessionsError("Couldn't load your sessions. Reload the page to try again.");
         } finally {
             setLoading(false);
         }
@@ -74,10 +76,15 @@ export default function TherapyBookingPage() {
     useEffect(() => {
         let cancelled = false;
         setSlotsLoading(true);
+        setSlotsSource("availability");
         setPickSlot(null);
         fetch(`/api/therapy/slots?date=${pickDate}`)
             .then((r) => r.json())
-            .then((d) => { if (!cancelled) setSlots(d.slots ?? []); })
+            .then((d) => {
+                if (cancelled) return;
+                setSlots(d.slots ?? []);
+                setSlotsSource(d.source === "default" ? "default" : "availability");
+            })
             .finally(() => { if (!cancelled) setSlotsLoading(false); });
         return () => { cancelled = true; };
     }, [pickDate]);
@@ -86,10 +93,15 @@ export default function TherapyBookingPage() {
         if (!reschedulingSession) return;
         let cancelled = false;
         setRescheduleSlotsLoading(true);
+        setRescheduleSlotsSource("availability");
         setReschedulePickSlot(null);
         fetch(`/api/therapy/slots?date=${rescheduleDate}`)
             .then((r) => r.json())
-            .then((d) => { if (!cancelled) setRescheduleSlots(d.slots ?? []); })
+            .then((d) => {
+                if (cancelled) return;
+                setRescheduleSlots(d.slots ?? []);
+                setRescheduleSlotsSource(d.source === "default" ? "default" : "availability");
+            })
             .finally(() => { if (!cancelled) setRescheduleSlotsLoading(false); });
         return () => { cancelled = true; };
     }, [rescheduleDate, reschedulingSession]);
@@ -221,6 +233,11 @@ export default function TherapyBookingPage() {
                                 </button>
                             ))}
                         </div>
+                    )}
+                    {!slotsLoading && slots.length > 0 && slotsSource === "default" && (
+                        <p className="text-xs text-gray-400 mt-2">
+                            These are our usual session times. A member of the Shakti team confirms your slot by email.
+                        </p>
                     )}
                     <button
                         onClick={book}
@@ -358,6 +375,11 @@ export default function TherapyBookingPage() {
                                     </button>
                                 ))}
                             </div>
+                        )}
+                        {!rescheduleSlotsLoading && rescheduleSlots.length > 0 && rescheduleSlotsSource === "default" && (
+                            <p className="text-xs text-gray-400 -mt-4 mb-4">
+                                Usual session times — the Shakti team confirms the new slot.
+                            </p>
                         )}
 
                         <div className="flex items-center justify-end gap-3 pt-2 border-t border-gray-100">

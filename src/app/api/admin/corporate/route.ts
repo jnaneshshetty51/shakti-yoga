@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { auditAs } from '@/lib/audit';
 import { prisma } from '@/lib/prisma';
-import { CorporateLeadStatus, Prisma } from '@prisma/client';
+import { CorporateLeadStatus, Prisma } from '@/generated/prisma/client';
 
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
@@ -29,10 +29,10 @@ export async function GET(request: Request) {
             ...(q
                 ? {
                       OR: [
-                          { companyName: { contains: q, mode: 'insensitive' } },
-                          { contactName: { contains: q, mode: 'insensitive' } },
-                          { contactEmail: { contains: q, mode: 'insensitive' } },
-                          { contactPhone: { contains: q, mode: 'insensitive' } },
+                          { companyName: { contains: q } },
+                          { contactName: { contains: q } },
+                          { contactEmail: { contains: q } },
+                          { contactPhone: { contains: q } },
                       ],
                   }
                 : {}),
@@ -104,8 +104,8 @@ export async function POST(request: Request) {
                 where: {
                     status: { notIn: [CorporateLeadStatus.COMPLETED, CorporateLeadStatus.LOST] },
                     OR: [
-                        { contactEmail: { equals: contactEmail, mode: 'insensitive' } },
-                        { companyName: { equals: companyName, mode: 'insensitive' } },
+                        { contactEmail: { equals: contactEmail } },
+                        { companyName: { equals: companyName } },
                     ],
                 },
                 select: { id: true, companyName: true, contactEmail: true, status: true },

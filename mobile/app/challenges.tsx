@@ -172,7 +172,7 @@ export default function ChallengesScreen() {
 
                   {joined ? renderProgressRing(item.progress, item.goalTarget) : (
                     <Badge tone={item.completed ? "success" : "neutral"}>
-                      {item.completed ? "Done" : `${item.daysLeft}d left`}
+                      {item.completed ? "Done" : item.daysLeft === 0 ? "Ends today" : `${item.daysLeft}d left`}
                     </Badge>
                   )}
                 </View>

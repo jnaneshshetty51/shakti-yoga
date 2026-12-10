@@ -6,7 +6,8 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { Ionicons } from "@expo/vector-icons";
 import { Screen, Heading, BodyText, Card, Button, Badge, LoadingView, EmptyState } from "@/components/ui";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { api, ApiError, API_URL } from "@/lib/api";
+import { api, ApiError, SITE_URL } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 import { useResource } from "@/lib/useResource";
 import { mediaUri } from "@/lib/media";
 import { runCta, ctaLabel } from "@/lib/contentCta";
@@ -167,6 +168,7 @@ function ContentImages({ item }: { item: FeedItem }) {
 
 /** Free-preview card for gated content the caller doesn't have access to — mirrors the website's /content/:id acquisition card. */
 function LockedPreview({ preview }: { preview: Extract<ContentDetailResponse, { locked: true }>["preview"] }) {
+  const { user } = useAuth();
   const thumb = mediaUri(preview.imageUrl);
   return (
     <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
@@ -180,8 +182,8 @@ function LockedPreview({ preview }: { preview: Extract<ContentDetailResponse, { 
         <BodyText muted style={{ textAlign: "center", marginBottom: spacing.md }}>
           This is available to Shakti members.
         </BodyText>
-        <Link href="/subscribe" asChild>
-          <Button>See membership plans</Button>
+        <Link href={user ? "/subscribe" : "/(auth)/login"} asChild>
+          <Button>{user ? "See membership plans" : "Log in"}</Button>
         </Link>
       </Card>
     </ScrollView>
@@ -189,15 +191,16 @@ function LockedPreview({ preview }: { preview: Extract<ContentDetailResponse, { 
 }
 
 export default function ContentDetailScreen() {
+  const { user } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, loading, error } = useResource(
+  const { data, loading, error, reload } = useResource(
     () => api.get<ContentDetailResponse>(`/api/content/${id}`),
     [id],
   );
 
   useEffect(() => {
-    api.post(`/api/content/${id}/view`).catch(() => {});
-  }, [id]);
+    if (user && id) api.post(`/api/content/${id}/view`).catch(() => {});
+  }, [id, user?.id]);
 
   const item = data && !data.locked ? data.item : null;
 
@@ -206,8 +209,10 @@ export default function ContentDetailScreen() {
       <ScreenHeader title={item ? KIND_TITLE[item.kind] : "Content"} />
       {loading ? (
         <LoadingView />
-      ) : error || !data ? (
-        <EmptyState title="Not found" subtitle={error ?? undefined} />
+      ) : error ? (
+        <EmptyState title="Couldn't open this" subtitle={error} onRetry={reload} />
+      ) : !data ? (
+        <EmptyState title="This isn't available any more" subtitle="It may have been unpublished." onRetry={reload} />
       ) : data.locked ? (
         <LockedPreview preview={data.preview} />
       ) : (
@@ -259,9 +264,9 @@ export default function ContentDetailScreen() {
                 <Button
                   variant="outline"
                   style={{ marginTop: spacing.lg }}
-                  onPress={() => WebBrowser.openBrowserAsync(`${API_URL}/blog/${item!.slug}`)}
+                  onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/blog/${item!.slug}`)}
                 >
-                  Read on shaktiyoga.in
+                  Read on {new URL(SITE_URL).hostname}
                 </Button>
               )}
             </View>
@@ -275,12 +280,16 @@ export default function ContentDetailScreen() {
           )}
 
           {item!.cta.type !== "none" && (
-            <Button variant="secondary" style={{ marginTop: spacing.lg }} onPress={() => runCta(item!.cta)}>
+            <Button variant="secondary" style={{ marginTop: spacing.lg }} onPress={() => runCta(item!.cta, Boolean(user))}>
               {ctaLabel(item!.cta)}
             </Button>
           )}
 
-          <Interactions item={item!} contentId={String(id)} />
+          {user ? <Interactions item={item!} contentId={String(id)} /> : (
+            <Link href="/(auth)/login" asChild>
+              <Button variant="outline" style={{ marginTop: spacing.lg }}>Log in to save or comment</Button>
+            </Link>
+          )}
         </ScrollView>
       )}
     </Screen>
@@ -332,7 +341,7 @@ function Interactions({ item, contentId }: { item: FeedItem; contentId: string }
           <Ionicons name={saved ? "bookmark" : "bookmark-outline"} size={20} color={saved ? colors.primary : colors.muted} />
         </Pressable>
         <Pressable
-          onPress={() => Share.share({ message: `${item.title} — shaktiyoga.in`, url: `${API_URL}/content/${contentId}` })}
+          onPress={() => Share.share({ message: `${item.title}\n${SITE_URL}/content/${encodeURIComponent(contentId)}` })}
           style={styles.action}
           accessibilityRole="button"
           accessibilityLabel="Share"

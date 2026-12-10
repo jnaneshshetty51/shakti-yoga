@@ -1,4 +1,5 @@
 import { prisma } from '../src/lib/prisma';
+import { withScriptDb } from './lib/db';
 import { PLANS, priceFor } from '../src/lib/pricing';
 import { activatePlan, syncSubscriptionState } from '../src/lib/subscription';
 import {
@@ -10,7 +11,7 @@ import {
 } from '../src/lib/sessionCredits';
 import { canJoinGroupClass } from '../src/lib/class-access';
 import { resolveMeetingLink } from '../src/lib/class-schedule';
-import { AttendanceStatus, Role } from '@prisma/client';
+import { AttendanceStatus, Role } from '../src/generated/prisma/client';
 
 async function main() {
     console.log('================================================================');
@@ -63,8 +64,10 @@ async function main() {
     if (!trialUser?.trialStartedAt) throw new Error('trialStartedAt was not set on trial activation');
     if (trialUser.role !== 'TRIAL') throw new Error(`Expected role TRIAL, got ${trialUser.role}`);
     if (trialUser.subscription?.status !== 'TRIAL') throw new Error('Subscription status should be TRIAL');
-    if (trialUser.credits !== 1) throw new Error('Trial user should get 1 consultation credit');
-    console.log(`✓ Free trial activated: role=${trialUser.role}, trialStartedAt=${trialUser.trialStartedAt.toISOString()}, credits=${trialUser.credits}`);
+    if (trialUser.credits !== student.credits) throw new Error('The group-class trial should leave consultation credits unchanged');
+    const trialBalance = await getSessionBalance(student.id);
+    if (trialBalance?.remaining !== 1) throw new Error('Trial user should get one group-class session');
+    console.log(`✓ Free trial activated with one group-class session and unchanged consultation credits`);
 
     // Verify class access during trial
     const trialAccess = await canJoinGroupClass(student.id);
@@ -160,7 +163,14 @@ async function main() {
 
     // 8. Teacher Attendance Verification (Consumes exactly 1 session)
     console.log('\n7. Testing Teacher Attendance Verification...');
-    await applyAttendance(classInstance.id, [{ userId: student.id, status: 'PRESENT' }], teacher.id);
+    const presentDecision = [{ userId: student.id, status: 'PRESENT' as const }];
+    const confirmations = await Promise.all([
+        applyAttendance(classInstance.id, presentDecision, teacher.id),
+        applyAttendance(classInstance.id, presentDecision, teacher.id),
+    ]);
+    if (confirmations.reduce((total, result) => total + result.confirmed, 0) !== 1) {
+        throw new Error('Concurrent confirmations should apply the attendance decision once');
+    }
 
     const balanceAfterPresent = await getSessionBalance(student.id);
     if (balanceAfterPresent?.used !== 1 || balanceAfterPresent.remaining !== 19) {
@@ -173,8 +183,8 @@ async function main() {
     // Flip to ABSENT (should reverse +1 credit back):
     await applyAttendance(classInstance.id, [{ userId: student.id, status: 'ABSENT' }], teacher.id);
     const balanceAfterAbsent = await getSessionBalance(student.id);
-    if (balanceAfterAbsent?.remaining !== 20) {
-        throw new Error(`Correction to ABSENT should restore credit. Got remaining=${balanceAfterAbsent?.remaining}`);
+    if (balanceAfterAbsent?.remaining !== 20 || balanceAfterAbsent.used !== 0 || balanceAfterAbsent.granted !== 20) {
+        throw new Error('Correction to ABSENT should restore the credit and reset usage without changing the grant');
     }
     console.log(`✓ Corrected to ABSENT. Credit restored: remaining=${balanceAfterAbsent.remaining}/20`);
 
@@ -289,9 +299,8 @@ async function main() {
     console.log('\n🎉 EVERY SINGLE STEP IN THE EVERYDAY YOGA REVENUE FLOW PASSED 100%!');
 }
 
-main()
+withScriptDb(main)
     .catch((err) => {
         console.error('Test failed:', err);
         process.exit(1);
-    })
-    .finally(() => prisma.$disconnect());
+    });

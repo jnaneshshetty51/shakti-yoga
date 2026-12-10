@@ -130,7 +130,7 @@ export default function TherapyIntakeScreen() {
       await api.post("/api/therapy/intake", payload());
       return true;
     } catch (err) {
-      setSaveError(err instanceof ApiError ? err.message : "Could not save your answers");
+      setSaveError(err instanceof ApiError ? err.message : "Couldn't save your answers.");
       return false;
     } finally {
       setSaving(false);
@@ -151,7 +151,7 @@ export default function TherapyIntakeScreen() {
       setEditing(false);
       await reload();
     } catch (err) {
-      setSaveError(err instanceof ApiError ? err.message : "Could not submit your assessment");
+      setSaveError(err instanceof ApiError ? err.message : "Couldn't submit your assessment.");
     } finally {
       setSaving(false);
     }
@@ -190,7 +190,7 @@ export default function TherapyIntakeScreen() {
                 Book Your Free Consultation
               </Button>
               <BodyText muted style={{ fontSize: 12, marginTop: spacing.sm }}>
-                To start your plan, open shaktiyoga.in on the web to complete payment.
+                When you&rsquo;re ready, pick a membership in the app to start your plan.
               </BodyText>
             </Card>
           ) : (
@@ -226,7 +226,7 @@ export default function TherapyIntakeScreen() {
               <>
                 <Field label="Full name" value={form.fullName} onChangeText={(v) => set("fullName", v)} />
                 <Field label="Age" value={form.age} onChangeText={(v) => set("age", v)} keyboardType="number-pad" />
-                <Field label="Gender" value={form.gender} onChangeText={(v) => set("gender", v)} placeholder="Female / Male / Non-binary / Prefer not to say" />
+                <Field label="Gender" value={form.gender} onChangeText={(v) => set("gender", v)} placeholder="Optional" />
                 <Field label="Height (cm)" value={form.heightCm} onChangeText={(v) => set("heightCm", v)} keyboardType="number-pad" />
                 <Field label="Weight (kg)" value={form.weightKg} onChangeText={(v) => set("weightKg", v)} keyboardType="number-pad" />
                 {bmi && <BodyText muted style={{ fontSize: 12 }}>Approximate BMI: {bmi}</BodyText>}

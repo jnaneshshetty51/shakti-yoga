@@ -8,6 +8,7 @@ import {
   RefreshControl,
   Image,
   Alert,
+  Platform,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -15,6 +16,7 @@ import { Screen, BodyText, Heading, Card, LoadingView, EmptyState, Badge } from 
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { FeedCard } from "@/components/FeedCard";
 import { usePlayer } from "@/context/PlayerContext";
+import { categoryLabel } from "@/lib/practice";
 import {
   listOfflineItems,
   deleteOfflineItem,
@@ -142,7 +144,7 @@ export default function SavedScreen() {
           </BodyText>
         </Pressable>
 
-        <Pressable
+        {Platform.OS !== "web" && <Pressable
           onPress={() => setActiveTab("offline")}
           style={[styles.segmentBtn, activeTab === "offline" && styles.segmentBtnActive]}
         >
@@ -154,17 +156,19 @@ export default function SavedScreen() {
           <BodyText style={[styles.segmentText, activeTab === "offline" && styles.segmentTextActive]}>
             Offline Downloads
           </BodyText>
-        </Pressable>
+        </Pressable>}
       </View>
 
       {/* Bookmarks Tab Content */}
       {activeTab === "bookmarks" && (
         <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.chipRow}>
             {FILTERS.map((f) => (
               <Pressable
                 key={f.value}
                 onPress={() => setType(f.value)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: type === f.value }}
                 style={[styles.chip, type === f.value && styles.chipOn]}
               >
                 <BodyText style={{ color: type === f.value ? colors.white : colors.muted, fontSize: 13 }}>
@@ -181,7 +185,7 @@ export default function SavedScreen() {
           ) : items.length === 0 ? (
             <EmptyState
               title="Nothing saved yet"
-              subtitle="Tap the bookmark on anything in Explore or Practices to keep it here."
+              subtitle="Open a post in Explore and tap its bookmark to keep it here."
             />
           ) : (
             <FlatList
@@ -208,7 +212,7 @@ export default function SavedScreen() {
           {/* Storage Size Card */}
           <View style={styles.storageCard}>
             <View style={{ flex: 1 }}>
-              <BodyText style={{ fontWeight: "700", fontSize: 14 }}>Offline Yoga Cache</BodyText>
+              <BodyText style={{ fontWeight: "700", fontSize: 14 }}>Available offline</BodyText>
               <BodyText muted style={{ fontSize: 12 }}>
                 {offlineItems.length} practice{offlineItems.length !== 1 ? "s" : ""} saved ({formatBytes(totalOfflineBytes)})
               </BodyText>
@@ -254,7 +258,7 @@ export default function SavedScreen() {
                       <BodyText style={{ fontWeight: "700", fontSize: 14 }}>{item.title}</BodyText>
                       <View style={styles.downloadMetaRow}>
                         {item.category ? (
-                          <Badge tone="neutral">{item.category}</Badge>
+                          <Badge tone="neutral">{categoryLabel(item.category)}</Badge>
                         ) : null}
                         <BodyText muted style={{ fontSize: 11 }}>
                           {formatBytes(item.fileSizeBytes)}

@@ -1,4 +1,5 @@
 import { prisma } from '../src/lib/prisma';
+import { withScriptDb } from './lib/db';
 import { PLANS } from '../src/lib/pricing';
 import { activatePlan, syncSubscriptionState } from '../src/lib/subscription';
 import {
@@ -8,7 +9,7 @@ import {
     decideIntake,
     applicantFacingStatus,
 } from '../src/lib/therapy-intake';
-import { Role, TherapyIntakeStatus } from '@prisma/client';
+import { Role, TherapyIntakeStatus } from '../src/generated/prisma/client';
 
 async function main() {
     console.log('================================================================');
@@ -200,9 +201,8 @@ async function main() {
     console.log('\n🎉 ALL YOGA THERAPY BUSINESS FLOW STEPS VERIFIED!');
 }
 
-main()
+withScriptDb(main)
     .catch((err) => {
         console.error('Test failed:', err);
         process.exit(1);
-    })
-    .finally(() => prisma.$disconnect());
+    });

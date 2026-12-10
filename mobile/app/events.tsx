@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Screen, Heading, BodyText, Card, Badge, LoadingView, EmptyState } from "@/components/ui";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { api } from "@/lib/api";
+import { formatPrice } from "@/lib/format";
 import { useResource } from "@/lib/useResource";
 import { colors, spacing, radius, shadows } from "@/theme";
 
@@ -18,6 +19,7 @@ interface Retreat {
   endDate: string;
   price: number | null;
   currency: string;
+  converted?: { amount: number; currency: "INR" | "USD" } | null;
 }
 
 const KIND_LABEL: Record<Kind, string> = { RETREAT: "Retreat", WORKSHOP: "Workshop", EVENT: "Event" };
@@ -181,8 +183,8 @@ function EventCard({ event, isPast }: { event: Retreat; isPast?: boolean }) {
           {event.price != null && (
             <View style={[styles.priceBadge, { borderColor: kindColor + "40", backgroundColor: kindColor + "0D" }]}>
               <BodyText style={[styles.priceText, { color: kindColor }]}>
-                {event.currency === "USD" ? "$" : "₹"}
-                {event.price.toLocaleString("en-IN")}
+                {formatPrice(event.price, event.currency)}
+                {event.converted ? ` ≈ ${formatPrice(event.converted.amount, event.converted.currency)}` : ""}
               </BodyText>
             </View>
           )}

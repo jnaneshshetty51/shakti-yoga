@@ -11,9 +11,26 @@ interface PaymentRow {
     currency: string;
     status: string;
     planType: string;
+    planKey: string | null;
     provider: string;
     providerPaymentId: string | null;
     createdAt: string;
+    promoCode: string | null;
+    promoDiscountApplied: number;
+    creditApplied: number;
+    refereeDiscountApplied: number;
+}
+
+/** What this order was quoted at, rebuilt from the Payment row's own recorded
+ *  discounts — the same numbers the invoice prints, and never a campaign lookup. */
+function discountLines(p: PaymentRow) {
+    const lines = [
+        p.promoDiscountApplied > 0 ? { label: `Promo ${p.promoCode ?? "code"}`, amount: p.promoDiscountApplied } : null,
+        p.creditApplied > 0 ? { label: "Referral credit", amount: p.creditApplied } : null,
+        p.refereeDiscountApplied > 0 ? { label: "Referral discount", amount: p.refereeDiscountApplied } : null,
+    ].filter((l): l is { label: string; amount: number } => l !== null);
+    const total = lines.reduce((sum, l) => sum + l.amount, 0);
+    return { lines, gross: Math.round((p.amount + total) * 100) / 100 };
 }
 
 interface Subscription {
@@ -312,7 +329,20 @@ export default function BillingPage() {
                                     <tr key={p.id} className="text-gray-600">
                                         <td className="px-4 py-3">{new Date(p.createdAt).toLocaleDateString()}</td>
                                         <td className="px-4 py-3">{PLAN_LABEL[p.planType] || p.planType}</td>
-                                        <td className="px-4 py-3">{formatPrice(p.amount, p.currency)}</td>
+                                        <td className="px-4 py-3">
+                                            {(() => {
+                                                const d = discountLines(p);
+                                                return d.lines.length ? (
+                                                    <div>
+                                                        <div>{formatPrice(p.amount, p.currency)}</div>
+                                                        <div className="text-[11px] text-gray-400">
+                                                            <span className="line-through">{formatPrice(d.gross, p.currency)}</span>
+                                                            {" "}&middot; {d.lines.map((l) => l.label).join(", ")}
+                                                        </div>
+                                                    </div>
+                                                ) : formatPrice(p.amount, p.currency);
+                                            })()}
+                                        </td>
                                         <td className="px-4 py-3"><Badge tone={statusTone(p.status)}>{p.status}</Badge></td>
                                         <td className="px-4 py-3 font-mono text-xs text-gray-400">
                                             {p.status === "PAID" ? (

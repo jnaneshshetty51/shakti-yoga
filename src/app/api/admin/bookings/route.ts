@@ -5,7 +5,7 @@ import { recordAudit } from '@/lib/audit';
 import { getClientIp } from '@/lib/rate-limit';
 import { cancelBooking, bookingInstant } from '@/lib/booking';
 import { sendPush } from '@/lib/push';
-import { BookingStatus, BookingType, Prisma } from '@prisma/client';
+import { BookingStatus, BookingType, Prisma } from '@/generated/prisma/client';
 
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
@@ -40,10 +40,10 @@ export async function GET(request: Request) {
             ...(q
                 ? {
                       OR: [
-                          { user: { name: { contains: q, mode: 'insensitive' } } },
-                          { user: { email: { contains: q, mode: 'insensitive' } } },
-                          { teacher: { name: { contains: q, mode: 'insensitive' } } },
-                          { notes: { contains: q, mode: 'insensitive' } },
+                          { user: { name: { contains: q } } },
+                          { user: { email: { contains: q } } },
+                          { teacher: { name: { contains: q } } },
+                          { notes: { contains: q } },
                       ],
                   }
                 : {}),
@@ -112,14 +112,21 @@ export async function POST(request: Request) {
         if (!teacher) return NextResponse.json({ error: 'Pick a teacher.' }, { status: 400 });
         if (!when) return NextResponse.json({ error: 'Pick a valid date and time.' }, { status: 400 });
 
+        const charged = chargeCredit && type === BookingType.THERAPY_SESSION;
         const booking = await prisma.$transaction(async (tx) => {
-            if (chargeCredit && type === BookingType.THERAPY_SESSION) {
+            if (charged) {
                 const debit = await tx.user.updateMany({ where: { id: user.id, credits: { gt: 0 } }, data: { credits: { decrement: 1 } } });
                 if (debit.count === 0) throw new Error('Member has no 1:1 credits — untick "charge a credit" or top up first.');
             }
-            return tx.booking.create({
-                data: { userId: user.id, teacherId, type, status: BookingStatus.CONFIRMED, date: when, notes: body.notes ? String(body.notes).slice(0, 1000) : null },
-            });
+            try {
+                return await tx.booking.create({
+                    data: { userId: user.id, teacherId, type, status: BookingStatus.CONFIRMED, date: when, notes: body.notes ? String(body.notes).slice(0, 1000) : null },
+                });
+            } catch (e) {
+                // D1 has no rollback: hand the credit back if the create failed.
+                if (charged) await tx.user.update({ where: { id: user.id }, data: { credits: { increment: 1 } } });
+                throw e;
+            }
         });
 
         await recordAudit({

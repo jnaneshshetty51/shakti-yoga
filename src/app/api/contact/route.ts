@@ -5,7 +5,7 @@ import { sendSubmitterConfirmation } from '@/lib/form-notify';
 import { readJson, str, optStr, email as emailField, ValidationError, handleValidationError } from '@/lib/validation';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { getCampaignFromRequest } from '@/lib/attribution';
-import { LeadStatus } from '@prisma/client';
+import { LeadStatus } from '@/generated/prisma/client';
 
 function escapeHtml(s: string) {
     return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -35,7 +35,7 @@ async function captureAsLead(params: { name: string; email: string; subject: str
     try {
         const existing = await prisma.lead.findFirst({
             where: {
-                email: { equals: params.email, mode: 'insensitive' },
+                email: { equals: params.email },
                 status: { notIn: [LeadStatus.CONVERTED, LeadStatus.LOST] },
             },
             orderBy: { createdAt: 'desc' },

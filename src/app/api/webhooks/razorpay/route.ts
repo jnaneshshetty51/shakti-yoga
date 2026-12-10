@@ -11,7 +11,8 @@ import { markLeadConverted } from '@/lib/leads';
 import { sendEmail, emailLayout } from '@/lib/email';
 import { sendPush } from '@/lib/push';
 import { pushTemplates } from '@/lib/push-templates';
-import { Prisma, type PlanType } from '@prisma/client';
+import { Prisma, type PlanType } from '@/generated/prisma/client';
+import { releasePromoHoldsForPayments } from '@/lib/promo';
 
 function planFrom(planKey: string | null, planType: PlanType | null) {
     if (planKey) return getPlan(planKey);
@@ -28,8 +29,12 @@ export async function POST(request: Request) {
     const signature = request.headers.get('x-razorpay-signature') || '';
 
     if (!process.env.RAZORPAY_WEBHOOK_SECRET) {
-        console.warn('[razorpay webhook] RAZORPAY_WEBHOOK_SECRET unset — ignoring event');
-        return NextResponse.json({ ignored: true });
+        // Answering 200 here told Razorpay the event was delivered, so nothing
+        // retried once the secret was finally configured — every payment in that
+        // window silently lost its server-side confirmation. 503 keeps the events
+        // queued for retry instead.
+        console.error('[razorpay webhook] RAZORPAY_WEBHOOK_SECRET is not configured — cannot verify this event');
+        return NextResponse.json({ error: 'webhook secret not configured' }, { status: 503 });
     }
 
     let valid = false;
@@ -73,6 +78,9 @@ export async function POST(request: Request) {
                     paymentRecord: pending,
                     razorpayPaymentId: payEntity.id,
                     recurring: false,
+                    // Razorpay's server-to-server call, not the customer's browser:
+                    // no session cookie belongs to this response.
+                    skipCookie: true,
                 });
                 if (!result.ok) {
                     console.error('[razorpay webhook] order payment reconciliation failed', result.error);
@@ -142,19 +150,54 @@ export async function POST(request: Request) {
                     if (existing) {
                         return NextResponse.json({ ok: true, note: 'duplicate charge' });
                     }
-                    const created = await prisma.payment.create({
-                        data: {
-                            userId,
-                            planType,
-                            amount: payEntity.amount / 100,
-                            currency: payEntity.currency,
-                            status: 'PAID',
-                            provider: 'razorpay',
-                            providerSubscriptionId: subEntity.id,
-                            providerPaymentId: payEntity.id,
-                        },
+                    // /checkout/subscribe left a CREATED row carrying this subscription id
+                    // when the customer closed the tab before the callback. Mark that row
+                    // paid instead of filing a second Payment for the same charge (which
+                    // would also lose the planKey and the referral discount it recorded).
+                    const chargedMajor = payEntity.amount / 100;
+                    const pending = await prisma.payment.findFirst({
+                        where: { userId, providerSubscriptionId: subEntity.id, status: 'CREATED' },
+                        orderBy: { createdAt: 'desc' },
                     });
-                    void issueInvoiceForPayment(created.id).catch(() => {});
+                    let invoicePaymentId: string | null = null;
+                    if (pending && Math.abs(pending.amount - chargedMajor) < 0.01) {
+                        const claim = await prisma.payment.updateMany({
+                            where: { id: pending.id, status: 'CREATED' },
+                            data: { status: 'PAID', providerPaymentId: payEntity.id, providerOrderId: payEntity.order_id ?? null },
+                        });
+                        if (claim.count > 0) invoicePaymentId = pending.id;
+                    } else {
+                        // A renewal at a different amount (or no checkout row at all)
+                        // is genuinely its own charge.
+                        try {
+                            const created = await prisma.payment.create({
+                                data: {
+                                    userId,
+                                    planType,
+                                    ...(planKey ? { planKey } : {}),
+                                    amount: chargedMajor,
+                                    currency: payEntity.currency,
+                                    status: 'PAID',
+                                    provider: 'razorpay',
+                                    providerSubscriptionId: subEntity.id,
+                                    providerPaymentId: payEntity.id,
+                                    providerOrderId: payEntity.order_id ?? null,
+                                },
+                            });
+                            invoicePaymentId = created.id;
+                        } catch (e) {
+                            // Racing client /verify won — that row is already paid.
+                            if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+                                return NextResponse.json({ ok: true, note: 'duplicate charge' });
+                            }
+                            throw e;
+                        }
+                    }
+                    if (invoicePaymentId) {
+                        void issueInvoiceForPayment(invoicePaymentId).catch((err) => {
+                            console.error('[razorpay webhook] invoice failed', invoicePaymentId, err);
+                        });
+                    }
                 }
 
                 const renewalDate = subEntity.current_end
@@ -233,10 +276,21 @@ export async function POST(request: Request) {
             case 'subscription.pending':
             case 'payment.failed': {
                 if (payEntity) {
-                    await prisma.payment.updateMany({
-                        where: { providerSubscriptionId: subEntity.id, status: { in: ['CREATED'] } },
-                        data: { status: 'FAILED', providerPaymentId: payEntity.id },
+                    // Release any promo hold on the attempt(s) that just failed, in the
+                    // same breath as marking them FAILED: `updateMany` reports how many
+                    // rows moved, not which ones, so the ids are read first and the
+                    // release stays conditional on RESERVED (a replay is a no-op).
+                    const attempts = await prisma.payment.findMany({
+                        where: { providerSubscriptionId: subEntity.id, status: 'CREATED' },
+                        select: { id: true },
                     });
+                    if (attempts.length) {
+                        await prisma.payment.updateMany({
+                            where: { id: { in: attempts.map((a) => a.id) }, status: 'CREATED' },
+                            data: { status: 'FAILED', providerPaymentId: payEntity.id },
+                        });
+                        await releasePromoHoldsForPayments(attempts.map((a) => a.id)).catch(() => { });
+                    }
                 }
                 recordEvent('PAYMENT_FAILED', { userId, metadata: { plan: planType } });
                 sendPush(userId, pushTemplates.paymentFailed()).catch(() => {});

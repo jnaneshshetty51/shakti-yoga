@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireDepartment } from '@/lib/admin-auth';
 import { auditAs } from '@/lib/audit';
 import { applyAttendance } from '@/lib/sessionCredits';
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -66,10 +66,10 @@ export async function GET(request: Request) {
         ...(q
             ? {
                   OR: [
-                      { user: { name: { contains: q, mode: 'insensitive' } } },
-                      { user: { email: { contains: q, mode: 'insensitive' } } },
-                      { classInstance: { batch: { name: { contains: q, mode: 'insensitive' } } } },
-                      { classInstance: { batch: { teacher: { name: { contains: q, mode: 'insensitive' } } } } },
+                      { user: { name: { contains: q } } },
+                      { user: { email: { contains: q } } },
+                      { classInstance: { batch: { name: { contains: q } } } },
+                      { classInstance: { batch: { teacher: { name: { contains: q } } } } },
                   ],
               }
             : {}),
@@ -119,12 +119,12 @@ export async function PATCH(request: Request) {
         return NextResponse.json({ error: 'Missing id, classInstanceId, or a valid status' }, { status: 400 });
     }
 
-    const row = await prisma.classAttendance.findUnique({ where: { id }, select: { userId: true, status: true } });
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    const row = await prisma.classAttendance.findUnique({ where: { id }, select: { userId: true, status: true, classInstanceId: true } });
+    if (!row || row.classInstanceId !== classInstanceId) {
+        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
 
     await applyAttendance(classInstanceId, [{ userId: row.userId, status }], admin.id);
-    const present = await prisma.classAttendance.count({ where: { classInstanceId, status: 'PRESENT' } });
-    await prisma.classInstance.update({ where: { id: classInstanceId }, data: { attendanceCount: present } });
 
     await auditAs(admin, request)({
         action: 'attendance.correct',

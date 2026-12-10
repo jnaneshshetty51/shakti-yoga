@@ -4,9 +4,7 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import EnquiryForm from "./EnquiryForm";
 import type { Metadata } from "next";
 
-// Rendered once then served from cache, refreshed at most every 5 min —
-// matches the blog post page's revalidation window.
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 const KIND_LABEL: Record<string, string> = { RETREAT: "Retreat", WORKSHOP: "Workshop", EVENT: "Event" };
 

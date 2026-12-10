@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
-/** GET /api/cron/fee-reminders — same job as scripts/send-fee-reminders.ts. Needs x-cron-secret. */
+/** GET /api/cron/fee-reminders — run by the Worker cron. Needs x-cron-secret. */
 export async function GET(request: Request) {
     const secret = process.env.CRON_SECRET;
     if (!secret) return NextResponse.json({ error: 'CRON_SECRET not configured' }, { status: 503 });

@@ -1,4 +1,4 @@
-import type { PlanType, Role, SubscriptionStatus } from '@prisma/client';
+import type { PlanType, Role, SubscriptionStatus } from '@/generated/prisma/client';
 
 /**
  * Single source of truth for the plan ladder: prices (INR + USD), billing

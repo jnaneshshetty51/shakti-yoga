@@ -1,4 +1,5 @@
-import bcrypt from 'bcryptjs';
+import { validatedSession } from './session-validation';
+export { isSessionValid } from './session-validation';
 import { cookies, headers } from 'next/headers';
 import {
     signToken,
@@ -8,8 +9,8 @@ import {
     SESSION_MAX_AGE_REMEMBER,
 } from '@/lib/jwt';
 import { adminTier } from '@/lib/permissions';
-import { prisma } from '@/lib/prisma';
-import type { Role } from '@prisma/client';
+import { getDb, prisma } from '@/lib/prisma';
+import type { Role } from '@/generated/prisma/client';
 
 export { signToken, verifyToken, SESSION_MAX_AGE, SESSION_MAX_AGE_REMEMBER };
 export type { SessionPayload };
@@ -39,11 +40,11 @@ export function sessionClaims(user: {
 }
 
 export async function hashPassword(password: string): Promise<string> {
-    return await bcrypt.hash(password, 10);
+    return (await import('bcryptjs')).default.hash(password, 10);
 }
 
 export async function verifyPassword(password: string, hash: string): Promise<boolean> {
-    return await bcrypt.compare(password, hash);
+    return (await import('bcryptjs')).default.compare(password, hash);
 }
 
 /**
@@ -62,59 +63,9 @@ export async function readSessionToken(): Promise<string | null> {
     return cookieStore.get('token')?.value ?? null;
 }
 
-/**
- * The one place that decides whether a still-cryptographically-valid JWT's
- * claimed session is actually still live. Shared by getSession() and
- * /api/auth/me (which can't just delegate wholesale to getSession() — it
- * needs the raw payload/user for its own claims-refresh logic — so it
- * duplicates the *call*, not the *rule*).
- *
- * Two independent revocation levers, both must pass:
- *   - tokenVersion: all-or-nothing (password reset, admin deactivation, "log
- *     out everywhere") — a token predating the `tv` claim skips this.
- *   - Session.revokedAt/expiresAt: single-device logout — a token predating
- *     the `jti` claim (issued before this model existed) skips this and is
- *     judged on tokenVersion alone until it naturally expires.
- */
-export async function isSessionValid(
-    payload: SessionPayload,
-    user: { tokenVersion: number; active: boolean },
-): Promise<boolean> {
-    if (!user.active) return false;
-    if (typeof payload.tv === 'number' && payload.tv !== user.tokenVersion) return false;
-
-    if (typeof payload.jti === 'string') {
-        const session = await prisma.session.findUnique({
-            where: { id: payload.jti },
-            select: { revokedAt: true, expiresAt: true },
-        });
-        if (!session || session.revokedAt || session.expiresAt.getTime() < Date.now()) return false;
-        // Best-effort — never let a logging failure fail the auth check.
-        void prisma.session.update({ where: { id: payload.jti }, data: { lastSeenAt: new Date() } }).catch(() => {});
-    }
-
-    return true;
-}
-
 export async function getSession(): Promise<SessionPayload | null> {
     const token = await readSessionToken();
-    if (!token) return null;
-    const payload = await verifyToken(token);
-    if (!payload) return null;
-
-    // A token with neither claim predates both revocation mechanisms —
-    // nothing to check, so skip the DB round-trip entirely.
-    if (typeof payload.tv !== 'number' && typeof payload.jti !== 'string') {
-        return payload;
-    }
-
-    const user = await prisma.user.findUnique({
-        where: { id: payload.id },
-        select: { tokenVersion: true, active: true },
-    });
-    if (!user || !(await isSessionValid(payload, user))) return null;
-
-    return payload;
+    return token ? validatedSession(token, getDb()) : null;
 }
 
 /**

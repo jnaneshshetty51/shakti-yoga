@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { saveIntakeDraft, submitIntake, parseIntakeFields } from '@/lib/therapy-intake';
 import { auditAs } from '@/lib/audit';
 import { readJson, email as parseEmail, handleValidationError, ValidationError } from '@/lib/validation';
-import { TherapyIntakeStatus, Prisma } from '@prisma/client';
+import { TherapyIntakeStatus, Prisma } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,9 +25,9 @@ export async function GET(request: Request) {
     const where: Prisma.TherapyIntakeWhereInput = {
         ...(status && status !== 'all' ? { status: status.toUpperCase() as TherapyIntakeStatus } : {}),
         ...(q ? { OR: [
-            { primaryConcern: { contains: q, mode: 'insensitive' } },
-            { user: { name: { contains: q, mode: 'insensitive' } } },
-            { user: { email: { contains: q, mode: 'insensitive' } } },
+            { primaryConcern: { contains: q } },
+            { user: { name: { contains: q } } },
+            { user: { email: { contains: q } } },
         ] } : {}),
     };
 

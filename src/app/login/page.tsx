@@ -7,7 +7,12 @@ import { useAuth } from "@/context/AuthContext";
 
 function LoginForm() {
     const { login } = useAuth();
-    const verify = useSearchParams().get("verify");
+    const params = useSearchParams();
+    const verify = params.get("verify");
+    // Carried across the signup/log-in switch so a visitor mid-funnel keeps their
+    // destination (a class, a plan checkout) whichever form they end up using.
+    const from = params.get("from");
+    const swapHref = from ? `/signup?from=${encodeURIComponent(from)}` : "/signup";
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [remember, setRemember] = useState(false);
@@ -161,7 +166,7 @@ function LoginForm() {
                 )}
 
                 <div className="mt-8 text-center text-sm text-gray-500">
-                    Don&apos;t have an account? <Link href="/signup" className="text-primary font-semibold hover:text-secondary">Sign up</Link>
+                    Don&apos;t have an account? <Link href={swapHref} className="text-primary font-semibold hover:text-secondary">Sign up</Link>
                 </div>
             </div>
         </main>

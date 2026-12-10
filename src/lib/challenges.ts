@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { checkAchievements } from '@/lib/achievements';
 import { PRACTICE_TYPES } from '@/lib/practice';
-import type { Challenge, ChallengeParticipant, ChallengeGoal } from '@prisma/client';
+import type { Challenge, ChallengeParticipant, ChallengeGoal } from '@/generated/prisma/client';
 
 export const CHALLENGE_GOALS: ChallengeGoal[] = ['CLASSES', 'PRACTICES', 'PRACTICE_MINUTES'];
 

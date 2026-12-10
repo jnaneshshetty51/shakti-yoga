@@ -5,7 +5,19 @@ import { useState, useEffect, Suspense } from "react";
 import Script from "next/script";
 import { useAuth } from "@/context/AuthContext";
 import { getPlan, formatPrice, priceFor, regionFor } from "@/lib/pricing";
+import { stashReturnIntent } from "@/lib/nav";
 import Link from "next/link";
+
+type PendingPayment = {
+    id: string;
+    planKey: string | null;
+    planName: string;
+    amount: number;
+    currency: string;
+    mode: "subscription" | "order";
+    orderId: string | null;
+    subscriptionId: string | null;
+};
 
 function CheckoutContent() {
     const searchParams = useSearchParams();
@@ -17,14 +29,35 @@ function CheckoutContent() {
         ? document.cookie.match(/(?:^|;\s*)sy_region=(IN|INTL)/)?.[1]
         : null;
     const region = regionFor(searchParams.get("region") ?? cookieRegion);
+    const codePlan = getPlan(planType);
+    const isFree = codePlan.interval === "trial";
 
     const [isProcessing, setIsProcessing] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [scriptReady, setScriptReady] = useState(false);
+    // This customer's unfinished checkouts, and whether one of them is already
+    // paid at Razorpay but not yet reconciled into a membership here.
+    const [pending, setPending] = useState<PendingPayment[]>([]);
+    const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
     // Live pricing (admin /admin/pricing overrides) — /api/plans overlays Setting['plan_overrides'].
     const [livePlan, setLivePlan] = useState<
         { name: string; amount: number; currency: string; features: string[] } | null
     >(null);
+
+    // Promo code, as the server last quoted it for THIS plan and region. Keyed so a
+    // currency switch or plan change can never leave a discount from the old price
+    // sitting on the new one: the quote simply stops counting, and the code box asks
+    // to be re-applied. `/api/checkout/subscribe` quotes the code again anyway.
+    const [promoInput, setPromoInput] = useState("");
+    const [promoQuote, setPromoQuote] = useState<
+        | {
+            key: string; code: string; discount: number; gross: number; net: number;
+            otherDiscount: number; currency: string; fullyFree: boolean;
+        }
+        | null
+    >(null);
+    const [promoBusy, setPromoBusy] = useState(false);
+    const [promoMsg, setPromoMsg] = useState<string | null>(null);
 
     useEffect(() => {
         let cancelled = false;
@@ -55,6 +88,41 @@ function CheckoutContent() {
         };
     }, [region, planType]);
 
+    // A signed-out visitor who came to pay and then signs in from the nav bar
+    // (no ?from=) should still land back on this plan, not the dashboard.
+    useEffect(() => {
+        if (!isLoading && !user) {
+            stashReturnIntent(`/checkout?plan=${encodeURIComponent(planType)}&region=${region}`);
+        }
+    }, [isLoading, user, planType, region]);
+
+    // Ask the server (never the browser) whether a payment for this account already
+    // went through. Covers the tab-closed-mid-payment case: a captured charge is
+    // confirmed from Razorpay's own records, so returning here completes the
+    // membership instead of presenting a second chance to pay for it.
+    useEffect(() => {
+        if (!user) return;
+        let active = true;
+        fetch("/api/checkout/pending", { method: "POST" })
+            .then((r) => (r.ok ? r.json() : null))
+            .then(async (d) => {
+                if (!active || !d) return;
+                const results = (d.reconciled ?? []) as { id: string; status: string }[];
+                if (results.some((x) => x.status === "PAID")) {
+                    await refreshUser();
+                    router.replace("/welcome");
+                    return;
+                }
+                setPending((d.payments ?? []) as PendingPayment[]);
+                setAwaitingConfirmation(results.some((x) => x.status === "AUTHORISED_AWAITING_WEBHOOK"));
+            })
+            .catch(() => {});
+        return () => {
+            active = false;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [user?.id, planType]);
+
     if (!isLoading && !user) {
         return (
             <main className="min-h-screen flex items-center justify-center bg-accent/30 py-20 px-4">
@@ -74,8 +142,6 @@ function CheckoutContent() {
         );
     }
 
-    const codePlan = getPlan(planType);
-    const isFree = codePlan.interval === "trial";
     const selectedPlan = {
         name: livePlan?.name ?? codePlan.name,
         features: livePlan && livePlan.features.length ? livePlan.features : codePlan.features,
@@ -85,14 +151,76 @@ function CheckoutContent() {
         : priceFor(codePlan, region);
     const priceLabel = formatPrice(price.amount, price.currency);
     const cadence = codePlan.interval === "annual" ? "Billed yearly" : "Billed monthly";
+    const pendingHere = pending.find((p) => p.planKey === planType) ?? null;
+    const otherPending = pending.filter((p) => p.planKey !== planType);
+
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+    const quoteKey = `${planType}:${region}`;
+    const promo = promoQuote && promoQuote.key === quoteKey ? promoQuote : null;
+    // Every figure below is the server's, not arithmetic done on what the browser
+    // guessed — the quote endpoint derives the price from the plan itself.
+    const grossAmount = promo ? promo.gross : price.amount;
+    const referralDiscount = promo?.otherDiscount ?? 0;
+    const promoDiscount = promo?.discount ?? 0;
+    const payable = isFree ? 0 : Math.max(0, round2(grossAmount - promoDiscount - referralDiscount));
+    const payableLabel = isFree ? "Free" : formatPrice(payable, price.currency);
+    const hasDiscount = promoDiscount > 0 || referralDiscount > 0;
+
+    const applyPromo = async (e?: React.FormEvent) => {
+        e?.preventDefault();
+        const code = promoInput.trim();
+        if (!code) {
+            setPromoMsg("Enter a promo code first.");
+            return;
+        }
+        setPromoBusy(true);
+        setPromoMsg(null);
+        try {
+            const res = await fetch("/api/promo/quote", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ code, planKey: planType, region }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || "We couldn't check that code. Please try again.");
+            if (data.ok === false) {
+                setPromoQuote(null);
+                setPromoMsg(data.message);
+                return;
+            }
+            setPromoQuote({
+                key: quoteKey,
+                code: data.code,
+                discount: data.discount,
+                gross: data.gross,
+                net: data.net,
+                otherDiscount: data.otherDiscount ?? 0,
+                currency: data.currency,
+                fullyFree: !!data.fullyFree,
+            });
+        } catch (err) {
+            setPromoQuote(null);
+            setPromoMsg(err instanceof Error ? err.message : "We couldn't check that code. Please try again.");
+        } finally {
+            setPromoBusy(false);
+        }
+    };
+
+    const clearPromo = () => {
+        setPromoQuote(null);
+        setPromoMsg(null);
+        setPromoInput("");
+    };
 
     const finish = async () => {
         await refreshUser();
         router.push("/welcome");
     };
 
-    const handleCheckout = async (e: React.FormEvent) => {
-        e.preventDefault();
+    // Creates (or reuses — see /api/checkout/subscribe) the server-side checkout,
+    // then opens Razorpay. Retrying a failed payment comes back through here and
+    // gets the same order/subscription, not a fresh one.
+    const startPayment = async () => {
         setError(null);
         setIsProcessing(true);
 
@@ -100,7 +228,13 @@ function CheckoutContent() {
             const res = await fetch("/api/checkout/subscribe", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ planKey: planType, region }),
+                body: JSON.stringify({
+                    planKey: planType,
+                    region,
+                    // Only the code. The discount it produces is computed server-side
+                    // at order time; nothing here tells the server what to charge.
+                    ...(promo ? { promoCode: promo.code } : {}),
+                }),
             });
             const data = await res.json();
 
@@ -127,7 +261,7 @@ function CheckoutContent() {
                 modal: {
                     ondismiss: () => {
                         setIsProcessing(false);
-                        setError("Payment was cancelled.");
+                        setError("Payment was cancelled. Nothing was charged — you can try again.");
                     },
                 },
                 handler: async (response) => {
@@ -143,7 +277,12 @@ function CheckoutContent() {
                         }
                         await finish();
                     } catch (err) {
-                        setError(err instanceof Error ? err.message : "Payment verification failed");
+                        // The charge may well be fine and only our confirmation call
+                        // failed — say so instead of implying the money was lost.
+                        setError(
+                            `${err instanceof Error ? err.message : "Payment verification failed"} ` +
+                            "If Razorpay took the payment, your membership appears here within a minute.",
+                        );
                         setIsProcessing(false);
                     }
                 },
@@ -153,11 +292,24 @@ function CheckoutContent() {
             };
 
             const rzp = new window.Razorpay(rzpOptions);
+            rzp.on("payment.failed", (response) => {
+                const detail = (response as { error?: { description?: string } })?.error?.description;
+                setIsProcessing(false);
+                setError(detail ? `Payment failed: ${detail}` : "Payment failed. Your account was not charged.");
+                // Razorpay records the failure asynchronously; pick it up so the
+                // stale "resume" prompt doesn't offer a dead order.
+                setPending([]);
+            });
             rzp.open();
         } catch (err) {
             setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
             setIsProcessing(false);
         }
+    };
+
+    const handleCheckout = (e: React.FormEvent) => {
+        e.preventDefault();
+        void startPayment();
     };
 
     const handleCurrencyChange = async (nextRegion: "IN" | "INTL") => {
@@ -224,9 +376,91 @@ function CheckoutContent() {
                         ))}
                     </ul>
 
-                    <div className="flex justify-between items-center pt-4 border-t border-gray-100 font-bold text-lg">
-                        <span>Total</span>
-                        <span>{isFree ? "Free" : priceLabel}</span>
+                    {!isFree && (
+                        <div className="mb-6 pt-4 border-t border-gray-100">
+                            <label htmlFor="promo-code" className="block text-xs font-semibold uppercase tracking-widest text-gray-500 mb-2">
+                                Promo code
+                            </label>
+                            {promo ? (
+                                <div className="flex items-center justify-between gap-3 p-3 bg-green-50 border border-green-200 rounded">
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-bold text-green-800 truncate">
+                                            {promo.code} applied
+                                        </p>
+                                        <p className="text-xs text-green-700">
+                                            {formatPrice(promo.discount, promo.currency)} off
+                                            {promo.fullyFree ? " — this membership is free" : ""}
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={clearPromo}
+                                        className="text-xs font-bold uppercase tracking-widest text-green-800 underline hover:text-green-950 shrink-0"
+                                    >
+                                        Remove
+                                    </button>
+                                </div>
+                            ) : (
+                                <form onSubmit={applyPromo} className="flex gap-2">
+                                    <input
+                                        id="promo-code"
+                                        type="text"
+                                        value={promoInput}
+                                        onChange={(e) => {
+                                            setPromoInput(e.target.value.toUpperCase());
+                                            setPromoMsg(null);
+                                        }}
+                                        placeholder="Enter code"
+                                        autoComplete="off"
+                                        maxLength={40}
+                                        className="flex-1 min-w-0 px-3 py-2 border border-gray-300 rounded text-sm uppercase tracking-widest focus:outline-none focus:ring-2 focus:ring-primary/30"
+                                    />
+                                    <button
+                                        type="submit"
+                                        disabled={promoBusy}
+                                        className="px-4 py-2 border border-primary text-primary text-sm font-bold uppercase tracking-widest rounded hover:bg-primary/5 disabled:opacity-60"
+                                    >
+                                        {promoBusy ? "Checking…" : "Apply"}
+                                    </button>
+                                </form>
+                            )}
+                            {promoMsg && <p role="alert" className="mt-2 text-xs text-red-600">{promoMsg}</p>}
+                            {promoQuote && !promo && (
+                                <p className="mt-2 text-xs text-amber-700">
+                                    This code was quoted for a different plan or currency. Tap Apply to use it here.
+                                </p>
+                            )}
+                        </div>
+                    )}
+
+                    <div className="pt-4 border-t border-gray-100 space-y-2 text-sm">
+                        <div className="flex justify-between text-gray-600">
+                            <span>{selectedPlan.name}</span>
+                            <span className={hasDiscount ? "line-through" : ""}>
+                                {formatPrice(grossAmount, price.currency)}
+                            </span>
+                        </div>
+                        {promoDiscount > 0 && (
+                            <div className="flex justify-between text-green-700">
+                                <span>Promo code {promo?.code}</span>
+                                <span>− {formatPrice(promoDiscount, price.currency)}</span>
+                            </div>
+                        )}
+                        {referralDiscount > 0 && (
+                            <div className="flex justify-between text-green-700">
+                                <span>Referral credit</span>
+                                <span>− {formatPrice(referralDiscount, price.currency)}</span>
+                            </div>
+                        )}
+                        <div className="flex justify-between items-center pt-2 font-bold text-lg text-gray-900">
+                            <span>Total</span>
+                            <span>{payableLabel}</span>
+                        </div>
+                        {!isFree && payable === 0 && (
+                            <p className="text-xs text-gray-500">
+                                Your code covers the full price — no payment will be taken.
+                            </p>
+                        )}
                     </div>
                 </div>
 
@@ -246,6 +480,53 @@ function CheckoutContent() {
                     )}
 
                     <form onSubmit={handleCheckout} className="space-y-6">
+                        {awaitingConfirmation && (
+                            <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded text-sm">
+                                Razorpay already authorised a payment on this account. Your membership
+                                switches on as soon as the payment notification lands — this page updates
+                                by itself.{" "}
+                                <Link href="/dashboard/billing" className="font-semibold underline hover:text-amber-700">
+                                    Check billing status
+                                </Link>
+                                .
+                            </div>
+                        )}
+
+                        {!awaitingConfirmation && pendingHere && (
+                            <div className="p-3 bg-accent/60 border border-primary/20 rounded text-sm text-text/80">
+                                <p className="font-semibold text-primary">
+                                    You have an unfinished payment for {pendingHere.planName}.
+                                </p>
+                                <p className="mt-1 text-xs">
+                                    Continuing picks up the same Razorpay checkout — you are only charged
+                                    once you complete it.
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => void startPayment()}
+                                    disabled={isProcessing}
+                                    className="mt-2 text-xs font-bold uppercase tracking-widest text-secondary underline underline-offset-2 disabled:opacity-60"
+                                >
+                                    {isProcessing ? "Opening payment..." : "Resume payment"}
+                                </button>
+                            </div>
+                        )}
+
+                        {!awaitingConfirmation && otherPending.length > 0 && (
+                            <p className="text-xs text-gray-500">
+                                Also unfinished:{" "}
+                                {otherPending.map((p, i) => (
+                                    <span key={p.id}>
+                                        {i > 0 && ", "}
+                                        <Link href={`/checkout?plan=${p.planKey}&region=${region}`} className="underline hover:text-primary">
+                                            {p.planName}
+                                        </Link>
+                                    </span>
+                                ))}
+                                .
+                            </p>
+                        )}
+
                         {!isFree && (
                             <p className="text-sm text-gray-600">
                                 You&apos;ll complete your payment securely through Razorpay (UPI, cards,
@@ -259,7 +540,7 @@ function CheckoutContent() {
                             <label htmlFor="terms" className="text-xs text-gray-600">
                                 I agree to the <Link href="/terms" className="underline">Terms of Service</Link> and{" "}
                                 <Link href="/privacy" className="underline">Privacy Policy</Link>.
-                                {!isFree && ` I authorise Shakti Yoga to charge ${priceLabel} for this subscription.`}
+                                {!isFree && ` I authorise Shakti Yoga to charge ${payableLabel} for this subscription.`}
                             </label>
                         </div>
 
@@ -272,7 +553,9 @@ function CheckoutContent() {
                                 ? "Processing..."
                                 : isFree
                                     ? "Start Free Trial"
-                                    : `Pay ${priceLabel}`}
+                                    : payable === 0
+                                        ? "Claim free membership"
+                                        : `Pay ${payableLabel}`}
                         </button>
 
                         <div className="text-center">

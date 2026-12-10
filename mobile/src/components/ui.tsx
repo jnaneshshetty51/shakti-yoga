@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   StyleSheet,
   type ViewStyle,
+  type PressableProps,
   type StyleProp,
   type TextStyle,
 } from "react-native";
@@ -47,9 +48,8 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
-interface ButtonProps {
+interface ButtonProps extends Omit<PressableProps, "children" | "style" | "disabled"> {
   children: ReactNode;
-  onPress?: () => void;
   variant?: "primary" | "secondary" | "outline" | "ghost";
   disabled?: boolean;
   loading?: boolean;
@@ -57,19 +57,23 @@ interface ButtonProps {
 }
 
 export const Button = React.forwardRef<View, ButtonProps>(function Button(
-  { children, onPress, variant = "primary", disabled, loading, style },
+  { children, onPress, variant = "primary", disabled, loading, style, ...pressableProps },
   ref,
 ) {
   const isDisabled = disabled || loading;
   const textColor = variant === "outline" ? colors.primary : variant === "ghost" ? colors.muted : colors.white;
   return (
     <Pressable
+      {...pressableProps}
       ref={ref}
+      accessibilityRole={pressableProps.accessibilityRole ?? "button"}
+      accessibilityState={{ ...pressableProps.accessibilityState, disabled: Boolean(isDisabled), busy: Boolean(loading) }}
+      disabled={isDisabled}
       onPress={isDisabled ? undefined : onPress}
       style={({ pressed }) => [
         styles.button,
         variant === "primary" && { backgroundColor: colors.primary },
-        variant === "secondary" && { backgroundColor: colors.secondary },
+        variant === "secondary" && { backgroundColor: colors.secondaryControl },
         variant === "outline" && { backgroundColor: "transparent", borderWidth: 1.5, borderColor: colors.primary },
         variant === "ghost" && { backgroundColor: "transparent" },
         isDisabled && { opacity: 0.5 },
@@ -139,13 +143,14 @@ const styles = StyleSheet.create({
     ...shadows.card,
   },
   button: {
+    minHeight: 48,
     borderRadius: radius.control,
     paddingVertical: 14,
     paddingHorizontal: spacing.lg,
     alignItems: "center",
     justifyContent: "center",
   },
-  buttonText: { color: colors.white, fontWeight: "700", fontSize: 15, letterSpacing: 0.2 },
+  buttonText: { color: colors.white, fontWeight: "700", fontSize: 15, letterSpacing: 0.2, textAlign: "center", flexShrink: 1 },
   badge: {
     alignSelf: "flex-start",
     borderRadius: radius.pill,

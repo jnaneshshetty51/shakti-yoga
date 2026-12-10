@@ -41,7 +41,7 @@ function ClassCard({ item, onChanged }: { item: ClassView; onChanged: () => void
         variant={item.joinable ? "primary" : "outline"}
         disabled={!item.joinable}
         loading={joiningId === item.id}
-        onPress={() => joinClass(item.id)}
+        onPress={async () => { if (await joinClass(item.id)) onChanged(); }}
       >
         {item.status === "Cancelled" ? "Cancelled" : item.joinable ? "Join Class" : statusLabel(item)}
       </Button>
@@ -86,25 +86,37 @@ export default function ClassesScreen() {
       {loading ? (
         <LoadingView />
       ) : error ? (
-        <EmptyState title="Couldn't load the timetable" subtitle={error} />
+        <EmptyState title="Couldn't load the timetable" subtitle={error} onRetry={reload} />
       ) : !data || !access?.ok ? (
         <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
           <Card>
             <Heading size="sm">
               {access && !access.ok && access.outOfSessions
-                ? "You've used all your sessions"
+                ? "You're out of sessions"
                 : "No class access"}
             </Heading>
             <BodyText muted style={{ marginTop: spacing.xs, marginBottom: access && !access.ok && (access.outOfSessions || access.paywall) ? spacing.md : 0 }}>
               {access && !access.ok ? access.reason : "Join Shakti to access the daily class timetable."}
             </BodyText>
-            {access && !access.ok && access.outOfSessions ? (
-              <Link href="/support" asChild><Button>Contact Support</Button></Link>
-            ) : access && !access.ok && access.paywall ? (
-              <Link href="/subscribe" asChild><Button>Renew Membership</Button></Link>
+            {/* Both gates lead to the same place: the server's reason already
+                says whether it's an exhausted cycle, an expired plan, or a
+                Starter weekly cap. */}
+            {access && !access.ok && (access.outOfSessions || access.paywall) ? (
+              <Link href="/subscribe" asChild><Button>View Plans</Button></Link>
             ) : null}
           </Card>
           {access && !access.ok && <SessionBalanceCard balance={access.sessionBalance} style={{ marginTop: spacing.md }} />}
+          {data && [...data.today, ...data.upcoming].some((item) => item.openAccess) && (
+            <View style={{ marginTop: spacing.lg }}>
+              <Heading size="sm" style={{ marginBottom: spacing.sm }}>Open classes</Heading>
+              {[...data.today, ...data.upcoming].filter((item) => item.openAccess).map((item) => (
+                <View key={item.id}>
+                  <BodyText muted style={{ marginBottom: spacing.xs }}>{formatDay(item.startsAt)}</BodyText>
+                  <ClassCard item={item} onChanged={reload} />
+                </View>
+              ))}
+            </View>
+          )}
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={{ padding: spacing.lg }} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}>

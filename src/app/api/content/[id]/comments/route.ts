@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
+import { audienceWhere } from '@/lib/content-audience';
 import { rateLimit } from '@/lib/rate-limit';
 import { mediaSrc, toStorageKey } from '@/lib/storage';
 import { checkAchievements } from '@/lib/achievements';
@@ -32,6 +33,11 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
     const session = await getSession();
 
     try {
+        const accessible = await prisma.content.findFirst({
+            where: { id, status: 'PUBLISHED', ...(await audienceWhere(session?.id ?? null)) },
+            select: { id: true },
+        });
+        if (!accessible) return NextResponse.json({ error: 'Not found' }, { status: 404 });
         const rows = await prisma.contentComment.findMany({
             where: { contentId: id, hidden: false },
             orderBy: { createdAt: 'desc' },
@@ -72,7 +78,10 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     const text = String(body.body ?? '').trim().slice(0, MAX_LEN);
     if (text.length < 1) return NextResponse.json({ error: 'Write something first.' }, { status: 400 });
 
-    const content = await prisma.content.findFirst({ where: { id, status: 'PUBLISHED' }, select: { id: true } });
+    const content = await prisma.content.findFirst({
+        where: { id, status: 'PUBLISHED', ...(await audienceWhere(session.id)) },
+        select: { id: true },
+    });
     if (!content) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     const [comment] = await prisma.$transaction([

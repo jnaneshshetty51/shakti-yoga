@@ -39,7 +39,7 @@ export default function FamilyScreen() {
       setJoinCode("");
       await reload();
     } catch (err) {
-      setJoinError(err instanceof ApiError ? err.message : "Could not join");
+      setJoinError(err instanceof ApiError ? err.message : "Couldn't join the family plan.");
     } finally {
       setJoining(false);
     }
@@ -67,7 +67,7 @@ export default function FamilyScreen() {
               await api.post("/api/family/remove", { memberId });
               await reload();
             } catch (err) {
-              Alert.alert("Error", err instanceof ApiError ? err.message : "Could not remove member.");
+              Alert.alert("Couldn't remove that member", err instanceof ApiError ? err.message : "Please try again.");
             } finally {
               setActionBusy(false);
             }
@@ -92,7 +92,7 @@ export default function FamilyScreen() {
               await api.post("/api/family/leave", {});
               await reload();
             } catch (err) {
-              Alert.alert("Error", err instanceof ApiError ? err.message : "Could not leave family plan.");
+              Alert.alert("Couldn't leave the family plan", err instanceof ApiError ? err.message : "Please try again.");
             } finally {
               setActionBusy(false);
             }

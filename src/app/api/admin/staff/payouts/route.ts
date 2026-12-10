@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { prisma } from '@/lib/prisma';
 import { auditAs } from '@/lib/audit';
-import { Role } from '@prisma/client';
+import { Role } from '@/generated/prisma/client';
 
 const RATE_KEYS = { class: 'teacher_rate_class', session: 'teacher_rate_session' } as const;
 const RATE_DEFAULTS = { class: 500, session: 800 };

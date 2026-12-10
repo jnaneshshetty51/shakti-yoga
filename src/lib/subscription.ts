@@ -2,7 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { issueSession, mapDatabaseRole, setSessionCookie } from '@/lib/auth';
 import { type PlanConfig, type Region, priceFor } from '@/lib/pricing';
 import { grantCycleCredits } from '@/lib/sessionCredits';
-import { Role, SubscriptionStatus } from '@prisma/client';
+import { Role, SubscriptionStatus } from '@/generated/prisma/client';
 
 /**
  * Thrown by activatePlan() when a user already has a live subscription on a
@@ -41,6 +41,18 @@ export function hasLiveAccess(
 ): boolean {
     if (!sub) return false;
     return LIVE_ACCESS_STATUSES.includes(sub.status) && sub.renewalDate.getTime() > now.getTime();
+}
+
+/**
+ * Whether to invite an account to the free trial class. This drives an
+ * invitation only — no purchase, booking or payment path reads it, because
+ * buying a membership has never required a trial.
+ */
+export function trialInviteEligible(
+    user: { trialStartedAt: Date | null; subscription?: { status: SubscriptionStatus; renewalDate: Date } | null },
+    mappedRole: string,
+): boolean {
+    return mappedRole === 'visitor' && !user.trialStartedAt && !hasLiveAccess(user.subscription);
 }
 
 /**
@@ -162,14 +174,14 @@ export async function activatePlan(
     // unconditionally overwriting provider/store/billingProviderId. A member
     // switching providers while an existing subscription is still live would
     // silently clobber the other provider's billing id, breaking that
-    // provider's webhook lookup and clearing any family-seat link. Refuse
-    // instead: the member (or admin) must resolve the existing subscription
-    // first — e.g. cancel it — before activating on a different provider.
+    // provider's webhook lookup and clearing any family-seat link. A free
+    // Shakti trial has no paid billing agreement and can be replaced.
     const incomingProvider = opts.provider ?? 'razorpay';
     const existing = await prisma.subscription.findUnique({
-        where: { userId }, select: { provider: true, status: true },
+        where: { userId }, select: { provider: true, status: true, planType: true },
     });
-    if (existing && existing.provider !== incomingProvider && existing.status !== SubscriptionStatus.EXPIRED) {
+    const isFreeTrial = existing?.planType === 'TRIAL' && existing.status === SubscriptionStatus.TRIAL;
+    if (existing && existing.provider !== incomingProvider && existing.status !== SubscriptionStatus.EXPIRED && !isFreeTrial) {
         throw new SubscriptionProviderConflictError(existing.provider);
     }
 

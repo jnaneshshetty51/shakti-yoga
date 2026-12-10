@@ -1,0 +1,4 @@
+# Local secrets for `wrangler dev` / `npm run preview`. Copy to .dev.vars.
+# Production: set each with `npx wrangler secret put NAME`.
+JWT_SECRET=
+CRON_SECRET=

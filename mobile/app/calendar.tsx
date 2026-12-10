@@ -9,13 +9,13 @@ import {
   Switch,
   ActivityIndicator,
 } from "react-native";
-import * as Calendar from "expo-calendar";
+import * as Calendar from "expo-calendar/legacy";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { Screen, BodyText, Card, Heading, LoadingView, EmptyState, Badge, Button } from "@/components/ui";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useAuth } from "@/context/AuthContext";
-import { api } from "@/lib/api";
+import { api, SITE_URL } from "@/lib/api";
 import { useResource } from "@/lib/useResource";
 import { formatClassTime } from "@/lib/format";
 import { colors, spacing, radius, shadows } from "@/theme";
@@ -44,6 +44,7 @@ const SHOW_DEVICE_EVENTS_KEY = "@shakti_show_device_calendar_v1";
 
 export default function CalendarScreen() {
   const { user } = useAuth();
+  const supportsDeviceCalendar = Platform.OS !== "web";
   // Scoped per-account — otherwise a second user on a shared/family device inherits (and can
   // delete) whichever classes the previous account synced to the device calendar.
   const syncedEventsKey = user ? `${SYNCED_EVENTS_KEY}:${user.id}` : null;
@@ -65,7 +66,7 @@ export default function CalendarScreen() {
 
   // Load saved sync map and device preferences
   useEffect(() => {
-    if (!syncedEventsKey || !showDeviceEventsKey) {
+    if (!supportsDeviceCalendar || !syncedEventsKey || !showDeviceEventsKey) {
       setSyncedMap({});
       setShowDeviceEvents(false);
       return;
@@ -82,7 +83,7 @@ export default function CalendarScreen() {
         // ignore parse error
       }
     })();
-  }, [syncedEventsKey, showDeviceEventsKey]);
+  }, [supportsDeviceCalendar, syncedEventsKey, showDeviceEventsKey]);
 
   const saveSyncedMap = async (newMap: Record<string, string>) => {
     setSyncedMap(newMap);
@@ -92,19 +93,19 @@ export default function CalendarScreen() {
 
   // Helper to get writable device calendar
   const getWritableCalendar = async () => {
-    const { status } = await Calendar.requestCalendarPermissionsAsync();
-    if (status !== "granted") {
+    const permission = await Calendar.requestCalendarPermissionsAsync().catch(() => null);
+    if (permission?.status !== "granted") {
       Alert.alert("Permission needed", "Allow calendar access in device settings to sync classes.");
       return null;
     }
-    const cals = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
+    const cals = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT).catch(() => []);
     const target =
       (Platform.OS === "ios"
         ? (await Calendar.getDefaultCalendarAsync().catch(() => null))
-        : cals.find((c) => c.allowsModifications)) ?? cals[0];
+        : cals.find((c) => c.allowsModifications)) ?? cals.find((calendar) => calendar.allowsModifications);
 
     if (!target) {
-      Alert.alert("No calendar", "Couldn't find a writable calendar on this device.");
+      Alert.alert("No calendar app", "This device has no calendar you can write to. Set one up in your phone settings.");
       return null;
     }
     return target;
@@ -127,13 +128,13 @@ export default function CalendarScreen() {
             style: "destructive",
             onPress: async () => {
               try {
-                await Calendar.deleteEventAsync(existingDeviceEventId).catch(() => {});
+                await Calendar.deleteEventAsync(existingDeviceEventId);
                 const next = { ...syncedMap };
                 delete next[e.id];
                 await saveSyncedMap(next);
-                Alert.alert("Removed", "Event removed from your device calendar.");
+                Alert.alert("Removed", "Taken off your calendar.");
               } catch {
-                Alert.alert("Error", "Could not remove event from device calendar.");
+                Alert.alert("Couldn't remove it", "The event is still on your calendar. Try again.");
               }
             },
           },
@@ -150,7 +151,7 @@ export default function CalendarScreen() {
         title: `Shakti — ${e.title}`,
         startDate: new Date(e.start),
         endDate: new Date(e.end),
-        notes: `Shakti Yoga ${KIND_META[e.kind].label}.\nJoin online classes from the Shakti app or web: https://shaktiyoga.in`,
+        notes: `Shakti Yoga Kendra · ${KIND_META[e.kind].label}.\nJoin online: ${SITE_URL}`,
         alarms: [{ relativeOffset: -30 }], // 30 min before
       });
 
@@ -158,7 +159,7 @@ export default function CalendarScreen() {
       await saveSyncedMap(next);
       Alert.alert("Synced to Calendar", `"${e.title}" with a 30-min reminder has been added to your calendar.`);
     } catch {
-      Alert.alert("Error", "Could not save event to device calendar.");
+      Alert.alert("Couldn't save to your calendar", "Please try again.");
     }
   };
 
@@ -166,7 +167,7 @@ export default function CalendarScreen() {
   const handleSyncAll = async (shaktiEntries: Entry[]) => {
     const unsynced = shaktiEntries.filter((e) => !syncedMap[e.id] && new Date(e.end).getTime() > Date.now());
     if (unsynced.length === 0) {
-      Alert.alert("All Synced", "All upcoming classes and sessions are already synced to your device calendar!");
+      Alert.alert("All synced", "Every upcoming class and session is already in your calendar.");
       return;
     }
 
@@ -184,7 +185,7 @@ export default function CalendarScreen() {
             title: `Shakti — ${e.title}`,
             startDate: new Date(e.start),
             endDate: new Date(e.end),
-            notes: `Shakti Yoga ${KIND_META[e.kind].label}.\nJoin classes: https://shaktiyoga.in`,
+            notes: `Shakti Yoga Kendra · ${KIND_META[e.kind].label}.\nJoin online: ${SITE_URL}`,
             alarms: [{ relativeOffset: -30 }],
           });
           updatedMap[e.id] = eventId;
@@ -194,9 +195,14 @@ export default function CalendarScreen() {
         }
       }
       await saveSyncedMap(updatedMap);
-      Alert.alert("Calendar Synced", `Successfully added ${count} upcoming session${count > 1 ? "s" : ""} to your device calendar.`);
+      Alert.alert("Added to your calendar", `${count} upcoming ${count === 1 ? "session" : "sessions"} saved.`);
     } catch {
-      Alert.alert("Partial Sync", `Added ${count} events before encountering an issue.`);
+      Alert.alert(
+        count > 0 ? "Partly synced" : "Couldn't sync",
+        count > 0
+          ? `${count} ${count === 1 ? "event was" : "events were"} added before something went wrong. Try again for the rest.`
+          : "We couldn't add these events to your calendar. Please try again.",
+      );
     } finally {
       setSyncingAll(false);
     }
@@ -285,7 +291,7 @@ export default function CalendarScreen() {
         list.push({
           id: `b-${b.id}`,
           kind: "session",
-          title: "Yoga Therapy session",
+          title: `${b.type === "CONSULTATION" ? "Consultation" : "1:1 session"} with ${b.teacher}`,
           start: b.date,
           end: new Date(new Date(b.date).getTime() + 45 * 60_000).toISOString(),
         }),
@@ -366,8 +372,8 @@ export default function CalendarScreen() {
   return (
     <Screen>
       <ScreenHeader
-        title="Schedule & Sync"
-        rightAction={
+        title={supportsDeviceCalendar ? "Schedule & Sync" : "Schedule"}
+        rightAction={supportsDeviceCalendar ? (
           <Pressable
             onPress={() => handleSyncAll(allShaktiEntries)}
             hitSlop={8}
@@ -384,17 +390,18 @@ export default function CalendarScreen() {
               />
             )}
           </Pressable>
-        }
+        ) : undefined}
       />
 
-      {/* Sync Status Banner */}
+      {/* Device calendar controls are available on iOS and Android. */}
+      {supportsDeviceCalendar && <>
       <View style={styles.syncBanner}>
         <View style={{ flex: 1 }}>
           <BodyText style={{ fontWeight: "700", fontSize: 13 }}>
-            Bi-Directional Calendar Sync
+            Sync with your calendar
           </BodyText>
           <BodyText muted style={{ fontSize: 12 }}>
-            {totalSynced} of {totalUpcomingShakti} classes saved to phone calendar
+            {totalSynced} of {totalUpcomingShakti} events saved to your calendar
           </BodyText>
         </View>
         <Button
@@ -412,11 +419,11 @@ export default function CalendarScreen() {
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <Ionicons name="phone-portrait-outline" size={16} color={colors.primary} />
             <BodyText style={{ fontWeight: "600", fontSize: 13 }}>
-              Show Phone Calendar Events
+              Show your phone calendar
             </BodyText>
           </View>
           <BodyText muted style={{ fontSize: 11, marginTop: 2 }}>
-            View your personal schedule alongside yoga to spot conflicts
+            See personal events next to your classes to spot clashes.
           </BodyText>
         </View>
         {loadingDeviceEvents ? (
@@ -430,6 +437,8 @@ export default function CalendarScreen() {
           />
         )}
       </View>
+
+      </>}
 
       {/* Filter Tabs if phone calendar is on */}
       {showDeviceEvents && (
@@ -523,7 +532,7 @@ export default function CalendarScreen() {
                       </View>
 
                       {/* Action */}
-                      {!isDevice && (
+                      {supportsDeviceCalendar && !isDevice && (
                         <Pressable
                           onPress={() => handleToggleSync(e)}
                           hitSlop={10}
@@ -545,7 +554,7 @@ export default function CalendarScreen() {
                       <View style={styles.conflictBanner}>
                         <Ionicons name="warning" size={14} color={colors.warning} />
                         <BodyText style={styles.conflictText}>
-                          Personal calendar overlap detected for this time slot
+                          You have something personal booked at this time.
                         </BodyText>
                       </View>
                     )}

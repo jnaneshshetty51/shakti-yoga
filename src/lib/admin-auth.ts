@@ -1,6 +1,7 @@
+import { fullAdmin } from './session-validation';
 import { getSession, type SessionPayload } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { Role } from '@prisma/client';
+import { Role } from '@/generated/prisma/client';
 
 // getSession() already enforces tokenVersion-based revocation (and account
 // deactivation) for every caller; admin/teacher routes just need the
@@ -25,9 +26,7 @@ async function adminSession(): Promise<SessionPayload | null> {
  *   if (!admin) return forbidden();
  */
 export async function requireAdmin(): Promise<SessionPayload | null> {
-    const payload = await adminSession();
-    if (!payload || payload.dept) return null;
-    return payload;
+    return fullAdmin(await session());
 }
 
 /**

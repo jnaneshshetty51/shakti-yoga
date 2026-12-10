@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { readMinutes, CATEGORY_LABEL } from "@/lib/content";
 import { publishScheduledContent } from "@/lib/content-schedule";
-import type { ContentCategory } from "@prisma/client";
+import type { ContentCategory } from "@/generated/prisma/client";
 
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
     title: "The Shakti Journal",
@@ -41,10 +41,10 @@ export default async function BlogPage(props: { searchParams: Promise<{ category
                 where: {
                     type: "ARTICLE", status: "PUBLISHED", access: "PUBLIC",
                     ...(activeCategory ? { category: activeCategory } : {}),
-                    ...(tag ? { tags: { has: tag } } : {}),
                 },
                 orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-            }),
+            // Tags are a JSON array on D1: filter here (the page lists every match anyway).
+            }).then((rows) => (tag ? rows.filter((r) => r.tags.includes(tag)) : rows)),
             prisma.content
                 .findMany({ where: { type: "ARTICLE", status: "PUBLISHED", access: "PUBLIC" }, select: { category: true }, distinct: ["category"] })
                 .then((rows) => rows.map((r) => r.category)),

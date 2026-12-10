@@ -53,7 +53,7 @@ export default function Navbar() {
         <>
             <nav className="flex justify-between items-center px-4 py-3.5 md:px-8 lg:px-12 xl:px-16 md:py-5 bg-background/95 backdrop-blur-md sticky top-0 z-40 border-b border-primary/10 transition-all">
             {/* Brand Logo */}
-            <Link
+            <Link prefetch={false}
                 href="/"
                 onClick={() => setIsMenuOpen(false)}
                 className="group flex items-center z-10 min-w-0 shrink"
@@ -81,7 +81,7 @@ export default function Navbar() {
                 ].map((item) => {
                     const active = isActive(item.href);
                     return (
-                        <Link
+                        <Link prefetch={false}
                             key={item.href}
                             href={item.href}
                             className={`whitespace-nowrap font-sans text-xs uppercase tracking-widest transition-colors py-1 relative ${
@@ -103,7 +103,7 @@ export default function Navbar() {
             <div className="hidden xl:flex items-center gap-5">
                 {isLoading ? null : user ? (
                     <>
-                        <Link
+                        <Link prefetch={false}
                             href={homeHref!}
                             className="font-sans text-xs font-bold text-primary hover:text-secondary transition-colors uppercase tracking-widest px-3 py-1.5 rounded-lg border border-primary/20 hover:border-primary/40 bg-primary/5"
                         >
@@ -118,13 +118,13 @@ export default function Navbar() {
                     </>
                 ) : (
                     <>
-                        <Link
+                        <Link prefetch={false}
                             href="/login"
                             className="font-sans text-xs font-bold text-text hover:text-primary transition-colors uppercase tracking-widest px-2"
                         >
                             Login
                         </Link>
-                        <Link
+                        <Link prefetch={false}
                             href="/trial"
                             className="whitespace-nowrap px-5 py-2.5 bg-secondary text-white font-sans text-xs font-bold uppercase tracking-widest rounded-xl hover:bg-primary transition-all duration-200 shadow-sm hover:shadow-md active:scale-95"
                         >
@@ -137,7 +137,7 @@ export default function Navbar() {
             {/* Tablet Menu Bar Controls (Visible on md & lg screens: 768px - 1279px) */}
             <div className="hidden md:flex xl:hidden items-center gap-3">
                 {isLoading ? null : user ? (
-                    <Link
+                    <Link prefetch={false}
                         href={homeHref!}
                         className="px-4 py-2 rounded-xl bg-primary/10 text-primary text-xs font-bold uppercase tracking-widest hover:bg-primary/20 transition-colors border border-primary/15"
                     >
@@ -145,13 +145,13 @@ export default function Navbar() {
                     </Link>
                 ) : (
                     <>
-                        <Link
+                        <Link prefetch={false}
                             href="/login"
                             className="px-3 py-2 text-xs font-bold uppercase tracking-widest text-text/80 hover:text-primary transition-colors"
                         >
                             Login
                         </Link>
-                        <Link
+                        <Link prefetch={false}
                             href="/trial"
                             className="whitespace-nowrap px-4 py-2 rounded-xl bg-secondary text-white text-xs font-bold uppercase tracking-widest hover:bg-primary transition-colors shadow-sm"
                         >
@@ -176,7 +176,7 @@ export default function Navbar() {
             {/* Mobile Bar Controls (Visible on screens < 768px) */}
             <div className="flex md:hidden items-center gap-1 min-[360px]:gap-2 shrink-0">
                 {!user && (
-                    <Link
+                    <Link prefetch={false}
                         href="/trial"
                         className="whitespace-nowrap px-2.5 min-[360px]:px-3 py-1.5 rounded-full bg-secondary text-white text-[10px] min-[360px]:text-[11px] font-bold uppercase tracking-wide min-[360px]:tracking-wider shadow-sm"
                     >
@@ -260,7 +260,7 @@ export default function Navbar() {
                                     <LuLogOut className="text-xs" /> Logout
                                 </button>
                             </div>
-                            <Link
+                            <Link prefetch={false}
                                 href={homeHref!}
                                 onClick={() => setIsMenuOpen(false)}
                                 className="block w-full py-2 text-center rounded-xl bg-primary text-white text-xs font-bold uppercase tracking-widest hover:bg-primary/90 transition-colors shadow-sm"
@@ -272,7 +272,7 @@ export default function Navbar() {
                         <div className="space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                                 <span className="text-xs font-serif font-bold text-text">New to Shakti Yoga?</span>
-                                <Link
+                                <Link prefetch={false}
                                     href="/login"
                                     onClick={() => setIsMenuOpen(false)}
                                     className="text-xs font-bold text-primary uppercase tracking-wider hover:underline"
@@ -280,7 +280,7 @@ export default function Navbar() {
                                     Sign In →
                                 </Link>
                             </div>
-                            <Link
+                            <Link prefetch={false}
                                 href="/trial"
                                 onClick={() => setIsMenuOpen(false)}
                                 className="block w-full py-3 px-3 text-center rounded-xl bg-secondary text-white text-xs font-bold uppercase tracking-wider sm:tracking-widest hover:bg-primary transition-colors shadow-sm"
@@ -306,7 +306,7 @@ export default function Navbar() {
                                 { label: "Plans & Pricing", href: "/programs", desc: "Transparent INR, USD, EUR memberships" },
                                 { label: "Teachers & Lineage", href: "/teachers", desc: "Certified Indian master practitioners" },
                             ].map((item) => (
-                                <Link
+                                <Link prefetch={false}
                                     key={item.href}
                                     href={item.href}
                                     onClick={() => setIsMenuOpen(false)}
@@ -339,7 +339,7 @@ export default function Navbar() {
                                 { label: "The Journal (Blog)", href: "/blog", desc: "Asana science, pranayama, and healing articles" },
                                 { label: "Contact Us", href: "/contact", desc: "Questions, batch timings & support" },
                             ].map((item) => (
-                                <Link
+                                <Link prefetch={false}
                                     key={item.href}
                                     href={item.href}
                                     onClick={() => setIsMenuOpen(false)}

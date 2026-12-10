@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, ScrollView, View, Pressable, Linking, StyleSheet } from "react-native";
+import { Alert, AppState, Platform, ScrollView, View, Pressable, Linking, StyleSheet } from "react-native";
 import * as Notifications from "expo-notifications";
-import * as Calendar from "expo-calendar";
+import * as Calendar from "expo-calendar/legacy";
 import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 import { Screen, BodyText, Card } from "@/components/ui";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { biometricAvailable } from "@/lib/appLock";
-import { registerForPush, unregisterForPush } from "@/lib/push";
+import { registerForPush } from "@/lib/push";
 import { colors, spacing } from "@/theme";
 
 type State = "granted" | "denied" | "undetermined" | "unavailable";
@@ -16,9 +16,9 @@ function Row({
   icon, label, hint, state, onPress,
 }: { icon: keyof typeof Ionicons.glyphMap; label: string; hint: string; state: State; onPress: () => void }) {
   const tone = state === "granted" ? colors.success : state === "denied" ? colors.danger : colors.muted;
-  const word = { granted: "On", denied: "Off", undetermined: "Ask", unavailable: "N/A" }[state];
+  const word = { granted: "Allowed", denied: "Blocked", undetermined: "Not asked yet", unavailable: "Not available" }[state];
   return (
-    <Pressable onPress={onPress} style={styles.row}>
+    <Pressable onPress={onPress} disabled={state === "unavailable"} accessibilityRole="button" style={styles.row}>
       <Ionicons name={icon} size={20} color={colors.primary} style={{ width: 28 }} />
       <View style={{ flex: 1 }}>
         <BodyText style={{ fontWeight: "700" }}>{label}</BodyText>
@@ -36,40 +36,38 @@ export default function ConsentScreen() {
   const [bio, setBio] = useState<State>("undetermined");
 
   const refresh = useCallback(async () => {
-    setPush((await Notifications.getPermissionsAsync()).status as State);
-    setCal((await Calendar.getCalendarPermissionsAsync()).status as State);
-    setPhotos((await ImagePicker.getMediaLibraryPermissionsAsync()).status as State);
-    setBio((await biometricAvailable()) ? "granted" : "unavailable");
-  }, []);
-
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- reads OS permission state on mount
-  useEffect(() => { refresh(); }, [refresh]);
-
-  const togglePush = async () => {
-    if (push === "granted") {
-      // We can only unregister this device from our own push backend — the
-      // OS permission itself can't be revoked programmatically, only from
-      // Settings. refresh() below re-reads the real OS state (still
-      // "granted") rather than showing a fake "Off" that would silently
-      // flip back the next time this screen mounts.
-      await unregisterForPush();
-      Alert.alert(
-        "Notifications turned off",
-        "Shakti won't send you push notifications anymore. Your phone's notification permission itself stays on — turn it off from your device Settings if you'd also like to block it there.",
-      );
-      refresh();
+    if (Platform.OS === "web") {
+      setPush("unavailable"); setCal("unavailable"); setPhotos("unavailable"); setBio("unavailable");
       return;
     }
-    const res = await Notifications.requestPermissionsAsync();
-    if (res.status === "granted") { await registerForPush(); }
-    else Linking.openSettings();
-    refresh();
-  };
+    const [notification, calendar, photo, biometric] = await Promise.allSettled([
+      Notifications.getPermissionsAsync(),
+      Calendar.getCalendarPermissionsAsync(),
+      ImagePicker.getMediaLibraryPermissionsAsync(),
+      biometricAvailable(),
+    ]);
+    setPush(notification.status === "fulfilled" ? notification.value.status as State : "unavailable");
+    setCal(calendar.status === "fulfilled" ? calendar.value.status as State : "unavailable");
+    setPhotos(photo.status === "fulfilled" ? photo.value.status as State : "unavailable");
+    setBio(biometric.status === "fulfilled" && biometric.value ? "granted" : "unavailable");
+  }, []);
 
-  const ask = (current: State, request: () => Promise<{ status: string }>) => async () => {
-    if (current === "granted" || current === "denied") { Linking.openSettings(); return; }
-    await request();
-    refresh();
+  useEffect(() => {
+    void refresh();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refresh();
+    });
+    return () => subscription.remove();
+  }, [refresh]);
+
+  const ask = (current: State, request: () => Promise<unknown>) => async () => {
+    try {
+      if (current === "granted" || current === "denied") await Linking.openSettings();
+      else if (current !== "unavailable") await request();
+      await refresh();
+    } catch {
+      Alert.alert("Couldn’t change permission", "Check the permission in your device settings.");
+    }
   };
 
   return (
@@ -80,10 +78,10 @@ export default function ConsentScreen() {
           Shakti only asks for what a feature needs. Tap a row to change it — most changes open your phone&rsquo;s settings.
         </BodyText>
         <Card style={{ padding: 0, overflow: "hidden" }}>
-          <Row icon="notifications-outline" label="Notifications" hint="Class reminders, support replies, announcements" state={push} onPress={togglePush} />
+          <Row icon="notifications-outline" label="Notifications" hint="Class reminders, support replies, announcements" state={push} onPress={ask(push, registerForPush)} />
           <Row icon="calendar-outline" label="Calendar" hint="Add classes and sessions to your device calendar" state={cal} onPress={ask(cal, Calendar.requestCalendarPermissionsAsync)} />
           <Row icon="image-outline" label="Photos" hint="Set your profile picture" state={photos} onPress={ask(photos, ImagePicker.requestMediaLibraryPermissionsAsync)} />
-          <Row icon="finger-print-outline" label="Biometrics" hint="Used for the optional app lock" state={bio} onPress={() => Linking.openSettings()} />
+          <Row icon="finger-print-outline" label="Biometrics" hint="Used for the optional app lock" state={bio} onPress={ask(bio, Linking.openSettings)} />
         </Card>
       </ScrollView>
     </Screen>

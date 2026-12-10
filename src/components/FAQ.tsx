@@ -1,40 +1,16 @@
 import { prisma } from "@/lib/prisma";
+import { FALLBACK_FAQS } from "@/lib/faq-defaults";
 
-interface FaqItem {
-    question: string;
-    answer: string;
-}
-
-// Shown only if no published FAQs exist in the DB yet.
-const FALLBACK: FaqItem[] = [
-    {
-        question: "What time zones do you support?",
-        answer: "We have batches running from 6:00 AM to 10:15 PM IST, which covers most global time zones including US, UK, Europe, and Australia."
-    },
-    {
-        question: "Do I need prior experience?",
-        answer: "Not at all. Our Everyday Yoga classes are beginner-friendly, and our 1:1 Therapy is completely personalized to your level."
-    },
-    {
-        question: "What if I miss a live class?",
-        answer: "We provide recordings of the sessions so you can practice at your own convenience if you miss a live slot."
-    },
-    {
-        question: "How does payment work?",
-        answer: "We accept all major international credit/debit cards (Visa, Mastercard, American Express), UPI, and net banking via our secure Razorpay gateway. Pricing is automatically localized in ₹ for India and $ for international practitioners. You can cancel your subscription anytime with zero lock-in."
-    }
-];
-
-async function getFaqs(): Promise<FaqItem[]> {
+async function getFaqs(): Promise<{ question: string; answer: string }[]> {
     try {
         const rows = await prisma.fAQ.findMany({
             where: { status: "PUBLISHED" },
             orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
             select: { question: true, answer: true },
         });
-        return rows.length > 0 ? rows : FALLBACK;
+        return rows.length > 0 ? rows : FALLBACK_FAQS;
     } catch {
-        return FALLBACK;
+        return FALLBACK_FAQS;
     }
 }
 

@@ -4,7 +4,7 @@ import { planByProductId, regionFor } from '@/lib/pricing';
 import { recordEvent, recordRevenue } from '@/lib/analytics';
 import { posthogCapture, posthogIdentify } from '@/lib/posthog';
 import { markReferralConverted } from '@/lib/referral';
-import { Role, SubscriptionStatus } from '@prisma/client';
+import { Role, SubscriptionStatus } from '@/generated/prisma/client';
 
 /**
  * RevenueCat webhook handling. RevenueCat is the source of truth for App Store /
@@ -40,7 +40,6 @@ export interface RcEvent {
 const GRANT_TYPES = new Set([
     'INITIAL_PURCHASE',
     'RENEWAL',
-    'PRODUCT_CHANGE',
     'UNCANCELLATION',
     'NON_RENEWING_PURCHASE',
     'SUBSCRIPTION_EXTENDED',
@@ -71,7 +70,7 @@ export async function applyRcEvent(e: RcEvent): Promise<string> {
         // Still entitled until expiry — flip to CANCELLED so syncSubscriptionState
         // drops the role when renewalDate passes.
         await prisma.subscription.updateMany({
-            where: { userId, provider: { in: ['apple', 'google'] } },
+            where: { userId, provider },
             data: { status: SubscriptionStatus.CANCELLED, recurring: false },
         });
         recordEvent('subscription_cancelled', { userId, metadata: { store, reason: 'user' } });
@@ -79,6 +78,8 @@ export async function applyRcEvent(e: RcEvent): Promise<string> {
     }
 
     if (e.type === 'EXPIRATION' || e.type === 'SUBSCRIPTION_PAUSED') {
+        const current = await prisma.subscription.findUnique({ where: { userId }, select: { provider: true } });
+        if (current?.provider !== provider) return 'ignored (billing provider changed)';
         await downgrade(userId, SubscriptionStatus.EXPIRED);
         recordEvent('subscription_cancelled', { userId, metadata: { store, reason: e.type.toLowerCase() } });
         return 'expired';
@@ -86,7 +87,7 @@ export async function applyRcEvent(e: RcEvent): Promise<string> {
 
     if (e.type === 'BILLING_ISSUE') {
         await prisma.subscription.updateMany({
-            where: { userId, provider: { in: ['apple', 'google'] } },
+            where: { userId, provider },
             data: { status: SubscriptionStatus.PAUSED },
         });
         return 'billing issue';
@@ -101,9 +102,14 @@ export async function applyRcEvent(e: RcEvent): Promise<string> {
         }
     }
 
+    // PRODUCT_CHANGE may announce a deferred switch and refer to the old
+    // product. The purchase or renewal event applies the effective plan.
     if (!GRANT_TYPES.has(e.type)) return `ignored (${e.type})`;
 
-    const plan = e.product_id ? planByProductId(e.product_id) : null;
+    // Play appends a base-plan ID. Each Shakti Play subscription ID already
+    // identifies the tier and billing interval.
+    const productId = store === 'play_store' ? e.product_id?.split(':')[0] : e.product_id;
+    const plan = productId ? planByProductId(productId) : null;
     if (!plan) return `unknown product ${e.product_id}`;
 
     const renewalDate = e.expiration_at_ms

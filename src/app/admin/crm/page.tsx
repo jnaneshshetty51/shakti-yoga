@@ -7,15 +7,17 @@ import { AdminLeadsContent } from "@/app/admin/leads/page";
 import { AdminCorporateContent } from "@/app/admin/corporate/page";
 import { AdminRetreatsContent } from "@/app/admin/retreats/page";
 import { AdminReferralsContent } from "@/app/admin/referrals/page";
-import { LuUsers, LuBuilding, LuCompass, LuGift } from "react-icons/lu";
+import { AdminPromoContent } from "@/app/admin/promo/page";
+import { LuUsers, LuBuilding, LuCompass, LuGift, LuTicket } from "react-icons/lu";
 
-type TabKey = "leads" | "corporate" | "retreats" | "referrals";
+type TabKey = "leads" | "corporate" | "retreats" | "referrals" | "promo";
 
 const TABS: { key: TabKey; label: string }[] = [
     { key: "leads", label: "Leads" },
     { key: "corporate", label: "Corporate" },
     { key: "retreats", label: "Retreats & Events" },
     { key: "referrals", label: "Referrals" },
+    { key: "promo", label: "Promo Codes" },
 ];
 
 type CrmPulse = {
@@ -48,6 +50,13 @@ type CrmPulse = {
         successful: number;
         pending: number;
         rewardedAmount: number;
+    };
+    promo: {
+        campaigns: number;
+        usable: number;
+        redemptions: number;
+        discountGiven: number;
+        revenue: number;
     };
 };
 
@@ -100,7 +109,7 @@ function CrmHub() {
 
             {/* Executive CRM Pulse Overview */}
             {pulse && (
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 mb-6">
                     {/* Leads Pulse */}
                     <button
                         type="button"
@@ -224,6 +233,33 @@ function CrmHub() {
                             <span>{pulse.referrals.pending} pending checkout</span>
                         </div>
                     </button>
+
+                    {/* Promo Codes Pulse */}
+                    <button
+                        type="button"
+                        onClick={() => handleTabChange("promo")}
+                        className={`text-left p-4 rounded-2xl border transition-all ${
+                            tab === "promo"
+                                ? "bg-surface ring-2 ring-brand/30 border-brand shadow-sm"
+                                : "bg-surface border-hairline hover:border-brand/40"
+                        }`}
+                    >
+                        <div className="flex items-center justify-between text-xs text-ink-subtle mb-1">
+                            <span className="font-semibold uppercase tracking-wider flex items-center gap-1.5">
+                                <LuTicket className="w-3.5 h-3.5 text-teal-600" /> Promo Codes
+                            </span>
+                            <span className="text-[10px] text-ink-subtle">{pulse.promo.usable} live</span>
+                        </div>
+                        <div className="flex items-baseline gap-2">
+                            <span className="text-2xl font-bold text-ink">{formatCurrency(pulse.promo.discountGiven)}</span>
+                            <span className="text-xs text-ink-subtle">given</span>
+                        </div>
+                        <div className="text-[11px] text-ink-subtle mt-1 flex items-center gap-2">
+                            <span>{pulse.promo.redemptions} redemptions</span>
+                            <span>&bull;</span>
+                            <span>{formatCurrency(pulse.promo.revenue)} earned</span>
+                        </div>
+                    </button>
                 </div>
             )}
 
@@ -235,6 +271,7 @@ function CrmHub() {
             {tab === "corporate" && <AdminCorporateContent embedded />}
             {tab === "retreats" && <AdminRetreatsContent embedded />}
             {tab === "referrals" && <AdminReferralsContent embedded />}
+            {tab === "promo" && <AdminPromoContent embedded />}
         </div>
     );
 }

@@ -50,6 +50,7 @@ function NavList({
                             const Icon = item.icon;
                             return (
                                 <Link
+                                    prefetch={false}
                                     key={item.href}
                                     href={item.href}
                                     onClick={onNavigate}
@@ -208,7 +209,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                                     </div>
 
                                     <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-                                        <NotificationsBell />
+                                        {user?.role === "admin" && !department && <NotificationsBell key={user.id} />}
                                         <a
                                             href="/contact"
                                             target="_blank"

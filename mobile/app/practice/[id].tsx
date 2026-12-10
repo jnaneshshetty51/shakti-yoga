@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { ScrollView, View, Image, Alert, StyleSheet, Pressable, ActivityIndicator, Platform } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { Ionicons } from "@expo/vector-icons";
 import { Screen, Heading, BodyText, Button, Badge, LoadingView, EmptyState } from "@/components/ui";
@@ -15,6 +15,7 @@ import {
   getOfflineItem,
 } from "@/lib/offlineStorage";
 import { api } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 import { useResource } from "@/lib/useResource";
 import { mediaUri } from "@/lib/media";
 import { LEVEL_LABEL, categoryLabel } from "@/lib/practice";
@@ -23,12 +24,14 @@ import { colors, spacing, radius, shadows } from "@/theme";
 import type { PracticeView } from "@/lib/types";
 
 export default function PracticeDetailScreen() {
+  const { user } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, loading, error } = useResource(
     () => api.get<{ practice: PracticeView }>(`/api/practices/${id}`),
     [id],
   );
   const p = data?.practice;
+  const isExternalVideo = Boolean(p?.videoUrl && /(?:youtube\.com|youtu\.be|vimeo\.com)/i.test(p.videoUrl));
 
   const { play, openFullPlayer, togglePlayPause, nowPlaying, isPlaying } = usePlayer();
 
@@ -44,13 +47,19 @@ export default function PracticeDetailScreen() {
   const [downloadProgress, setDownloadProgress] = useState(0);
 
   useEffect(() => {
-    if (id) {
-      isItemDownloaded(id).then(setIsDownloaded);
+    let active = true;
+    setIsDownloaded(false);
+    setDone(false);
+    if (id && user) {
+      isItemDownloaded(id).then((downloaded) => {
+        if (active) setIsDownloaded(downloaded);
+      });
     }
-  }, [id]);
+    return () => { active = false; };
+  }, [id, user?.id]);
 
   const markDone = async () => {
-    if (!id) return;
+    if (!id || !user) return;
     setMarking(true);
     try {
       const res = await api.post<{ ok: boolean; earned: { title?: string; name?: string; description?: string }[] }>(
@@ -83,8 +92,8 @@ export default function PracticeDetailScreen() {
     if (!playbackUri) return;
 
     // If external link (e.g. YouTube), open browser
-    if (playbackUri.includes("youtube.com") || playbackUri.includes("youtu.be") || playbackUri.includes("vimeo.com")) {
-      WebBrowser.openBrowserAsync(playbackUri);
+    if (!offlineCopy && isExternalVideo) {
+      await WebBrowser.openBrowserAsync(playbackUri).catch(() => Alert.alert("Couldn’t open video", "Please try again shortly."));
       return;
     }
 
@@ -130,7 +139,7 @@ export default function PracticeDetailScreen() {
 
     const fullMediaUrl = mediaUri(p.videoUrl);
     if (!fullMediaUrl) {
-      Alert.alert("Error", "Media URL not available for download.");
+      Alert.alert("Nothing to download", "This practice doesn't have a file we can save to your phone yet.");
       return;
     }
 
@@ -150,9 +159,9 @@ export default function PracticeDetailScreen() {
         (progress) => setDownloadProgress(progress),
       );
       setIsDownloaded(true);
-      Alert.alert("Downloaded", "This practice is now saved for offline yoga anywhere!");
+      Alert.alert("Saved offline", "Play this practice any time, even without internet.");
     } catch {
-      Alert.alert("Download Failed", "Check your connection and try again.");
+      Alert.alert("Couldn't download", "Check your connection and try again.");
     } finally {
       setDownloading(false);
     }
@@ -165,12 +174,14 @@ export default function PracticeDetailScreen() {
       <ScreenHeader
         title="Practice"
         rightAction={
-          p?.videoUrl && Platform.OS !== "web" ? (
+          user && p?.videoUrl && !isExternalVideo && Platform.OS !== "web" ? (
             <Pressable
               onPress={handleToggleDownload}
               hitSlop={8}
               disabled={downloading}
               style={styles.headerDownloadBtn}
+              accessibilityRole="button"
+              accessibilityLabel={isDownloaded ? "Remove offline practice" : "Download practice"}
             >
               {downloading ? (
                 <ActivityIndicator size="small" color={colors.secondary} />
@@ -270,7 +281,9 @@ export default function PracticeDetailScreen() {
           )}
 
           {/* Completion */}
-          {completed ? (
+          {!user ? (
+            <Button variant="outline" style={{ marginTop: spacing.lg }} onPress={() => router.push("/(auth)/login")}>Log in to track your practice</Button>
+          ) : completed ? (
             <View style={styles.doneRow}>
               <Ionicons name="checkmark-circle" size={22} color={colors.primary} />
               <BodyText style={{ fontWeight: "700", color: colors.primary, fontSize: 15 }}>
@@ -295,7 +308,7 @@ export default function PracticeDetailScreen() {
         visible={timerVisible}
         practiceTitle={p?.title}
         onClose={() => setTimerVisible(false)}
-        onCompletePractice={markDone}
+        onCompletePractice={user ? markDone : undefined}
       />
 
       {/* Achievement Unlocked Celebratory Modal */}

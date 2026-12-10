@@ -1,7 +1,12 @@
+import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as LocalAuthentication from "expo-local-authentication";
 
 const KEY = "biometric_app_lock";
+
+/** Naming differs by OS — saying "Face ID" on an Android device reads as a bug. */
+export const BIOMETRIC_LABEL = Platform.OS === "ios" ? "Face ID" : "fingerprint";
+export const PASSCODE_LABEL = Platform.OS === "ios" ? "passcode" : "PIN";
 
 export async function isAppLockOn(): Promise<boolean> {
   try {
@@ -29,8 +34,8 @@ export async function biometricAvailable(): Promise<boolean> {
 export async function authenticateIfLocked(): Promise<boolean> {
   if (!(await isAppLockOn())) return true;
   const res = await LocalAuthentication.authenticateAsync({
-    promptMessage: "Unlock Shakti Yoga",
-    fallbackLabel: "Use passcode",
+    promptMessage: "Unlock Shakti",
+    fallbackLabel: `Use ${PASSCODE_LABEL}`,
   });
   return res.success;
 }

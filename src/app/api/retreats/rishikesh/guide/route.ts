@@ -4,7 +4,7 @@ import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { notifyAdmin, emailLayout } from '@/lib/email';
 import { SITE_URL } from '@/lib/site';
 import { sendSubmitterConfirmation } from '@/lib/form-notify';
-import { LeadStatus, LeadSource } from '@prisma/client';
+import { LeadStatus, LeadSource } from '@/generated/prisma/client';
 
 function escapeHtml(s: string) {
     return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));

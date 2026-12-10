@@ -6,7 +6,6 @@ import Link from "next/link";
 import VideoModal from "./VideoModal";
 
 import { useAuth } from "@/context/AuthContext";
-import TrialLink from "./TrialLink";
 
 import type { HomePageContent } from "@/lib/cms";
 
@@ -61,12 +60,12 @@ export default function Hero({ content }: { content?: HomePageContent }) {
                             {user.role === "admin" ? "Admin Portal" : "Go to Dashboard"}
                         </Link>
                     ) : (
-                        <TrialLink
+                        <Link
                             href="/trial"
                             className="w-full sm:w-auto text-center px-8 py-3.5 bg-secondary text-white font-bold uppercase tracking-widest text-sm rounded hover:bg-primary transition-colors shadow-lg"
                         >
                             Start Free Trial
-                        </TrialLink>
+                        </Link>
                     )}
                     <Link
                         href="/yoga-therapy/start"
@@ -95,8 +94,8 @@ export default function Hero({ content }: { content?: HomePageContent }) {
             <VideoModal
                 isOpen={isVideoOpen}
                 onClose={() => setIsVideoOpen(false)}
-                videoSrc="/videos/practice-preview.webm"
-                title="Class Preview — Morning Vinyasa Flow"
+                videoSrc={content?.class_video || "/videos/practice-preview.webm"}
+                title={content?.class_video_title ? `Class Preview — ${content.class_video_title}` : "Class Preview — Morning Vinyasa Flow"}
             />
         </section>
     );

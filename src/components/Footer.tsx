@@ -32,22 +32,22 @@ export default async function Footer() {
                     <div>
                         <h3 className="font-serif text-lg mb-4 sm:mb-6 text-secondary">Programs</h3>
                         <ul className="space-y-3 sm:space-y-4 text-sm opacity-80 font-sans">
-                            <li><Link href="/everyday-yoga" className="hover:text-secondary transition-colors inline-block py-1">Everyday Yoga</Link></li>
-                            <li><Link href="/yoga-therapy" className="hover:text-secondary transition-colors inline-block py-1">Yoga Therapy (1:1)</Link></li>
-                            <li><Link href="/trial" className="hover:text-secondary transition-colors font-bold inline-block py-1">Free Trial Class</Link></li>
-                            <li><Link href="/yoga-therapy/start" className="hover:text-secondary transition-colors inline-block py-1">Consultation Call</Link></li>
+                            <li><Link prefetch={false} href="/everyday-yoga" className="hover:text-secondary transition-colors inline-block py-1">Everyday Yoga</Link></li>
+                            <li><Link prefetch={false} href="/yoga-therapy" className="hover:text-secondary transition-colors inline-block py-1">Yoga Therapy (1:1)</Link></li>
+                            <li><Link prefetch={false} href="/trial" className="hover:text-secondary transition-colors font-bold inline-block py-1">Free Trial Class</Link></li>
+                            <li><Link prefetch={false} href="/yoga-therapy/start" className="hover:text-secondary transition-colors inline-block py-1">Consultation Call</Link></li>
                         </ul>
                     </div>
                     <div>
                         <h3 className="font-serif text-lg mb-4 sm:mb-6 text-secondary">Explore</h3>
                         <ul className="space-y-3 sm:space-y-4 text-sm opacity-80 font-sans">
-                            <li><Link href="/" className="hover:text-secondary transition-colors inline-block py-1">Home</Link></li>
-                            <li><Link href="/about" className="hover:text-secondary transition-colors inline-block py-1">About</Link></li>
-                            <li><Link href="/retreats" className="hover:text-secondary transition-colors inline-block py-1">Workshops & Retreats</Link></li>
-                            <li><Link href="/corporate" className="hover:text-secondary transition-colors inline-block py-1">Corporate</Link></li>
-                            <li><Link href="/stories" className="hover:text-secondary transition-colors inline-block py-1">Success Stories</Link></li>
-                            <li><Link href="/blog" className="hover:text-secondary transition-colors inline-block py-1">Blog & Resources</Link></li>
-                            <li><Link href="/contact" className="hover:text-secondary transition-colors inline-block py-1">Contact & Support</Link></li>
+                            <li><Link prefetch={false} href="/" className="hover:text-secondary transition-colors inline-block py-1">Home</Link></li>
+                            <li><Link prefetch={false} href="/about" className="hover:text-secondary transition-colors inline-block py-1">About</Link></li>
+                            <li><Link prefetch={false} href="/retreats" className="hover:text-secondary transition-colors inline-block py-1">Workshops & Retreats</Link></li>
+                            <li><Link prefetch={false} href="/corporate" className="hover:text-secondary transition-colors inline-block py-1">Corporate</Link></li>
+                            <li><Link prefetch={false} href="/stories" className="hover:text-secondary transition-colors inline-block py-1">Success Stories</Link></li>
+                            <li><Link prefetch={false} href="/blog" className="hover:text-secondary transition-colors inline-block py-1">Blog & Resources</Link></li>
+                            <li><Link prefetch={false} href="/contact" className="hover:text-secondary transition-colors inline-block py-1">Contact & Support</Link></li>
                         </ul>
                     </div>
                 </div>
@@ -76,11 +76,11 @@ export default async function Footer() {
                 </div>
 
                 <div className="flex flex-wrap justify-center gap-4 sm:gap-6 uppercase tracking-wider">
-                    <Link href="/terms" className="hover:text-secondary transition-colors py-1">Terms</Link>
-                    <Link href="/privacy" className="hover:text-secondary transition-colors py-1">Privacy</Link>
-                    <Link href="/delete-account" className="hover:text-secondary transition-colors py-1">Delete Account</Link>
-                    <Link href="/refund-policy" className="hover:text-secondary transition-colors py-1">Refunds</Link>
-                    <Link href="/disclaimer" className="hover:text-secondary transition-colors py-1">Disclaimer</Link>
+                    <Link prefetch={false} href="/terms" className="hover:text-secondary transition-colors py-1">Terms</Link>
+                    <Link prefetch={false} href="/privacy" className="hover:text-secondary transition-colors py-1">Privacy</Link>
+                    <Link prefetch={false} href="/delete-account" className="hover:text-secondary transition-colors py-1">Delete Account</Link>
+                    <Link prefetch={false} href="/refund-policy" className="hover:text-secondary transition-colors py-1">Refunds</Link>
+                    <Link prefetch={false} href="/disclaimer" className="hover:text-secondary transition-colors py-1">Disclaimer</Link>
                 </div>
 
                 <div className="flex items-center gap-3 opacity-80">

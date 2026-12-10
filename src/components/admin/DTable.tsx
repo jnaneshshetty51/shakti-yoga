@@ -9,6 +9,12 @@ type Column<T> = {
     accessor: keyof T | ((item: T) => React.ReactNode);
     className?: string;
     sortable?: boolean;
+    /**
+     * Sortable column whose cell is rendered by a function (a badge, a money pair),
+     * so there's no string accessor to sort by. Names the field the server sorts on.
+     * Ignored in client mode, which can only sort by a column's own value.
+     */
+    sortKey?: string;
 };
 
 type FilterOption = {
@@ -326,17 +332,18 @@ export default function DTable<T extends { id: string | number;[key: string]: un
                                 // server-side dataset would silently only sort the current
                                 // page — misleading. Only honor `sortable` in server mode
                                 // when the parent gave us a way to ask for a real re-sort.
-                                const canSort = col.sortable && (!server || server.onSortChange);
+                                const key = col.sortKey ?? (typeof col.accessor === "string" ? String(col.accessor) : undefined);
+                                const canSort = !!col.sortable && !!key && (!server || !!server.onSortChange);
                                 return (
                                 <th
                                     key={idx}
                                     className={`px-4 py-3 ${col.className || ''} ${canSort ? 'cursor-pointer hover:text-ink-muted select-none' : ''}`}
-                                    onClick={() => canSort && typeof col.accessor === 'string' && handleSort(col.accessor as string)}
+                                    onClick={() => canSort && handleSort(key!)}
                                 >
                                     <div className="flex items-center gap-1">
                                         {col.header}
                                         {canSort && (
-                                            sortConfig?.key === col.accessor
+                                            sortConfig?.key === key
                                                 ? <span className="text-brand">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
                                                 : <LuArrowUpDown className="text-[11px] opacity-40" />
                                         )}

@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { PLANS } from '@/lib/pricing';
-import { issueInvoiceForPayment, renderInvoicePdf } from '@/lib/invoice';
-import type { PlanType } from '@prisma/client';
+import { discountLinesForPayment, issueInvoiceForPayment, renderInvoicePdf } from '@/lib/invoice';
+import type { PlanType } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,6 +45,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     const amount = invoiceRow?.amountInr ?? payment.amount;
     const tax = invoiceRow?.taxInr ?? 0;
     const lineItem = `${PLAN_NAME[payment.planType]} — subscription`;
+    // Built from the Payment row's own recorded discounts, so editing a campaign
+    // later can't rewrite a receipt the member already downloaded.
+    const discounts = discountLinesForPayment(payment);
 
     if (new URL(req.url).searchParams.get('format') === 'pdf') {
         const pdf = await renderInvoicePdf({
@@ -56,6 +59,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
             amount,
             tax,
             currency: payment.currency,
+            ...(discounts.discounts.length ? discounts : {}),
         });
         return new NextResponse(Buffer.from(pdf), {
             headers: {
@@ -74,6 +78,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
             amount,
             tax,
             currency: payment.currency,
+            // Present only when the order actually carried discounts; `amount`
+            // remains what was charged, so gross - discounts == amount.
+            ...(discounts.discounts.length ? discounts : {}),
             reference: payment.providerPaymentId ?? payment.providerOrderId ?? payment.id,
             provider: payment.provider,
         },

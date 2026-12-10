@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-auth';
 import { auditAs } from '@/lib/audit';
-import { LeadSource, LeadStatus, Prisma } from '@prisma/client';
+import { LeadSource, LeadStatus, Prisma } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,9 +52,9 @@ export async function GET(request: Request) {
 
         if (search) {
             whereClause.OR = [
-                { name: { contains: search, mode: 'insensitive' } },
-                { email: { contains: search, mode: 'insensitive' } },
-                { phone: { contains: search, mode: 'insensitive' } },
+                { name: { contains: search } },
+                { email: { contains: search } },
+                { phone: { contains: search } },
             ];
         }
 

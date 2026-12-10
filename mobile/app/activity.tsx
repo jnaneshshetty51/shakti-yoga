@@ -81,7 +81,7 @@ export default function ActivityScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Activity" />
+      <ScreenHeader title="Notifications" />
       {data && data.items.length > 0 && (
         <Pressable onPress={markAllRead} disabled={busy} style={styles.markAll}>
           <BodyText style={{ color: colors.primary, fontWeight: "700" }}>Mark all read</BodyText>
@@ -111,7 +111,7 @@ export default function ActivityScreen() {
                   )}
                   <BodyText muted style={{ fontSize: 11, marginTop: 4 }}>{relativeTime(item.at)}</BodyText>
                 </View>
-                <Pressable accessibilityLabel="Dismiss notification" accessibilityRole="button" onPress={() => dismiss(item.id)} hitSlop={10}>
+                <Pressable accessibilityLabel="Dismiss notification" accessibilityRole="button" onPress={(event) => { event.stopPropagation(); void dismiss(item.id); }} hitSlop={10}>
                   <Ionicons name="close" size={16} color={colors.muted} />
                 </Pressable>
               </Card>

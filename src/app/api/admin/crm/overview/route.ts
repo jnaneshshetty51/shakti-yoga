@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { prisma } from '@/lib/prisma';
-import { LeadStatus, CorporateLeadStatus, RetreatEnquiryStatus, ReferralStatus } from '@prisma/client';
+import { LeadStatus, CorporateLeadStatus, RetreatEnquiryStatus, ReferralStatus } from '@/generated/prisma/client';
 
 export async function GET() {
     try {
@@ -19,6 +19,9 @@ export async function GET() {
             retreatEnquiries,
             upcomingRetreatsCount,
             referrals,
+            promoTotals,
+            promoLiveCount,
+            promoRedemptions,
         ] = await Promise.all([
             // 1. Leads by stage
             prisma.lead.groupBy({
@@ -70,6 +73,23 @@ export async function GET() {
                     rewardAmount: true,
                 },
             }),
+
+            // 5. Promo codes. Counters live on the campaign rows, recomputed from the
+            // redemption ledger on every settle, so this can't drift from the money.
+            prisma.promoCampaign.aggregate({
+                _count: true,
+                _sum: { discountSpentMinor: true, revenueMinor: true },
+            }),
+            prisma.promoCampaign.count({
+                where: {
+                    status: 'ACTIVE',
+                    AND: [
+                        { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+                        { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+                    ],
+                },
+            }),
+            prisma.promoRedemption.count({ where: { status: 'ACTIVE' } }),
         ]);
 
         // Process leads
@@ -166,6 +186,13 @@ export async function GET() {
                 successful: successfulReferrals,
                 pending: pendingReferrals,
                 rewardedAmount: totalRewardedAmount,
+            },
+            promo: {
+                campaigns: promoTotals._count ?? 0,
+                usable: promoLiveCount,
+                redemptions: promoRedemptions,
+                discountGiven: (promoTotals._sum.discountSpentMinor ?? 0) / 100,
+                revenue: (promoTotals._sum.revenueMinor ?? 0) / 100,
             },
         });
     } catch (error) {

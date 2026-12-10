@@ -9,7 +9,8 @@ import { recordEvent, recordRevenue } from '@/lib/analytics';
 import { posthogCapture, posthogIdentify } from '@/lib/posthog';
 import { markReferralConverted, consumeCheckoutDiscount } from '@/lib/referral';
 import { markLeadConverted } from '@/lib/leads';
-import type { PlanType, Payment } from '@prisma/client';
+import { releasePromoHold, settlePromoForPayment } from '@/lib/promo';
+import type { PlanType, Payment } from '@/generated/prisma/client';
 
 export function planForPayment(p: Payment) {
     if (p.planKey) return getPlan(p.planKey);
@@ -31,8 +32,11 @@ export async function confirmAndActivate(params: {
     razorpaySignature?: string;
     recurring: boolean;
     subscriptionId?: string;
+    /** Set by server-initiated confirmations (webhook, reconciliation): there is no
+     *  customer browser to receive a session cookie, so none should be minted. */
+    skipCookie?: boolean;
 }) {
-    const { userId, paymentRecord, razorpayPaymentId, razorpaySignature, recurring, subscriptionId } = params;
+    const { userId, paymentRecord, razorpayPaymentId, razorpaySignature, recurring, subscriptionId, skipCookie } = params;
 
     // Cross-check with Razorpay that the payment captured the right amount.
     const remote = await fetchPayment(razorpayPaymentId);
@@ -42,6 +46,8 @@ export async function confirmAndActivate(params: {
             where: { id: paymentRecord.id },
             data: { status: 'FAILED', providerPaymentId: razorpayPaymentId },
         });
+        // The money never arrived at the price we quoted, so the promo slot goes back.
+        await releasePromoHold({ paymentId: paymentRecord.id });
         return { ok: false as const, status: 400, error: 'Payment could not be confirmed.' };
     }
 
@@ -65,14 +71,33 @@ export async function confirmAndActivate(params: {
             user: { id: already.id, name: already.name, email: already.email, role: mapDatabaseRole(already.role) },
         };
     }
-    void issueInvoiceForPayment(paymentRecord.id).catch(() => {});
+    // The payment is confirmed regardless of what follows, so a failed receipt or
+    // email must be visible in the logs rather than swallowed — /api/billing/invoice
+    // re-issues on demand, but only if anyone notices it didn't happen.
+    void issueInvoiceForPayment(paymentRecord.id).catch((err) => {
+        console.error(`[checkout] invoice failed for payment ${paymentRecord.id}`, err);
+    });
+
+    // Finalise the promo here, not in the browser callback: this is the one place
+    // every confirmation funnels through (client verify, webhook, reconciliation),
+    // and by now the amount has been cross-checked against Razorpay's own record.
+    // Idempotent by paymentId, so the webhook and verify racing each other still
+    // write one redemption.
+    const promo = await settlePromoForPayment({
+        paymentId: paymentRecord.id,
+        planKey: paymentRecord.planKey,
+        planType: paymentRecord.planType,
+    }).catch((err) => {
+        console.error(`[checkout] promo settle failed for payment ${paymentRecord.id}`, err);
+        return null;
+    });
 
     const plan = planForPayment(paymentRecord);
     const region = regionFor(paymentRecord.currency);
     let activation;
     try {
         activation = await activatePlan(userId, plan, {
-            recurring, subscriptionId, region,
+            recurring, subscriptionId, region, skipCookie,
             amount: paymentRecord.amount, currency: paymentRecord.currency,
         });
     } catch (err) {
@@ -114,16 +139,31 @@ export async function confirmAndActivate(params: {
         providerId: razorpayPaymentId,
     });
 
+    // Every discount this order carried, read off the Payment row rather than
+    // re-derived from campaigns: what was given at quote time is what gets said here,
+    // even if the promo is renamed or retuned before the email is written.
+    const saved = [
+        promo?.applied && promo.code ? `promo code ${promo.code} (−${formatPrice(promo.discountMajor, paymentRecord.currency)})` : null,
+        paymentRecord.creditApplied > 0 ? `referral credit (−${formatPrice(paymentRecord.creditApplied, paymentRecord.currency)})` : null,
+        paymentRecord.refereeDiscountApplied > 0 ? `referral discount (−${formatPrice(paymentRecord.refereeDiscountApplied, paymentRecord.currency)})` : null,
+    ].filter(Boolean);
+    const promoLine = saved.length
+        ? `<p style="color:#5b6157">Applied to this order: ${saved.join(', ')}.</p>`
+        : '';
+
     sendEmail({
         to: user.email,
         subject: `Payment received — ${plan.name}`,
         html: emailLayout(
             `<p>Hi ${user.name.split(' ')[0] || 'there'},</p>
              <p>We've received your payment of <strong>${formatPrice(paymentRecord.amount, paymentRecord.currency)}</strong> for the ${plan.name} plan${recurring ? ` (renews ${plan.interval === 'annual' ? 'yearly' : 'monthly'})` : ''}.</p>
+             ${promoLine}
              <p>Payment reference: <code>${razorpayPaymentId}</code></p>
              <p>Your membership is active. Namaste 🙏</p>`,
         ),
-    }).catch(() => { });
+    }).catch((err) => {
+        console.error(`[checkout] confirmation email failed for user ${userId}`, err);
+    });
 
     return { ok: true as const, user: { id: user.id, name: user.name, email: user.email, role: mappedRole } };
 }

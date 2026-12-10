@@ -4,7 +4,7 @@ import { requireDepartment } from '@/lib/admin-auth';
 import { recordAudit } from '@/lib/audit';
 import { getClientIp } from '@/lib/rate-limit';
 import { assertNoInstanceConflict, istParts } from '@/lib/class-schedule';
-import { Role } from '@prisma/client';
+import { Role } from '@/generated/prisma/client';
 
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 

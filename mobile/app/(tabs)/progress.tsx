@@ -76,11 +76,11 @@ export default function ProgressScreen() {
                   <BodyText muted style={styles.eyebrow}>Daily habits</BodyText>
                   <BodyText style={{ fontWeight: "700", fontSize: 16 }}>
                     {habits.data
-                      ? habits.data.habits.map((h) => `${h.icon} ${h.done ? "✓" : `${h.value}/${h.goal}`}`).join("   ")
+                      ? habits.data.habits.map((h) => `${h.icon} ${h.done ? "✓" : `${h.value}/${h.goal}`}`).join(" · ")
                       : "💧 Water · 🚶 Steps · 🧘 Mindful"}
                   </BodyText>
                   <BodyText muted style={{ fontSize: 12, marginTop: 2 }}>
-                    Build streaks, earn badges and money off your membership
+                    Build streaks, earn badges and collect wallet rewards.
                   </BodyText>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.muted} />

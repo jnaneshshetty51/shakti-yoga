@@ -4,7 +4,7 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { getClientIp } from '@/lib/rate-limit';
 import { recordAudit } from '@/lib/audit';
 import { getReferralSettings, setSetting } from '@/lib/settings';
-import { Prisma, ReferralStatus } from '@prisma/client';
+import { Prisma, ReferralStatus } from '@/generated/prisma/client';
 
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
@@ -37,10 +37,10 @@ export async function GET(request: Request) {
         ...(statusWhere ?? {}),
         ...(q ? {
             OR: [
-                { referrer: { name: { contains: q, mode: 'insensitive' } } },
-                { referrer: { email: { contains: q, mode: 'insensitive' } } },
-                { referee: { name: { contains: q, mode: 'insensitive' } } },
-                { referee: { email: { contains: q, mode: 'insensitive' } } },
+                { referrer: { name: { contains: q } } },
+                { referrer: { email: { contains: q } } },
+                { referee: { name: { contains: q } } },
+                { referee: { email: { contains: q } } },
             ],
         } : {}),
     };

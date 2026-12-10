@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { notifyAdmin, emailLayout } from '@/lib/email';
 import { sendSubmitterConfirmation } from '@/lib/form-notify';
-import { LeadStatus, LeadSource } from '@prisma/client';
+import { LeadStatus, LeadSource } from '@/generated/prisma/client';
 
 function escapeHtml(s: string) {
     return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -76,8 +76,8 @@ export async function POST(request: Request) {
         const rishikeshRetreat = await prisma.retreat.findFirst({
             where: {
                 OR: [
-                    { name: { contains: 'Rishikesh', mode: 'insensitive' } },
-                    { location: { contains: 'Rishikesh', mode: 'insensitive' } },
+                    { name: { contains: 'Rishikesh' } },
+                    { location: { contains: 'Rishikesh' } },
                 ],
                 status: 'PUBLISHED',
             },

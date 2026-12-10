@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { stashReturnIntent } from "@/lib/nav";
 import Link from "next/link";
 
 const GOALS = ["Stress Relief", "Flexibility", "Strength", "Weight Loss", "Mental Peace", "Therapy / Healing"];
@@ -54,6 +55,10 @@ function TrialContent() {
             router.replace("/contact?type=therapy");
         }
     }, [isConsult, router]);
+
+    useEffect(() => {
+        if (!isLoading && !user && !isConsult) stashReturnIntent("/trial");
+    }, [isLoading, user, isConsult]);
 
     if (isLoading) {
         return <div className="p-20 text-center text-text/60">Loading…</div>;
@@ -137,11 +142,19 @@ function TrialContent() {
                                     {isAppAdmin ? "Go to Admin Panel" : isTeacher ? "Go to Teacher Portal" : "Go to My Dashboard"}
                                 </Link>
                                 <Link
-                                    href={isAppAdmin ? "/admin/schedule" : "/schedule"}
+                                    href={isAppAdmin ? "/admin/schedule" : isTeacher ? "/teacher/classes" : "/dashboard/classes"}
                                     className="w-full inline-block py-3 border border-primary/20 bg-primary/5 text-primary font-bold uppercase tracking-widest text-xs rounded-xl hover:bg-primary/10 transition-colors"
                                 >
                                     View Class Schedule
                                 </Link>
+                                {!isAppAdmin && !isTeacher && (
+                                    <Link
+                                        href="/programs"
+                                        className="w-full inline-block py-3 border border-primary/20 bg-primary/5 text-primary font-bold uppercase tracking-widest text-xs rounded-xl hover:bg-primary/10 transition-colors"
+                                    >
+                                        Change Plan
+                                    </Link>
+                                )}
                             </div>
                         </div>
                     ) : (
@@ -178,6 +191,18 @@ function TrialContent() {
                             <p className="text-xs text-center text-gray-400 mt-4">
                                 Your free trial includes 1 live Everyday Yoga group class. We&apos;ll remind you before it ends — no automatic charge.
                             </p>
+                            <div className="mt-6 border-t border-gray-100 pt-5 text-center">
+                                <p className="text-xs uppercase tracking-widest text-gray-400 mb-3">Already decided?</p>
+                                <Link
+                                    href="/checkout?plan=everyday"
+                                    className="inline-block w-full py-3 border-2 border-primary text-primary font-bold uppercase tracking-widest text-xs rounded hover:bg-primary hover:text-white transition-colors"
+                                >
+                                    Skip the trial — choose a plan
+                                </Link>
+                                <p className="text-xs text-gray-400 mt-3">
+                                    A trial was never required. Paying activates your membership straight away.
+                                </p>
+                            </div>
                         </>
                     )}
                 </div>

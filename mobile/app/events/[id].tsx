@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { ScrollView, View, TextInput, StyleSheet } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, Link } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { Screen, Heading, BodyText, Card, Button, Badge, LoadingView, EmptyState } from "@/components/ui";
+import { Screen, Heading, BodyText, Card, Button, LoadingView, EmptyState } from "@/components/ui";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { api, ApiError } from "@/lib/api";
+import { formatPrice } from "@/lib/format";
 import { useAuth } from "@/context/AuthContext";
 import { useResource } from "@/lib/useResource";
 import { colors, spacing, radius, shadows } from "@/theme";
@@ -20,6 +21,7 @@ interface Retreat {
   description: string | null;
   price: number | null;
   currency: string;
+  converted?: { amount: number; currency: "INR" | "USD" } | null;
 }
 const KIND_LABEL: Record<Kind, string> = { RETREAT: "Retreat", WORKSHOP: "Workshop", EVENT: "Event" };
 const KIND_COLOR: Record<Kind, string> = {
@@ -39,7 +41,7 @@ function dateRange(start: string, end: string) {
 export default function EventDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
-  const { data, loading, error } = useResource(
+  const { data, loading, error, reload } = useResource(
     () => api.get<{ retreat: Retreat }>(`/api/retreats/${id}`),
     [id],
   );
@@ -73,7 +75,7 @@ export default function EventDetailScreen() {
       });
       setDone(true);
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : "Could not send your enquiry");
+      setFormError(err instanceof ApiError ? err.message : "Couldn't send that enquiry. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -84,8 +86,10 @@ export default function EventDetailScreen() {
       <ScreenHeader title={retreat ? KIND_LABEL[retreat.kind] : "Details"} />
       {loading ? (
         <LoadingView />
-      ) : error || !retreat ? (
-        <EmptyState title="Not found" subtitle={error ?? undefined} />
+      ) : error ? (
+        <EmptyState title="Couldn't open this event" subtitle={error} onRetry={reload} />
+      ) : !retreat ? (
+        <EmptyState title="This event is no longer listed" subtitle="It may have ended or been unpublished." onRetry={reload} />
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
           {/* ─── Hero section ──────────────────────────────────── */}
@@ -122,12 +126,16 @@ export default function EventDetailScreen() {
             {retreat.price != null && (
               <View style={[styles.priceCard, { borderColor: kindColor + "40" }]}>
                 <BodyText muted style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.5 }}>
-                  STARTING FROM
+                  PRICE
                 </BodyText>
                 <Heading size="lg" style={{ color: kindColor, marginTop: 2 }}>
-                  {retreat.currency === "USD" ? "$" : "₹"}
-                  {retreat.price.toLocaleString("en-IN")}
+                  {formatPrice(retreat.price, retreat.currency)}
                 </Heading>
+                {retreat.converted ? (
+                  <BodyText muted style={{ fontSize: 12, marginTop: 2 }}>
+                    ≈ {formatPrice(retreat.converted.amount, retreat.converted.currency)} at today's rate
+                  </BodyText>
+                ) : null}
               </View>
             )}
           </View>
@@ -156,11 +164,15 @@ export default function EventDetailScreen() {
                   <Ionicons name="checkmark-circle" size={48} color={colors.success} />
                 </View>
                 <Heading size="sm" style={{ textAlign: "center", color: colors.primary }}>
-                  Enquiry sent!
+                  Enquiry sent
                 </Heading>
                 <BodyText muted style={{ textAlign: "center", marginTop: spacing.xs }}>
-                  We'll be in touch with confirmation and payment details. You can also reach us on WhatsApp.
+                  The Shakti team has it and will write to {form.email} with availability and payment
+                  steps.
                 </BodyText>
+                <Link href="/contact" asChild>
+                  <Button variant="outline" style={{ marginTop: spacing.md }}>Need it sooner? Message us</Button>
+                </Link>
               </View>
             ) : (
               <>
@@ -211,6 +223,12 @@ export default function EventDetailScreen() {
                   value={form.participantsCount}
                   onChangeText={(v) => set("participantsCount", v)}
                 />
+                {/* /api/retreats/[id]/enquire clamps this to 20; say so before someone
+                    books a 40-person retreat and hears nothing back. */}
+                <BodyText muted style={styles.fieldHint}>
+                  Up to 20 per enquiry. For a larger group, send one enquiry and mention the size in the
+                  message.
+                </BodyText>
 
                 <BodyText style={styles.fieldLabel}>Message (optional)</BodyText>
                 <TextInput
@@ -316,6 +334,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginBottom: spacing.sm,
   },
+  fieldHint: { fontSize: 11, marginTop: 4 },
   fieldLabel: {
     fontSize: 11,
     fontWeight: "700",

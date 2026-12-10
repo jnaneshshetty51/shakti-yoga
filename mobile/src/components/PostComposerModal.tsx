@@ -48,7 +48,7 @@ export function PostComposerModal({ visible, onClose, onPostCreated }: PostCompo
         setSelectedImageMime(result.assets[0].mimeType);
       }
     } catch {
-      Alert.alert("Error", "Could not open photos.");
+      Alert.alert("Couldn't add a photo", "Something went wrong opening your photos. Please try again.");
     }
   };
 
@@ -84,7 +84,7 @@ export function PostComposerModal({ visible, onClose, onPostCreated }: PostCompo
       onPostCreated(res.post);
       onClose();
     } catch (err) {
-      Alert.alert("Could not post", err instanceof ApiError ? err.message : "Please try again.");
+      Alert.alert("Couldn't publish that post", err instanceof ApiError ? err.message : "Please try again.");
     } finally {
       setSubmitting(false);
     }

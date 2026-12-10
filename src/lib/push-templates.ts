@@ -32,6 +32,18 @@ export const pushTemplates = {
         url: '/dashboard/classes',
         channelId: 'classes',
     }),
+    classRescheduled: (className: string, when: string): PushMessage => ({
+        title: 'Class time changed',
+        body: `${className} is now ${when} IST.`,
+        url: '/dashboard/classes',
+        channelId: 'classes',
+    }),
+    classTeacherChanged: (className: string, when: string, teacherName: string): PushMessage => ({
+        title: 'New teacher for your class',
+        body: `${className} on ${when} IST will now be led by ${teacherName}.`,
+        url: '/dashboard/classes',
+        channelId: 'classes',
+    }),
     sessionStartingSoon: (minutes: number, teacherName?: string): PushMessage => ({
         title: `Your 1:1 session starts in ${minutes} min`,
         body: teacherName ? `With ${teacherName}` : 'Tap to open your session details.',

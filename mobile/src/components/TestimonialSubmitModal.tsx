@@ -46,7 +46,7 @@ export function TestimonialSubmitModal({ visible, onClose, onSubmitted }: Props)
 
   const submit = async () => {
     if (quote.trim().length < 10) {
-      Alert.alert("Too short", "Please write at least a few words about your experience.");
+      Alert.alert("A little more, please", "Tell us a sentence or two about your experience.");
       return;
     }
     setLoading(true);
@@ -92,7 +92,7 @@ export function TestimonialSubmitModal({ visible, onClose, onSubmitted }: Props)
               Thank you! 🌿
             </Heading>
             <BodyText muted style={{ textAlign: "center", marginTop: spacing.sm }}>
-              Your testimonial has been submitted for review. It will appear on our Stories page once approved.
+              Your story is with the Shakti team for a quick review. It appears under Success Stories once approved.
             </BodyText>
             <Button variant="outline" onPress={handleClose} style={{ marginTop: spacing.lg }}>
               Done

@@ -1,10 +1,26 @@
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  runtime  = "cloudflare"
 }
 
+// Same client for Node (seed + scripts/test-*), which can't load the
+// Workers build. See scripts/lib/db.ts.
+generator nodeClient {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma-node"
+  runtime  = "nodejs"
+}
+
+// Types the Json list columns below as string[] (SQLite has no scalar lists).
+generator json {
+  provider = "prisma-json-types-generator"
+}
+
+// Cloudflare D1 (SQLite). Connection comes from the DB binding at runtime
+// (src/lib/prisma.ts) and from prisma.config.ts for the CLI.
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider = "sqlite"
 }
 
 // Enums
@@ -179,7 +195,7 @@ model User {
   trialStartedAt        DateTime? // set once, the first time the user activates a free trial
   tokenVersion          Int              @default(0) // bump to invalidate all outstanding sessions (e.g. on password reset)
   referralCode          String?          @unique // this user's own shareable code
-  referralCreditBalance Decimal          @default(0) @db.Decimal(10, 2) // ₹ wallet, redeemable at checkout (any plan, any renewal) — Decimal, not Float: repeatedly incremented/decremented over the account's lifetime, and binary float arithmetic drifts under repeated addition
+  referralCreditBalance Decimal          @default(0) // ₹ wallet, redeemable at checkout (any plan, any renewal) — Decimal, not Float: repeatedly incremented/decremented over the account's lifetime, and binary float arithmetic drifts under repeated addition
   adminDepartment       AdminDepartment? // null = full admin access; set = scoped to one admin department
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
@@ -206,6 +222,11 @@ model User {
   classAttendance      ClassAttendance[]
   attendanceConfirmed  ClassAttendance[]    @relation("AttendanceConfirmedBy")
   sessionCreditEntries SessionCreditEntry[]
+
+  // Promo campaigns
+  promoReservations PromoReservation[]
+  promoRedemptions  PromoRedemption[]
+  promoTargets      PromoCustomerTarget[]
 
   // For Staff/Admins managing leads
   assignedLeads Lead[]
@@ -259,6 +280,8 @@ model User {
 
   teacherPayouts          TeacherPayout[] @relation("TeacherPayouts")
   teacherPayoutsProcessed TeacherPayout[] @relation("TeacherPayoutProcessedBy")
+
+  @@index([role, credits, updatedAt])
 }
 
 /// One redeemed referral. Created (PENDING) when someone signs up with a code;
@@ -307,7 +330,8 @@ model StaffProfile {
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   title           String? // "Senior Yoga Therapist"
   bio             String? // longer description
-  specialties     String[] // ["Prenatal", "Back pain", "Pranayama"]
+  /// ![string[]]
+  specialties     Json     @default("[]") // ["Prenatal", "Back pain", "Pranayama"]
   yearsExperience Int?
   classRate       Float? // ₹/class taught — overrides the studio-wide `teacher_rate_class` Setting when set
   sessionRate     Float? // ₹/1:1 session taught — overrides `teacher_rate_session` when set
@@ -376,6 +400,8 @@ model Subscription {
   currentCycleStart DateTime? // start of the active session-credit window (capped plans only; null = uncapped)
   currentBatchId    String? // the member's assigned recurring batch/timeslot (admin "Switch Batch"); informational — attendance isn't gated to it, any open class instance can still be joined
   currentBatch      ClassBatch?        @relation(fields: [currentBatchId], references: [id], onDelete: SetNull)
+
+  @@index([status, renewalDate])
 }
 
 model Setting {
@@ -392,6 +418,8 @@ model ContactMessage {
   message   String
   handled   Boolean  @default(false)
   createdAt DateTime @default(now())
+
+  @@index([handled, createdAt])
 }
 
 model NewsletterSubscriber {
@@ -416,17 +444,35 @@ model Payment {
   providerSignature      String?
   creditApplied          Float         @default(0) // ₹ of the payer's own referral-credit wallet spent on this payment
   refereeDiscountApplied Float         @default(0) // ₹ one-time new-referee discount spent on this payment
-  refundedAmount         Decimal       @default(0) @db.Decimal(10, 2) // ₹ refunded so far (cumulative across possibly multiple partial refunds) — Decimal, not Float, for the same reason as User.referralCreditBalance
+  /// Promo discount snapshot. Deliberately NOT a foreign key: Payment rows are
+  /// financial history and must survive whatever happens to a campaign, so the
+  /// code is denormalised here and PromoRedemption holds the campaign link.
+  promoCampaignId        String?
+  promoCode              String?
+  /// Major currency units, matching `amount`/`creditApplied` on this row. The
+  /// promo maths itself is done in integer minor units inside lib/promo.ts and
+  /// converted once, here.
+  promoDiscountApplied   Float         @default(0)
+  refundedAmount         Decimal       @default(0) // ₹ refunded so far (cumulative across possibly multiple partial refunds) — Decimal, not Float, for the same reason as User.referralCreditBalance
   discountConsumedAt     DateTime? // set once consumeCheckoutDiscount() has spent this payment's creditApplied/refereeDiscountApplied — confirmAndActivate has no idempotency guard of its own and can run twice for the same payment (webhook + client verify racing), so this is the claim that stops a double wallet-decrement
   createdAt              DateTime      @default(now())
   updatedAt              DateTime      @updatedAt
+
+  // Back-links for the promo holds / redemptions in the promo block at the end of
+  // this file. They add no column to Payment: the FK lives on the promo side, and a
+  // payment being removed nulls the link instead of taking the financial record.
+  promoReservations PromoReservation[] @relation("PromoReservationPayment")
+  promoRedemptions  PromoRedemption[]  @relation("PromoRedemptionPayment")
+
+  @@index([status, createdAt])
 }
 
 model ClassBatch {
   id          String   @id @default(cuid())
   name        String
   planType    PlanType
-  daysOfWeek  String[] // ["Mon", "Wed", "Fri"]
+  /// ![string[]]
+  daysOfWeek  Json     @default("[]") // ["Mon", "Wed", "Fri"]
   timeSlot    String // "06:00 AM"
   durationMin Int      @default(60) // class length, used for the join window
   teacherId   String
@@ -439,6 +485,7 @@ model ClassBatch {
 
   instances     ClassInstance[]
   subscriptions Subscription[] // members whose home/assigned batch this is (Subscription.currentBatchId)
+  promoTargets  PromoBatchTarget[] // campaigns scoped to this batch
 }
 
 model ClassInstance {
@@ -459,6 +506,7 @@ model ClassInstance {
   attendees ClassAttendance[]
 
   @@unique([batchId, date])
+  @@index([date])
 }
 
 model ClassAttendance {
@@ -520,6 +568,9 @@ model Booking {
   meetingLink String?
   remindedAt  DateTime? // claimed once the pre-session push reminder has gone out — see api/cron/class-reminders
   createdAt   DateTime      @default(now())
+
+  @@index([status, createdAt])
+  @@index([meetingLink, status, date, createdAt])
 }
 
 /// A Yoga Therapy assessment/intake. One per user (re-editable while DRAFT/SUBMITTED,
@@ -579,6 +630,8 @@ model Story {
   status     ContentStatus @default(DRAFT)
   imageUrl   String?
   createdAt  DateTime      @default(now())
+
+  @@index([status, createdAt])
 }
 
 /// The single source of truth for all Shakti content — videos, audio,
@@ -599,21 +652,24 @@ model Content {
   instagramUrl String? // optional "View on Instagram" external link
   imageUrl     String? // thumbnail / hero (as /api/media/<key>)
   videoUrl     String? // self-hosted, plays natively (as /api/media/<key>)
-  mediaUrls    String[] @default([]) // extra gallery images
+  /// ![string[]]
+  mediaUrls    Json    @default("[]") // extra gallery images
 
   ctaType             String? // 'join_next_class' | 'view_classes' | 'book_therapy' | 'open_content' | 'open_practice' | 'none'
   ctaLabel            String?
   relatedClassBatchId String? // loose pointer to a ClassBatch (resolved at read)
 
-  author String   @default("Shakti Yoga")
-  tags   String[] @default([])
+  author String @default("Shakti Yoga")
+  /// ![string[]]
+  tags   Json   @default("[]")
 
   publishedAt DateTime?
   scheduledAt DateTime? // future -> publish-scheduled cron flips it to PUBLISHED (Phase 3)
   expiresAt   DateTime? // after this the item drops out of the feed/home
   pinned      Boolean   @default(false)
   important   Boolean   @default(false) // ANNOUNCEMENT: highlighted + always-on-top
-  audience    String[]  @default([]) // plan-tier keys it targets; empty = everyone
+  /// ![string[]]
+  audience    Json      @default("[]") // plan-tier keys it targets; empty = everyone
 
   likeCount       Int @default(0)
   saveCount       Int @default(0)
@@ -679,6 +735,7 @@ model Content {
   @@index([status, type, publishedAt])
   @@index([status, category])
   @@index([scheduledAt])
+  @@index([status, type, createdAt])
 }
 
 /// A pre-edit snapshot of a Content row, written every time an admin updates
@@ -933,6 +990,7 @@ model Lead {
   @@index([email])
   @@index([status])
   @@index([nextFollowUpAt])
+  @@index([status, createdAt])
 }
 
 model LeadActivity {
@@ -967,7 +1025,8 @@ model Plan {
   price       Float
   currency    String        @default("INR")
   period      String // "month", "week", "once"
-  features    String[] // Array of feature strings
+  /// ![string[]]
+  features    Json          @default("[]") // Array of feature strings
   description String?
   status      ContentStatus @default(DRAFT)
   sortOrder   Int           @default(0)
@@ -1264,7 +1323,8 @@ model Retreat {
   startDate   DateTime
   endDate     DateTime
   description String?
-  images      String[]
+  /// ![string[]]
+  images      Json          @default("[]")
   capacity    Int?
   price       Float?
   currency    String        @default("INR")
@@ -1514,4 +1574,256 @@ model HabitLog {
 
   @@unique([userId, day, kind])
   @@index([userId, day])
+}
+
+/// Fixed-window rate limit counters (src/lib/rate-limit.ts writes these with raw SQL).
+model RateLimit {
+  key     String @id
+  count   Int
+  resetAt BigInt // epoch ms
+}
+
+// ---------------------------------------------------------------------------
+// Promo codes / discount campaigns (src/lib/promo.ts)
+//
+// All money on these tables is INTEGER MINOR UNITS (paise, cents) — see the
+// note on PromoCampaign. The existing Payment columns stay in major units
+// (Float), so exactly one conversion happens, at the checkout boundary.
+// ---------------------------------------------------------------------------
+
+enum PromoDiscountType {
+  PERCENT
+  FIXED
+}
+
+/// DRAFT/SCHEDULED/ACTIVE/PAUSED/EXPIRED/EXHAUSTED/ARCHIVED. Only DRAFT, PAUSED
+/// and ARCHIVED are states an admin sets by hand — SCHEDULED, EXPIRED and
+/// EXHAUSTED are derived from the dates and counters (see effectiveStatus()), so
+/// a campaign can never hand out a discount after its window closes even if an
+/// admin forgets to switch it off.
+enum PromoStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  PAUSED
+  EXPIRED
+  EXHAUSTED
+  ARCHIVED
+}
+
+enum PromoScope {
+  ALL
+  SELECTED
+}
+
+enum PromoCustomerScope {
+  ALL
+  NEW
+  EXISTING
+  SELECTED
+}
+
+/// Optional targeting on trial history. Constrains who may get the *discount* —
+/// never whether they may pay (the trial must stay optional, see lib/subscription).
+enum PromoTrialScope {
+  ANY
+  TRIAL_STARTED
+  TRIAL_NOT_STARTED
+}
+
+enum PromoReservationStatus {
+  RESERVED
+  CONSUMED
+  RELEASED
+}
+
+enum PromoRedemptionStatus {
+  ACTIVE
+  REVERSED
+}
+
+/// A promotional campaign: the code itself, what it gives away, the window it is
+/// live in, and the atomic counters that enforce its limits.
+model PromoCampaign {
+  id           String      @id @default(cuid())
+  /// Normalised (trimmed, uppercased) before every write. `COLLATE NOCASE` in D1
+  /// makes the unique constraint case-insensitive, so "diwali25" and "DIWALI25"
+  /// cannot both exist.
+  code         String      @unique
+  campaignName String
+  description  String?
+  status       PromoStatus @default(DRAFT)
+
+  discountType     PromoDiscountType
+  /// 1-100, used when discountType = PERCENT.
+  percent          Int?
+  /// Minor units (₹500 off = 50000), used when discountType = FIXED.
+  amountMinor      Int?
+  /// FIXED amounts are per-currency; quoting a USD checkout against an INR
+  /// amount is refused rather than converted at an invented rate.
+  currency         String            @default("INR")
+  /// Ceiling on a PERCENT discount, in minor units. null = uncapped.
+  maxDiscountMinor Int?
+  /// Smallest gross order the code accepts, in minor units. null = none.
+  minPurchaseMinor Int?
+
+  startsAt     DateTime?
+  /// null = no expiry (explicitly allowed).
+  expiresAt    DateTime?
+  /// null = unlimited redemptions.
+  usageLimit   Int?
+  /// null = unlimited per customer.
+  perUserLimit Int?
+  /// Cumulative discount ceiling, in minor units. null = no budget cap.
+  budgetMinor  Int?
+
+  /// Off by default: a promo does not combine with referral credit or the
+  /// one-time referee discount unless this is switched on.
+  allowStacking     Boolean            @default(false)
+  /// Restrict to customers with no earlier PAID payment.
+  firstPurchaseOnly Boolean            @default(false)
+  trialScope        PromoTrialScope    @default(ANY)
+  customerScope     PromoCustomerScope @default(ALL)
+  planScope         PromoScope         @default(ALL)
+  classScope        PromoScope         @default(ALL)
+
+  /// Redemption restoration policy on refund: when false (the default) a refunded
+  /// order leaves the redemption consumed — the budget and usage it used are
+  /// gone. When true the redemption is reversed and its slot is handed back.
+  restoreOnRefund Boolean @default(false)
+
+  // Counters. Every mutation is a conditional single-statement claim, because
+  // D1 runs $transaction as separate statements (see src/lib/promo.ts).
+  // Holds are deliberately NOT counted in a column: a `reservedCount` written in a
+  // separate statement from the reservation row itself is the one number here that
+  // could drift if a request dies between the two, and a drifted counter silently
+  // locks a campaign. Live holds are derived from PromoReservation instead.
+  redeemedCount      Int @default(0)
+  discountSpentMinor Int @default(0)
+  revenueMinor       Int @default(0)
+
+  createdById    String?
+  createdByEmail String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  plans        PromoPlanTarget[]
+  batches      PromoBatchTarget[]
+  customers    PromoCustomerTarget[]
+  reservations PromoReservation[]
+  redemptions  PromoRedemption[]
+
+  @@index([status, expiresAt])
+  @@index([status, startsAt])
+  @@index([createdById])
+}
+
+/// Which membership plans a `planScope = SELECTED` campaign may discount.
+/// Values are pricing ladder keys (lib/pricing LADDER), not free text.
+model PromoPlanTarget {
+  id         String        @id @default(cuid())
+  campaignId String
+  campaign   PromoCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  planKey    String
+  createdAt  DateTime      @default(now())
+
+  @@unique([campaignId, planKey])
+  @@index([planKey])
+}
+
+/// Which class batches a `classScope = SELECTED` campaign covers. A plan is
+/// eligible when it grants access to one of them (batch.planType matches the
+/// plan's dbPlanType), so the rule is checkable at membership checkout time.
+model PromoBatchTarget {
+  id         String        @id @default(cuid())
+  campaignId String
+  campaign   PromoCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  batchId    String
+  batch      ClassBatch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  createdAt  DateTime      @default(now())
+
+  @@unique([campaignId, batchId])
+  @@index([batchId])
+}
+
+/// The accounts a `customerScope = SELECTED` campaign is limited to.
+model PromoCustomerTarget {
+  id         String        @id @default(cuid())
+  campaignId String
+  campaign   PromoCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime      @default(now())
+
+  @@unique([campaignId, userId])
+  @@index([userId])
+}
+
+/// A time-limited hold on one redemption, taken when a discounted checkout starts
+/// and either finalised into a PromoRedemption or released. Without an expiry a
+/// abandoned checkout would block a seat on a capped campaign forever.
+model PromoReservation {
+  id            String                 @id @default(cuid())
+  campaignId    String
+  campaign      PromoCampaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The Payment row this hold belongs to (nullable until one exists).
+  paymentId     String?
+  payment       Payment?               @relation("PromoReservationPayment", fields: [paymentId], references: [id], onDelete: SetNull)
+  /// What the server priced at reserve time. Re-checked against a fresh quote
+  /// before the order is created, and snapshotted again on redemption.
+  grossMinor    Int
+  discountMinor Int
+  netMinor      Int
+  currency      String
+  planKey       String?
+  status        PromoReservationStatus @default(RESERVED)
+  expiresAt     DateTime
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  @@unique([paymentId])
+  @@index([campaignId, status, expiresAt])
+  @@index([userId, status])
+}
+
+/// The immutable record that a discount was actually spent. Written once, at
+/// server-verified payment, and never edited when the campaign changes — so
+/// historical redemptions keep showing the terms that applied at the time.
+model PromoRedemption {
+  id            String        @id @default(cuid())
+  campaignId    String
+  campaign      PromoCampaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  /// One redemption per payment: the unique key is what makes a replayed webhook
+  /// or a racing client verify a no-op instead of a second spend.
+  paymentId     String?       @unique
+  payment       Payment?      @relation("PromoRedemptionPayment", fields: [paymentId], references: [id], onDelete: SetNull)
+  reservationId String?       @unique
+
+  // --- snapshot of the campaign as it was when this was redeemed ---
+  code             String
+  discountType     PromoDiscountType
+  percent          Int?
+  amountMinor      Int?
+  maxDiscountMinor Int?
+  restoreOnRefund  Boolean           @default(false)
+
+  grossMinor    Int
+  discountMinor Int
+  netMinor      Int
+  currency      String
+  planKey       String?
+  planType      String?
+
+  status     PromoRedemptionStatus @default(ACTIVE)
+  redeemedAt DateTime              @default(now())
+  reversedAt DateTime?
+
+  @@index([campaignId, userId, status])
+  @@index([campaignId, redeemedAt])
+  @@index([userId])
 }

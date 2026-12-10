@@ -55,6 +55,8 @@ export async function deleteAccount(userId: string): Promise<void> {
         }
     }
 
+    // Not atomic on D1. Keep the user anonymisation last: if an earlier step
+    // fails, the member can still sign in and retry, and every step repeats safely.
     await prisma.$transaction([
         prisma.pushToken.deleteMany({ where: { userId } }),
         // Daily habits include step counts read from Apple Health / Health

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { RetreatKind } from '@prisma/client';
+import { RetreatKind } from '@/generated/prisma/client';
 import { resolveRegion } from '@/lib/region';
 import { getUsdToInrRate, convertForDisplay } from '@/lib/fx';
 

@@ -73,9 +73,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     if (decisions.length === 0) return NextResponse.json({ error: 'Nothing to confirm.' }, { status: 400 });
 
     const { confirmed } = await applyAttendance(id, decisions, admin.id);
-    // Keep the instance's summary count in step.
     const present = await prisma.classAttendance.count({ where: { classInstanceId: id, status: 'PRESENT' } });
-    await prisma.classInstance.update({ where: { id }, data: { attendanceCount: present } });
 
     await auditAs({ id: admin.id, email: admin.email }, request)({
         action: 'class.attendance.confirm', entity: 'ClassInstance', entityId: id,

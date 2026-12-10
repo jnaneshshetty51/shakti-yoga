@@ -5,7 +5,7 @@ import { recordAudit } from '@/lib/audit';
 import { getClientIp, rateLimit } from '@/lib/rate-limit';
 import { uploadFile, deleteFile, mediaSrc, toStorageKey } from '@/lib/storage';
 import { validateImageField } from '@/lib/image-upload';
-import { Role } from '@prisma/client';
+import { Role } from '@/generated/prisma/client';
 
 const STAFF_ROLES: Role[] = [Role.TEACHER, Role.STAFF_ADMIN, Role.SUPER_ADMIN];
 
