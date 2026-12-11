@@ -72,7 +72,7 @@ export default function ConsentScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Consent & Permissions" />
+      <ScreenHeader title="Consent & Permissions" subtitle="Choose what the app can access on this device." />
       <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
         <BodyText muted style={{ marginBottom: spacing.md }}>
           Shakti only asks for what a feature needs. Tap a row to change it — most changes open your phone&rsquo;s settings.

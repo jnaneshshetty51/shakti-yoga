@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ScrollView, View, TextInput, StyleSheet, KeyboardAvoidingView, Platform } from "react-native";
+import { router } from "expo-router";
 import { Screen, BodyText, Card, Button, Badge, LoadingView, EmptyState } from "@/components/ui";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { api, ApiError } from "@/lib/api";
@@ -28,6 +29,8 @@ export default function SupportScreen() {
   const isOpen = conversation?.status === "OPEN";
 
   const [subject, setSubject] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const topics = ["Class link", "Billing", "Membership", "Other"];
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -40,6 +43,7 @@ export default function SupportScreen() {
       await api.post("/api/support", { subject: subject.trim() || null, message: draft.trim() });
       setDraft("");
       setSubject("");
+      setNotice("Message sent to Shakti Yoga support.");
       await reload();
     } catch (err) {
       setSendError(err instanceof ApiError ? err.message : "Couldn't start that conversation. Please try again.");
@@ -55,6 +59,7 @@ export default function SupportScreen() {
     try {
       await api.post(`/api/support/${conversation.id}/messages`, { message: draft.trim() });
       setDraft("");
+      setNotice("Reply sent.");
       await reload();
     } catch (err) {
       setSendError(err instanceof ApiError ? err.message : "Couldn't send that message. Please try again.");
@@ -65,18 +70,18 @@ export default function SupportScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Support" />
+      <ScreenHeader title="Support" subtitle="Message the Shakti team about your account or classes." />
       {loading ? (
         <LoadingView />
       ) : error ? (
-        <EmptyState title="Couldn't load Support" subtitle={error} />
+        <EmptyState title="Couldn't load Support" subtitle={error} onRetry={reload} />
       ) : (
         <KeyboardAvoidingView
           style={{ flex: 1 }}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           keyboardVerticalOffset={90}
         >
-          <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: spacing.lg }}>
             {conversation && (
               <Card style={{ marginBottom: spacing.md }}>
                 <View style={styles.rowBetween}>
@@ -98,6 +103,7 @@ export default function SupportScreen() {
               </Card>
             )}
 
+            {notice && <View style={styles.notice} accessibilityLiveRegion="polite"><BodyText>{notice}</BodyText></View>}
             {sendError && <BodyText style={{ color: colors.danger, marginBottom: spacing.sm }}>{sendError}</BodyText>}
 
             {!conversation || !isOpen ? (
@@ -107,18 +113,23 @@ export default function SupportScreen() {
                     That conversation is closed. Start a new one below.
                   </BodyText>
                 )}
+                <BodyText style={{fontWeight:"700",marginBottom:spacing.xs}}>What is this about?</BodyText>
+                <View style={styles.topics}>
+                  {topics.map((topic) => <Button key={topic} variant={subject === topic ? "primary" : "outline"}
+                    style={styles.topic} accessibilityState={{ selected: subject === topic }} onPress={() => { setNotice(null); setSubject(topic); }}>{topic}</Button>)}
+                </View>
                 <TextInput
                   style={styles.input}
                   value={subject}
                   onChangeText={setSubject}
-                  placeholder="Subject (optional)"
+                  accessibilityLabel="Subject" placeholder="Class link, billing, or membership (optional)"
                   placeholderTextColor={colors.muted}
                 />
                 <TextInput
                   style={[styles.input, styles.multiline]}
                   value={draft}
-                  onChangeText={setDraft}
-                  placeholder="How can we help?"
+                  onChangeText={(value) => { setNotice(null); setDraft(value); }}
+                  accessibilityLabel="Message to support" placeholder="Tell us what you need help with"
                   placeholderTextColor={colors.muted}
                   multiline
                 />
@@ -131,13 +142,14 @@ export default function SupportScreen() {
                 <TextInput
                   style={[styles.input, { flex: 1 }]}
                   value={draft}
-                  onChangeText={setDraft}
-                  placeholder="Type a message…"
+                  onChangeText={(value) => { setNotice(null); setDraft(value); }}
+                  accessibilityLabel="Reply to support" placeholder="Type your reply…"
                   placeholderTextColor={colors.muted}
                 />
                 <Button loading={busy} disabled={!draft.trim()} onPress={reply}>Send</Button>
               </View>
             )}
+            <Button variant="ghost" onPress={() => router.push("/faq")} style={{marginTop:spacing.md}}>Browse Help & FAQ</Button>
           </ScrollView>
         </KeyboardAvoidingView>
       )}
@@ -146,6 +158,9 @@ export default function SupportScreen() {
 }
 
 const styles = StyleSheet.create({
+  topics: {flexDirection:"row", flexWrap:"wrap", gap:spacing.xs, marginBottom:spacing.sm},
+  topic: {minHeight:44,paddingHorizontal:spacing.sm,paddingVertical:spacing.xs},
+  notice: {backgroundColor:colors.sage,borderRadius:radius.sm,padding:spacing.md,marginBottom:spacing.md},
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   bubble: { borderRadius: radius.card, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, marginTop: spacing.xs, maxWidth: "85%" },
   mine: { alignSelf: "flex-end", backgroundColor: colors.primary },

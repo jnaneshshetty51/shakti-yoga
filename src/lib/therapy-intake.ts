@@ -3,6 +3,7 @@ import { ValidationError } from '@/lib/validation';
 import { TherapyIntakeStatus, type TherapyIntake } from '@/generated/prisma/client';
 import { sendEmail, emailLayout } from '@/lib/email';
 import { sendPush } from '@/lib/push';
+import { escapeHtml } from '@/lib/form-notify';
 import { SITE_URL } from '@/lib/site';
 
 /** Fields the applicant can fill in, one sitting, saved as they go. */
@@ -86,15 +87,18 @@ export type SaveResult =
 
 /** Create-or-update the caller's draft. Refuses once a therapist has started reviewing it. */
 export async function saveIntakeDraft(userId: string, fields: IntakeDraftFields): Promise<SaveResult> {
-    const existing = await prisma.therapyIntake.findUnique({ where: { userId } });
-    if (existing && !isEditable(existing.status)) {
-        return { ok: false, error: 'Your assessment is already under review and can no longer be edited.', status: 409 };
+    const existing = await prisma.therapyIntake.findUnique({ where: { userId }, select: { id: true } });
+    if (!existing) {
+        try {
+            const intake = await prisma.therapyIntake.create({ data: { userId, ...fields } });
+            return { ok: true, intake };
+        } catch (error) {
+            if ((error as { code?: string }).code !== 'P2002') throw error;
+        }
     }
-    const intake = await prisma.therapyIntake.upsert({
-        where: { userId },
-        create: { userId, ...fields },
-        update: fields,
-    });
+    const updated = await prisma.therapyIntake.updateMany({ where: { userId, status: { in: EDITABLE_STATUSES } }, data: fields });
+    if (!updated.count) return { ok: false, error: 'Your assessment is already under review and can no longer be edited.', status: 409 };
+    const intake = await prisma.therapyIntake.findUniqueOrThrow({ where: { userId } });
     return { ok: true, intake };
 }
 
@@ -115,10 +119,12 @@ export async function submitIntake(userId: string): Promise<SaveResult> {
     if (!existing.consentGiven) {
         return { ok: false, error: 'Please give consent to continue.', status: 400 };
     }
-    const intake = await prisma.therapyIntake.update({
-        where: { userId },
+    const updated = await prisma.therapyIntake.updateMany({
+        where: { userId, status: { in: EDITABLE_STATUSES }, updatedAt: existing.updatedAt },
         data: { status: TherapyIntakeStatus.SUBMITTED, submittedAt: new Date() },
     });
+    if (!updated.count) return { ok: false, error: 'Your assessment changed. Reload before submitting.', status: 409 };
+    const intake = await prisma.therapyIntake.findUniqueOrThrow({ where: { userId } });
     return { ok: true, intake };
 }
 
@@ -126,10 +132,11 @@ export type Decision = 'RECOMMENDED' | 'RECOMMENDED_WITH_CONDITIONS' | 'NOT_RECO
 
 /** Admin marks an intake as opened for review — locks it from further applicant edits. */
 export async function beginReview(intakeId: string): Promise<TherapyIntake> {
-    return prisma.therapyIntake.update({
-        where: { id: intakeId },
+    await prisma.therapyIntake.updateMany({
+        where: { id: intakeId, status: TherapyIntakeStatus.SUBMITTED },
         data: { status: TherapyIntakeStatus.UNDER_REVIEW },
     });
+    return prisma.therapyIntake.findUniqueOrThrow({ where: { id: intakeId } });
 }
 
 export async function decideIntake(
@@ -151,24 +158,23 @@ export async function decideIntake(
 
     if (decision === 'RECOMMENDED' || decision === 'RECOMMENDED_WITH_CONDITIONS') {
         const firstName = intake.user.name?.split(' ')[0] || 'there';
-        sendEmail({
+        await Promise.all([sendEmail({
             to: intake.user.email,
             subject: 'Your Yoga Therapy assessment recommendation is ready',
             html: emailLayout(
-                `<p>Namaste ${firstName},</p>
+                `<p>Namaste ${escapeHtml(firstName)},</p>
                  <p>A Shakti Yoga Therapist has reviewed your assessment and you are <strong>recommended for Yoga Therapy</strong>.${decision === 'RECOMMENDED_WITH_CONDITIONS' ? ' Our team noted a few conditions to consider as we tailor your program.' : ''}</p>
-                 ${notes ? `<p style="background:#F7F5F0;padding:12px;border-radius:8px;border-left:3px solid #4A6741;"><strong>Therapist Notes:</strong> ${notes}</p>` : ''}
-                 <p>You can now book your free consultation to discuss your personalized therapy plan:</p>
-                 <p><a href="${SITE_URL}/dashboard/therapy" style="background:#4A6741;color:#fff;padding:10px 20px;border-radius:24px;text-decoration:none;display:inline-block;font-weight:bold;">View Your Assessment & Book Consultation</a></p>`,
+                 ${notes ? `<p style="background:#F7F5F0;padding:12px;border-radius:8px;border-left:3px solid #4A6741;"><strong>Therapist Notes:</strong> ${escapeHtml(notes)}</p>` : ''}
+                 <p>View your recommendation and the next steps for your therapy plan:</p>
+                 <p><a href="${SITE_URL}/yoga-therapy/intake" style="background:#4A6741;color:#fff;padding:10px 20px;border-radius:24px;text-decoration:none;display:inline-block;font-weight:bold;">View your assessment</a></p>`,
             ),
-        }).catch(() => {});
-
+        }).catch(error => console.error('[therapy] Recommendation email failed', error)),
         sendPush(intake.userId, {
             title: 'Assessment Reviewed',
-            body: 'Your Yoga Therapy assessment is recommended! Tap to book your consultation.',
+            body: 'Your Yoga Therapy assessment is recommended! Tap to view your recommendation.',
             url: '/therapy-intake',
             channelId: 'sessions',
-        }).catch(() => {});
+        }).catch(error => console.error('[therapy] Recommendation push failed', error))]);
     }
 
     return intake;

@@ -238,6 +238,11 @@ function CheckoutContent() {
             });
             const data = await res.json();
 
+            if (res.status === 403 && data.assessmentRequired) {
+                setIsProcessing(false);
+                router.push("/yoga-therapy/intake");
+                return;
+            }
             if (!res.ok) {
                 throw new Error(data.error || "Checkout failed");
             }

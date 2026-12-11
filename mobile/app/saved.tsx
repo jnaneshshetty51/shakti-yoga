@@ -126,7 +126,7 @@ export default function SavedScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Saved & Downloads" />
+      <ScreenHeader title="Saved & Downloads" subtitle="Find your bookmarks and offline practices." />
 
       {/* Main Segmented Switch */}
       <View style={styles.segmentContainer}>
@@ -185,7 +185,7 @@ export default function SavedScreen() {
           ) : items.length === 0 ? (
             <EmptyState
               title="Nothing saved yet"
-              subtitle="Open a post in Explore and tap its bookmark to keep it here."
+              subtitle="Open a post in Practice and tap its bookmark to keep it here." retryLabel="Browse Practice" onRetry={() => router.push("/(tabs)/practice")}
             />
           ) : (
             <FlatList
@@ -225,7 +225,7 @@ export default function SavedScreen() {
           ) : offlineItems.length === 0 ? (
             <EmptyState
               title="No offline practices yet"
-              subtitle="Open any practice and tap the download icon to save it for offline yoga sessions."
+              subtitle="Download a supported practice so you can use it offline." retryLabel="Find a practice" onRetry={() => router.push("/practices")}
             />
           ) : (
             <FlatList

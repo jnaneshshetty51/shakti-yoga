@@ -269,7 +269,7 @@ export default function PostDetailScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Discussion" />
+      <ScreenHeader title="Discussion" subtitle="Follow the conversation and reply in context." />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}

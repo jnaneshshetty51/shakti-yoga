@@ -18,26 +18,25 @@ export default function EverydayInfoScreen() {
   const isMember = !!user && MEMBER_ROLES.has(user.role);
 
   const cta = () => {
-    if (!user) return router.push("/(auth)/signup");
+    if (!user) return router.push({ pathname: "/(auth)/signup", params: { next: "everyday" } });
     if (isMember) return router.push("/(tabs)/classes");
     return router.push("/subscribe");
   };
 
   return (
     <Screen>
-      <ScreenHeader title="Everyday Yoga" />
+      <ScreenHeader title="Everyday Yoga" subtitle="Live group classes you can join from home." />
       <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
-        <Heading size="lg">Live classes, every day</Heading>
+        <Heading size="lg">Live yoga that fits your week</Heading>
         <BodyText muted style={{ marginTop: spacing.sm }}>
-          Join live classes over Google Meet, in batches timed to your timezone. No booking — turn up to any
-          batch that suits you. Each plan&apos;s class allowance is shown below and in Membership.
+          Join a scheduled group class over Google Meet. Check Classes for the current timetable in your device’s time zone. Your plan’s class allowance appears in Membership.
         </BodyText>
 
         <Heading size="sm" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>Plans</Heading>
         {loading ? <LoadingView /> : error ? <EmptyState title="Couldn’t load plans" subtitle={error} onRetry={reload} /> : <PlanList plans={plans} />}
 
         <Button style={{ marginTop: spacing.lg }} onPress={cta}>
-          {!user ? "Start Free Trial" : isMember ? "Go to my classes" : "Subscribe"}
+          {!user ? "Create an account to get started" : isMember ? "Go to my classes" : "Subscribe"}
         </Button>
         {!user && (
           <>

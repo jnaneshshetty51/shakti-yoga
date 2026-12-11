@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { View, Text, TextInput, Image, StyleSheet, ScrollView, Pressable } from "react-native";
-import { router, Link, useLocalSearchParams } from "expo-router";
+import { Link, useLocalSearchParams } from "expo-router";
 import { Screen, Heading, BodyText, Button } from "@/components/ui";
 import { useAuth, ApiError } from "@/context/AuthContext";
 import { openLegal } from "@/lib/legal";
+import { getAuthIntent, authIntentHint } from "@/lib/auth-intent";
 import { colors, spacing, radius } from "@/theme";
 
 const logo = require("../../assets/splash.png");
@@ -19,7 +20,8 @@ function Field({ label, halfWidth, ...props }: { label: string; halfWidth?: bool
 
 export default function SignupScreen() {
   const { register } = useAuth();
-  const { ref } = useLocalSearchParams<{ ref?: string }>();
+  const { ref, next } = useLocalSearchParams<{ ref?: string; next?: string }>();
+  const intent = getAuthIntent(next);
   const initialRef = typeof ref === "string" ? ref.trim().toUpperCase().slice(0, 24) : "";
   const [referralCode, setReferralCode] = useState(initialRef);
   const [showReferralInput, setShowReferralInput] = useState(Boolean(initialRef));
@@ -47,7 +49,6 @@ export default function SignupScreen() {
         phone: phone || undefined,
         referralCode: referralCode.trim() || undefined,
       });
-      router.replace("/(tabs)");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't create your account. Check your connection and try again.");
     } finally {
@@ -64,6 +65,7 @@ export default function SignupScreen() {
           You don&rsquo;t have to pick a program yet — explore first if you like.
         </BodyText>
 
+        {intent && <BodyText muted style={{ marginBottom: spacing.md }}>{authIntentHint(intent)}</BodyText>}
         {error && <BodyText style={styles.error}>{error}</BodyText>}
 
         {initialRef ? (
@@ -78,10 +80,11 @@ export default function SignupScreen() {
           <Field label="First name" value={firstName} onChangeText={setFirstName} halfWidth />
           <Field label="Last name" value={lastName} onChangeText={setLastName} halfWidth />
         </View>
-        <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
+        <Field label="Email" autoComplete="email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
         <Field label="Phone (optional)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
         <Field label="Country (optional)" value={country} onChangeText={setCountry} />
-        <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder="At least 8 characters" />
+        <Field label="Password" autoComplete="new-password" value={password} onChangeText={setPassword} secureTextEntry placeholder="At least 8 characters" />
+        <BodyText muted style={{ fontSize: 13, marginBottom: spacing.sm }}>Use at least 8 characters for your password.</BodyText>
 
         {!showReferralInput ? (
           <Pressable onPress={() => setShowReferralInput(true)} style={{ marginTop: spacing.xs, marginBottom: spacing.sm, alignSelf: "flex-start" }}>
@@ -108,7 +111,7 @@ export default function SignupScreen() {
           Create Account
         </Button>
 
-        <Link href="/(auth)/login" style={styles.switchLink}>
+        <Link href={{ pathname: "/(auth)/login", params: intent ? { next: intent } : {} }} style={styles.switchLink}>
           <BodyText muted>Already have an account? <BodyText style={{ color: colors.primary, fontWeight: "700" }}>Log in</BodyText></BodyText>
         </Link>
       </ScrollView>

@@ -1,7 +1,7 @@
 import * as Linking from "expo-linking";
 
 const PUBLIC_ROUTES = new Set([
-  "/info/everyday", "/info/therapy", "/book-consult", "/contact", "/faq", "/events", "/updates",
+  "/info/everyday", "/info/therapy", "/book-consult", "/family", "/contact", "/faq", "/events", "/updates",
   "/testimonials", "/practices", "/events/[id]", "/practice/[id]", "/content/[id]",
 ]);
 
@@ -33,7 +33,7 @@ export function resolveNotificationPath(url?: string | null): string {
     "/dashboard/certificates": "/certificates",
     "/dashboard/activity": "/activity",
     "/dashboard/therapy": "/therapy",
-    "/dashboard/therapy/book": "/therapy",
+    "/dashboard/therapy/schedule": "/therapy",
     "/dashboard/therapy/notes": "/therapy",
     "/dashboard/refer": "/refer",
     "/dashboard/family": "/family",
@@ -70,7 +70,7 @@ export function resolveIncomingUrl(url: string): string {
     if (clean === "/reset-password") {
       const token = queryParams?.token;
       const raw = Array.isArray(token) ? token[0] : token;
-      return raw ? `/(auth)/reset-password?token=${encodeURIComponent(raw)}` : "/(auth)/login";
+      return raw ? `/(auth)/reset-password?token=${encodeURIComponent(raw)}` : "/(auth)/reset-password";
     }
 
     return resolveNotificationPath(clean);

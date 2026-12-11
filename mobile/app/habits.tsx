@@ -33,10 +33,10 @@ function ProgressBar({ value, goal }: { value: number; goal: number }) {
 function Stepper({ onMinus, onPlus, disabled }: { onMinus: () => void; onPlus: () => void; disabled?: boolean }) {
   return (
     <View style={styles.stepper}>
-      <Pressable onPress={onMinus} disabled={disabled} style={styles.stepBtn} accessibilityLabel="Decrease" hitSlop={6}>
+      <Pressable accessibilityRole="button" onPress={onMinus} disabled={disabled} style={styles.stepBtn} accessibilityLabel="Decrease habit count" hitSlop={6}>
         <Ionicons name="remove" size={20} color={colors.primary} />
       </Pressable>
-      <Pressable onPress={onPlus} disabled={disabled} style={[styles.stepBtn, styles.stepBtnPrimary]} accessibilityLabel="Increase" hitSlop={6}>
+      <Pressable accessibilityRole="button" onPress={onPlus} disabled={disabled} style={[styles.stepBtn, styles.stepBtnPrimary]} accessibilityLabel="Increase habit count" hitSlop={6}>
         <Ionicons name="add" size={20} color={colors.white} />
       </Pressable>
     </View>
@@ -63,8 +63,10 @@ export default function HabitsScreen() {
       const res = await api.post<HabitsResponse>("/api/me/habits", { kind, value, source });
       setData(res);
       if (res.newBadges && res.newBadges.length) setCelebrate(res.newBadges);
+      return true;
     } catch (e) {
       Alert.alert("Couldn't save", e instanceof Error ? e.message : "Please try again.");
+      return false;
     } finally {
       setBusy(null);
     }
@@ -99,13 +101,12 @@ export default function HabitsScreen() {
     await syncSteps();
   };
 
-  if (loading && !data) return <Screen><ScreenHeader title="Daily Habits" /><LoadingView /></Screen>;
+  if (loading && !data) return <Screen><ScreenHeader title="Daily Habits" subtitle="Small steps you can track at your own pace." /><LoadingView /></Screen>;
   if (error && !data) {
     return (
       <Screen>
-        <ScreenHeader title="Daily Habits" />
-        <EmptyState title="Couldn't load your habits" subtitle={error} />
-        <Button variant="outline" onPress={reload} style={{ margin: spacing.lg }}>Try again</Button>
+        <ScreenHeader title="Daily Habits" subtitle="Small steps you can track at your own pace." />
+        <EmptyState title="Couldn't load your habits" subtitle={error} onRetry={reload} />
       </Screen>
     );
   }
@@ -115,11 +116,15 @@ export default function HabitsScreen() {
   const water = byKind("water");
   const steps = byKind("steps");
   const mindful = byKind("mindful");
+  if (!water || !steps || !mindful) return <Screen>
+    <ScreenHeader title="Daily Habits" subtitle="Small steps you can track at your own pace." />
+    <EmptyState title="Your habit goals aren’t available yet" subtitle="Refresh to check for your goals." onRetry={reload} />
+  </Screen>;
   const doneCount = data.habits.filter((h) => h.done).length;
 
   return (
     <Screen>
-      <ScreenHeader title="Daily Habits" />
+      <ScreenHeader title="Daily Habits" subtitle="Small steps you can track at your own pace." />
       <ScrollView
         contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xl * 2 }}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={async () => { await reload(); if (healthOn) syncSteps(); }} tintColor={colors.primary} />}
@@ -219,10 +224,10 @@ export default function HabitsScreen() {
               />
               <Button
                 variant="secondary"
-                onPress={() => {
-                  if (!stepsDraft) return;
-                  save("steps", Number(stepsDraft));
-                  setStepsDraft("");
+                loading={busy === "steps"}
+                disabled={!stepsDraft}
+                onPress={async () => {
+                  if (stepsDraft && await save("steps", Number(stepsDraft))) setStepsDraft("");
                 }}
               >
                 Save

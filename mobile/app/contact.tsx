@@ -37,7 +37,7 @@ export default function ContactScreen() {
   const { user } = useAuth();
   return (
     <Screen>
-      <ScreenHeader title="Contact Shakti" />
+      <ScreenHeader title="Contact Shakti" subtitle="Get help by WhatsApp, phone or email." />
       <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
         <Heading size="md" style={{ marginBottom: spacing.md }}>We&rsquo;re here to help</Heading>
         <Card style={{ padding: 0, overflow: "hidden" }}>

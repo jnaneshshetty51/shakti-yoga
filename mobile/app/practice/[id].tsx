@@ -173,6 +173,7 @@ export default function PracticeDetailScreen() {
     <Screen>
       <ScreenHeader
         title="Practice"
+        subtitle="Choose how you want to follow this session."
         rightAction={
           user && p?.videoUrl && !isExternalVideo && Platform.OS !== "web" ? (
             <Pressable
@@ -200,7 +201,7 @@ export default function PracticeDetailScreen() {
       {loading ? (
         <LoadingView />
       ) : error || !p ? (
-        <EmptyState title="Not found" subtitle={error ?? undefined} />
+        <EmptyState title={error ? "Couldn’t load this practice" : "Practice not found"} subtitle={error ?? "It may have been removed."} retryLabel="Browse other practices" onRetry={() => router.push("/practices")} />
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent}>
           {/* Hero Thumbnail with In-App Play Overlay */}

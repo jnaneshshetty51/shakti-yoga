@@ -1,7 +1,7 @@
-import React from "react";
-import { View, ScrollView, RefreshControl, StyleSheet } from "react-native";
-import { Link } from "expo-router";
-import { Screen, Heading, BodyText, Card, Badge, Button, LoadingView, EmptyState } from "@/components/ui";
+import React, { useCallback, useEffect, useRef } from "react";
+import { View, ScrollView, RefreshControl, StyleSheet, AppState } from "react-native";
+import { Link, useFocusEffect } from "expo-router";
+import { Screen, Heading, BodyText, Card, Badge, Button, LoadingView, EmptyState, PageIntro } from "@/components/ui";
 import { SessionBalanceCard } from "@/components/SessionBalanceCard";
 import { TherapyScheduleView } from "@/components/TherapyScheduleView";
 import { useAuth } from "@/context/AuthContext";
@@ -43,7 +43,7 @@ function ClassCard({ item, onChanged }: { item: ClassView; onChanged: () => void
         loading={joiningId === item.id}
         onPress={async () => { if (await joinClass(item.id)) onChanged(); }}
       >
-        {item.status === "Cancelled" ? "Cancelled" : item.joinable ? "Join Class" : statusLabel(item)}
+        {item.status === "Cancelled" ? "Cancelled" : item.joinable ? "Join Google Meet" : statusLabel(item)}
       </Button>
       {canLeave && (
         <Button
@@ -65,12 +65,26 @@ export default function ClassesScreen() {
   const { user } = useAuth();
   const { data, loading, error, reload } = useResource(() => api.get<ClassesResponse>("/api/classes"), []);
 
+  const nextBoundary = (data?.today ?? []).map((entry) => new Date(entry.joinOpensAt).getTime())
+    .filter((stamp) => Number.isFinite(stamp) && stamp > Date.now())
+    .sort((a, b) => a - b)[0];
+  useEffect(() => {
+    if (nextBoundary == null) return;
+    const timer = setTimeout(reload, Math.max(250, nextBoundary - Date.now() + 250));
+    return () => clearTimeout(timer);
+  }, [nextBoundary, reload]);
+  const alreadyFocused = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (alreadyFocused.current) reload();
+    alreadyFocused.current = true;
+    const listener = AppState.addEventListener("change", (state) => { if (state === "active") reload(); });
+    return () => listener.remove();
+  }, [reload]));
+
   if (user?.role === "member_therapy") {
     return (
       <Screen>
-        <View style={styles.header}>
-          <Heading size="lg">My Therapy</Heading>
-        </View>
+        <PageIntro title="My Therapy" subtitle="Your upcoming one-to-one sessions." />
         <TherapyScheduleView />
       </Screen>
     );
@@ -80,11 +94,9 @@ export default function ClassesScreen() {
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <Heading size="lg">Classes</Heading>
-      </View>
-      {loading ? (
-        <LoadingView />
+      <PageIntro title="Classes" subtitle="Live group yoga · times shown in your device’s time zone" />
+      {loading && !data ? (
+        <LoadingView label="Loading your timetable…" />
       ) : error ? (
         <EmptyState title="Couldn't load the timetable" subtitle={error} onRetry={reload} />
       ) : !data || !access?.ok ? (
@@ -146,7 +158,6 @@ export default function ClassesScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
   card: { marginBottom: spacing.sm },
   upcomingRow: { paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
 });

@@ -1,13 +1,16 @@
 import React, { useState } from "react";
 import { ScrollView, View, TextInput, Image, StyleSheet } from "react-native";
-import { Link } from "expo-router";
+import { Link, useLocalSearchParams } from "expo-router";
 import { Screen, Heading, BodyText, Button } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { getAuthIntent } from "@/lib/auth-intent";
 import { colors, spacing, radius } from "@/theme";
 
 const logo = require("../../assets/splash.png");
 
 export default function ForgotPasswordScreen() {
+  const { next } = useLocalSearchParams<{ next?: string }>();
+  const intent = getAuthIntent(next);
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +45,9 @@ export default function ForgotPasswordScreen() {
             If an account exists for {email.trim() || "that address"}, we&rsquo;ve sent a link to reset your
             password. It&rsquo;s valid for 1 hour.
           </BodyText>
-          <Link href="/(auth)/login" style={styles.switchLink}>
+          <BodyText muted style={{ marginTop: spacing.sm }}>If it doesn’t arrive, check spam or try a different email.</BodyText>
+          <Button variant="outline" style={{ marginTop: spacing.md }} onPress={() => setSent(false)}>Try another email</Button>
+          <Link href={{ pathname: "/(auth)/login", params: intent ? { next: intent } : {} }} style={styles.switchLink}>
             <BodyText style={{ color: colors.primary, fontWeight: "700" }}>Back to log in</BodyText>
           </Link>
         </ScrollView>
@@ -70,6 +75,8 @@ export default function ForgotPasswordScreen() {
             onChangeText={setEmail}
             autoCapitalize="none"
             keyboardType="email-address"
+            autoComplete="email"
+            returnKeyType="send"
             placeholder="you@example.com"
             placeholderTextColor={colors.muted}
           />
@@ -79,7 +86,7 @@ export default function ForgotPasswordScreen() {
           Send Reset Link
         </Button>
 
-        <Link href="/(auth)/login" style={styles.switchLink}>
+        <Link href={{ pathname: "/(auth)/login", params: intent ? { next: intent } : {} }} style={styles.switchLink}>
           <BodyText muted>Remembered it? <BodyText style={{ color: colors.primary, fontWeight: "700" }}>Log in</BodyText></BodyText>
         </Link>
       </ScrollView>

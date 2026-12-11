@@ -189,7 +189,7 @@ function AccessNotice({ access }: { access: Extract<ClassAccessInfo, { ok: false
             </h2>
             <p className="text-gray-500 mb-6 max-w-md mx-auto">{access.reason}</p>
             <Link
-                href={access.paywall ? "/programs" : "/dashboard/therapy/book"}
+                href={access.paywall ? "/programs" : "/dashboard/therapy/schedule"}
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-secondary text-white text-sm font-semibold hover:bg-primary transition-colors"
             >
                 {access.paywall ? "View plans" : "Book a session"}

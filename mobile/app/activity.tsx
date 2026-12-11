@@ -49,6 +49,7 @@ export default function ActivityScreen() {
   );
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [unreadOnly, setUnreadOnly] = useState(false);
 
   const markAllRead = async () => {
     setBusy(true);
@@ -77,22 +78,37 @@ export default function ActivityScreen() {
     }
   };
 
-  const items = (data?.items ?? []).filter((i) => !dismissed.has(i.id));
+  const allItems = (data?.items ?? []).filter((i) => !dismissed.has(i.id));
+  const unread = allItems.filter((i) => !i.read).length;
+  const items = unreadOnly ? allItems.filter((i) => !i.read) : allItems;
 
   return (
     <Screen>
-      <ScreenHeader title="Notifications" />
-      {data && data.items.length > 0 && (
-        <Pressable onPress={markAllRead} disabled={busy} style={styles.markAll}>
-          <BodyText style={{ color: colors.primary, fontWeight: "700" }}>Mark all read</BodyText>
+      <ScreenHeader title="Notifications" subtitle="Class changes, reminders and messages from Shakti." />
+      {allItems.length > 0 && <View style={styles.tools}>
+        <View style={styles.filters}>
+          {[false, true].map((filter) => <Pressable key={String(filter)} accessibilityRole="button"
+            accessibilityState={{ selected: unreadOnly === filter }} onPress={() => setUnreadOnly(filter)}
+            style={[styles.chip, unreadOnly === filter && styles.selected]}>
+            <BodyText style={{ color: unreadOnly === filter ? colors.white : colors.text, fontSize: 13 }}>
+              {filter ? `Unread (${unread})` : "All"}
+            </BodyText>
+          </Pressable>)}
+        </View>
+        <Pressable onPress={markAllRead} disabled={busy || unread === 0} style={styles.markAll}
+          accessibilityRole="button" accessibilityState={{ disabled: busy || unread === 0, busy }}>
+          <BodyText style={{ color: unread ? colors.primary : colors.muted, fontWeight: "700", fontSize: 13 }}>Mark all read</BodyText>
         </Pressable>
-      )}
+      </View>}
       {loading ? (
         <LoadingView />
       ) : error ? (
         <EmptyState title="Couldn't load activity" subtitle={error} onRetry={reload} />
       ) : items.length === 0 ? (
-        <EmptyState title="You're all caught up" subtitle="Reminders about classes, sessions and billing show up here." />
+        <EmptyState title={unreadOnly && allItems.length ? "No unread notifications" : "You’re all caught up"}
+          subtitle={unreadOnly && allItems.length ? "You can still see earlier reminders under All." : "Reminders about classes, sessions and billing show up here."}
+          retryLabel={unreadOnly && allItems.length ? "Show all notifications" : "See upcoming classes"}
+          onRetry={unreadOnly && allItems.length ? () => setUnreadOnly(false) : () => router.push("/classes")} />
       ) : (
         <FlatList
           data={items}
@@ -101,7 +117,7 @@ export default function ActivityScreen() {
           refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}
           ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
           renderItem={({ item }) => (
-            <Pressable onPress={() => router.push(resolveNotificationPath(item.href))}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${item.read ? "" : "Unread: "}${item.title}`} onPress={() => router.push(resolveNotificationPath(item.href))}>
               <Card style={[styles.card, !item.read && styles.unread]}>
                 <View style={[styles.dot, { backgroundColor: DOT_COLOR[item.severity] }]} />
                 <View style={{ flex: 1 }}>
@@ -124,7 +140,11 @@ export default function ActivityScreen() {
 }
 
 const styles = StyleSheet.create({
-  markAll: { alignSelf: "flex-end", paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  tools: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.xs, paddingHorizontal: spacing.lg },
+  filters: { flexDirection: "row", gap: spacing.xs },
+  chip: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.sm, borderRadius: 20, backgroundColor: colors.sage },
+  selected: { backgroundColor: colors.primary },
+  markAll: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.xs },
   card: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
   unread: { borderColor: colors.primary },
   dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },

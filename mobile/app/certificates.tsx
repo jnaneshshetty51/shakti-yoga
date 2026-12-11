@@ -68,7 +68,7 @@ export default function CertificatesScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="My Certificates" />
+      <ScreenHeader title="My Certificates" subtitle="View, share or verify your certificates." />
       {loading ? (
         <LoadingView />
       ) : error ? (
@@ -76,7 +76,7 @@ export default function CertificatesScreen() {
       ) : !data || data.certificates.length === 0 ? (
         <EmptyState
           title="No certificates yet"
-          subtitle="Complete a challenge or reach a milestone to earn your first certificate."
+          subtitle="When you earn a certificate, you’ll be able to open, share and verify it here."
         />
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent}>

@@ -206,7 +206,7 @@ export default function ContentDetailScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title={item ? KIND_TITLE[item.kind] : "Content"} />
+      <ScreenHeader title={item ? KIND_TITLE[item.kind] : "Content"} subtitle="Read, save or share with your practice in mind." />
       {loading ? (
         <LoadingView />
       ) : error ? (

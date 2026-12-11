@@ -1,5 +1,6 @@
-import React, { useMemo } from "react";
-import { ScrollView, View, StyleSheet } from "react-native";
+import React, { useMemo, useState } from "react";
+import { ScrollView, View, StyleSheet, Pressable } from "react-native";
+import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Screen, Heading, BodyText, Card, Badge, LoadingView, EmptyState } from "@/components/ui";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -59,13 +60,15 @@ export default function SessionHistoryScreen() {
     [],
   );
 
+  const [filter, setFilter] = useState<"ALL" | AttendanceStatus>("ALL");
+  const filters: ("ALL" | AttendanceStatus)[] = ["ALL", "PRESENT", "CHECKED_IN", "ABSENT"];
   // Group history by month
   const grouped = useMemo(() => {
     if (!data?.history) return [];
     const groups: { label: string; rows: HistoryRow[] }[] = [];
     let currentLabel = "";
 
-    for (const row of data.history) {
+    for (const row of data.history.filter((row) => filter === "ALL" || row.status === filter)) {
       const d = new Date(row.date);
       const label = d.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
       if (label !== currentLabel) {
@@ -75,17 +78,17 @@ export default function SessionHistoryScreen() {
       groups[groups.length - 1].rows.push(row);
     }
     return groups;
-  }, [data?.history]);
+  }, [data?.history, filter]);
 
   return (
     <Screen>
-      <ScreenHeader title="Session History" />
+      <ScreenHeader title="Session History" subtitle="See the sessions you’ve attended." />
       {loading ? (
         <LoadingView />
       ) : error ? (
         <EmptyState title="Couldn't load your history" subtitle={error} onRetry={reload} />
       ) : !data || data.history.length === 0 ? (
-        <EmptyState title="No classes yet" subtitle="Your attended and checked-in classes will show here." />
+        <EmptyState title="No classes yet" subtitle="After you attend a class, you’ll find it here." retryLabel="See classes" onRetry={() => router.push("/classes")} />
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent}>
           {/* Stats summary */}
@@ -118,6 +121,16 @@ export default function SessionHistoryScreen() {
 
           {/* Session credits balance */}
           <SessionBalanceCard balance={data.sessionCredits} style={{ marginBottom: spacing.md }} />
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {filters.map((option) => <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: option === filter }}
+              onPress={() => setFilter(option)} style={[styles.filter, option === filter && styles.filterOn]}>
+              <BodyText style={{ fontSize: 13, color: option === filter ? colors.white : colors.text }}>
+                {option === "ALL" ? "All" : STATUS[option].label}
+              </BodyText>
+            </Pressable>)}
+          </ScrollView>
+          {grouped.length === 0 && <EmptyState title="No sessions match this filter" retryLabel="Show all sessions" onRetry={() => setFilter("ALL")} />}
 
           {/* Grouped history */}
           {grouped.map((group) => (
@@ -181,6 +194,9 @@ export default function SessionHistoryScreen() {
 }
 
 const styles = StyleSheet.create({
+  filterRow: {gap: spacing.sm, marginBottom: spacing.md},
+  filter: {backgroundColor:colors.sage,borderRadius:20,minHeight:44,paddingHorizontal:spacing.md,justifyContent:"center"},
+  filterOn: {backgroundColor:colors.primary},
   scrollContent: { padding: spacing.lg },
   statsCard: {
     marginBottom: spacing.md,

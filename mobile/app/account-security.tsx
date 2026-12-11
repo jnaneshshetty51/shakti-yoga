@@ -75,7 +75,7 @@ export default function AccountSecurityScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Account Security" />
+      <ScreenHeader title="Account Security" subtitle="Manage your password and signed-in devices." />
       <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
         <Card style={{ marginBottom: spacing.md }}>
           <Heading size="sm">Password</Heading>
@@ -92,7 +92,7 @@ export default function AccountSecurityScreen() {
         <Card style={{ marginBottom: spacing.md }}>
           <Heading size="sm">Signed in elsewhere</Heading>
           <BodyText muted style={{ marginTop: spacing.xs, marginBottom: spacing.md }}>
-            Sign out every other browser, tablet or phone at once. You stay signed in here.
+            Sign out all other devices while keeping this one signed in.
           </BodyText>
           <Button variant="outline" loading={loggingOutOthers} onPress={logoutOtherSessions}>
             Log out of other devices

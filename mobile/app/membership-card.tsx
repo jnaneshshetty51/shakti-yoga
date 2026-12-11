@@ -122,7 +122,7 @@ export default function MembershipCardScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Membership Card" />
+      <ScreenHeader title="Membership Card" subtitle="Keep your membership details handy." />
       {loading ? (
         <LoadingView />
       ) : error ? (

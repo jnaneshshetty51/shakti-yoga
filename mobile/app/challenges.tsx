@@ -101,11 +101,12 @@ export default function ChallengesScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Challenges" />
+      <ScreenHeader title="Challenges" subtitle="Find a goal you can practise toward." />
 
       {/* Filter Tabs */}
       <View style={styles.filterTabsRow}>
         <Pressable
+          accessibilityRole="button" accessibilityState={{ selected: filter === "all" }}
           onPress={() => setFilter("all")}
           style={[styles.filterTab, filter === "all" && styles.filterTabActive]}
         >
@@ -115,6 +116,7 @@ export default function ChallengesScreen() {
         </Pressable>
 
         <Pressable
+          accessibilityRole="button" accessibilityState={{ selected: filter === "active" }}
           onPress={() => setFilter("active")}
           style={[styles.filterTab, filter === "active" && styles.filterTabActive]}
         >
@@ -124,6 +126,7 @@ export default function ChallengesScreen() {
         </Pressable>
 
         <Pressable
+          accessibilityRole="button" accessibilityState={{ selected: filter === "completed" }}
           onPress={() => setFilter("completed")}
           style={[styles.filterTab, filter === "completed" && styles.filterTabActive]}
         >

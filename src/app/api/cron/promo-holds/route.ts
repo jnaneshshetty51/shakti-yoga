@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { sweepExpiredPromoHolds } from '@/lib/promo';
+import { constantTimeEqual } from '@/lib/constant-time';
 
 /**
  * Release promo holds whose checkout was never finished.
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
     if (!secret) {
         return NextResponse.json({ error: 'CRON_SECRET not configured' }, { status: 503 });
     }
-    if (request.headers.get('x-cron-secret') !== secret) {
+    if (!constantTimeEqual(request.headers.get('x-cron-secret') ?? '', secret)) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 

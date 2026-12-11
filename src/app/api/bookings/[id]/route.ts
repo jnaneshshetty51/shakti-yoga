@@ -9,7 +9,7 @@ const SESSION_MINUTES = 45;
 
 async function loadOwned(id: string, session: { id: string; role: string }) {
     const booking = await prisma.booking.findUnique({ where: { id } });
-    const staff = session.role === 'admin' || session.role === 'teacher';
+    const staff = session.role === 'admin' || (session.role === 'teacher' && booking?.teacherId === session.id);
     if (!booking) return { booking: null, staff, mine: false };
     const mine = booking.userId === session.id || booking.teacherId === session.id;
     return { booking, staff, mine };
@@ -27,7 +27,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 
     const start = booking.date.getTime();
     const opensAt = start - 15 * 60_000;
-    const closesAt = start + (SESSION_MINUTES + 15) * 60_000;
+    const closesAt = start + ((booking.durationMinutes ?? SESSION_MINUTES) + 15) * 60_000;
     const now = Date.now();
     const joinable = staff || (now >= opensAt && now <= closesAt);
 
@@ -64,6 +64,16 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
         }
 
         const body = await readJson(request);
+
+        // 1:1 therapy sessions are allocated by the Shakti team on a TherapyPlan —
+        // members can't reschedule them; admins use /api/admin/therapy/sessions/[id].
+        if (!staff && booking.type === 'THERAPY_SESSION') {
+            return NextResponse.json(
+                { error: '1:1 therapy sessions can\'t be rescheduled here — contact the Shakti team and we\'ll move your session.' },
+                { status: 403 },
+            );
+        }
+
         const dateStr = str(body.date, { label: 'date', pattern: /^\d{4}-\d{2}-\d{2}$/ });
         const slot = str(body.slot, { label: 'slot', min: 5, max: 40 });
         const notes = optStr(body.notes, { label: 'notes', max: 1000 });
@@ -106,13 +116,22 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
     }
 }
 
-/** Cancel — restores the credit per the rules in lib/booking.cancelBooking. */
+/** Cancel — restores the credit per the rules in lib/booking.cancelBooking. Allocated plan sessions can't be self-cancelled. */
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
     const session = await getSession();
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const { id } = await ctx.params;
 
-    const staff = session.role === 'admin' || session.role === 'teacher';
+    const { staff } = await loadOwned(id, session);
+    if (!staff) {
+        const owned = await prisma.booking.findFirst({ where: { id, userId: session.id }, select: { type: true, planId: true } });
+        if (owned && owned.type === 'THERAPY_SESSION') {
+            return NextResponse.json(
+                { error: '1:1 therapy sessions can\'t be cancelled here — contact the Shakti team and we\'ll reschedule you.' },
+                { status: 403 },
+            );
+        }
+    }
     const result = await cancelBooking(id, { actorUserId: session.id, byStaff: staff });
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ success: true, creditsRestored: result.creditsRestored ?? 0 });

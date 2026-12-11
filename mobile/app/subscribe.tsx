@@ -106,6 +106,15 @@ export default function SubscribeScreen() {
         Alert.alert("Manage your current membership", "Your current membership is billed elsewhere. Open Membership to manage it before buying a store subscription.");
         return;
       }
+      const key = storePlanKey(pkg.product.identifier);
+      if ((key === "therapy" || key === "therapy_annual") && user.role !== "member_therapy") {
+        const { intake } = await api.get<{ intake: { status: string } | null }>("/api/therapy/intake");
+        if (!mounted.current) return;
+        if (intake?.status !== "RECOMMENDED" && intake?.status !== "RECOMMENDED_WITH_CONDITIONS") {
+          router.push("/therapy-intake");
+          return;
+        }
+      }
       const result = await purchase(pkg, user.id);
       if (!mounted.current) return;
       if (result.ok) {
@@ -150,7 +159,7 @@ export default function SubscribeScreen() {
   if (waitingForWebhook) {
     return (
       <Screen>
-        <ScreenHeader title="Subscribe" />
+        <ScreenHeader title="Subscribe" subtitle="Compare plans and manage store purchases." />
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.xl }}>
           <LoadingView />
           <BodyText muted style={{ marginTop: spacing.md, textAlign: "center" }}>
@@ -164,12 +173,14 @@ export default function SubscribeScreen() {
   if (!purchasesReady()) {
     return (
       <Screen>
-        <ScreenHeader title="Subscribe" />
+        <ScreenHeader title="Subscribe" subtitle="Compare plans and manage store purchases." />
         <View style={{ padding: spacing.lg }}>
           <EmptyState
             title="Plans are unavailable right now"
-            subtitle="We couldn't reach the store. Close and reopen the app, or contact support if it keeps happening."
+            subtitle="Store plans aren’t available on this device right now. If you already have a membership, you can still check its status."
           />
+          <Button variant="outline" onPress={() => router.push("/membership")} style={{ marginBottom: spacing.sm }}>View membership</Button>
+          <Button variant="ghost" onPress={() => router.push("/support")}>Contact support</Button>
         </View>
       </Screen>
     );
@@ -177,7 +188,7 @@ export default function SubscribeScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Subscribe" />
+      <ScreenHeader title="Subscribe" subtitle="Compare plans and manage store purchases." />
       {packages === null ? (
         <LoadingView />
       ) : packages.length === 0 ? (

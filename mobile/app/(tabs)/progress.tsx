@@ -2,7 +2,7 @@ import React from "react";
 import { View, ScrollView, StyleSheet, Pressable, RefreshControl } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { Screen, Heading, BodyText, Card, LoadingView, EmptyState } from "@/components/ui";
+import { Screen, Heading, BodyText, Card, LoadingView, EmptyState, PageIntro } from "@/components/ui";
 import { SessionBalanceCard } from "@/components/SessionBalanceCard";
 import { StatTile } from "@/components/StatTile";
 import { AchievementGrid } from "@/components/AchievementGrid";
@@ -18,6 +18,7 @@ function monthYear(iso: string | null): string {
 }
 
 function momSub(thisMonth: number, lastMonth: number): string {
+  if (!Number.isFinite(thisMonth) || !Number.isFinite(lastMonth)) return "This calendar month";
   const d = thisMonth - lastMonth;
   if (d === 0) return "same as last month";
   return `${d > 0 ? "+" : ""}${d} vs last month`;
@@ -47,13 +48,11 @@ export default function ProgressScreen() {
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <Heading size="lg">My Yoga Journey</Heading>
-      </View>
+      <PageIntro title="My Yoga Journey" subtitle="Track your sessions and build a routine that works for you." />
       {progress.loading ? (
         <LoadingView />
       ) : progress.error ? (
-        <EmptyState title="Couldn't load your progress" subtitle={progress.error} />
+        <EmptyState title="Couldn't load your progress" subtitle={progress.error} onRetry={progress.reload} />
       ) : !data ? (
         <EmptyState title="Nothing to show yet" subtitle="Your stats appear once you start attending." />
       ) : (

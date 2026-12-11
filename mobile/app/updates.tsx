@@ -26,18 +26,18 @@ export default function UpdatesScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="News & Updates" />
+      <ScreenHeader title="News & Updates" subtitle="Notices and news from the studio." />
       {loading && !data ? (
         <LoadingView />
       ) : error && !data ? (
-        <EmptyState title="Couldn't load updates" subtitle={error} />
+        <EmptyState title="Couldn't load updates" subtitle={error} onRetry={reload} />
       ) : (
         <FlatList
           data={data?.updates ?? []}
           keyExtractor={(u) => u.id}
           contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}
           refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={colors.primary} />}
-          ListEmptyComponent={<EmptyState title="No updates yet" subtitle="News from Shakti Yoga Kendra will appear here." />}
+          ListEmptyComponent={<EmptyState title="No updates yet" subtitle="Class changes and studio notices will appear here." />}
           renderItem={({ item }) => {
             const img = mediaUri(item.imageUrl);
             return (

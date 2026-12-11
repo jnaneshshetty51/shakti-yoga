@@ -17,6 +17,8 @@ const ROLE_FILTER: Record<string, Role> = {
     member_everyday: 'MEMBER_EVERYDAY',
     member_therapy: 'MEMBER_THERAPY',
     trial: 'TRIAL',
+    TEACHER: 'TEACHER',
+    SUPER_ADMIN: 'SUPER_ADMIN',
 };
 
 export async function GET(request: Request) {

@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 import { getSecurityHeaders } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ["*.vercel.run"],
   reactCompiler: true,
   poweredByHeader: false,
   compress: true,
@@ -68,4 +69,13 @@ export default nextConfig;
 
 // Gives `next dev` the Worker bindings (D1 etc.) from wrangler.jsonc.
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
-initOpenNextCloudflareForDev();
+
+// Wrangler keeps its local registry and logs under ~/Library/Preferences by
+// default. Sandboxed dev shells can't write there (EPERM), which leaves the D1
+// binding uninitialised and every page 500s — keep them inside the project.
+if (process.env.NODE_ENV === "development") {
+    const local = `${process.cwd()}/.wrangler`;
+    process.env.WRANGLER_REGISTRY_PATH ||= `${local}/registry`;
+    process.env.WRANGLER_LOG_PATH ||= `${local}/logs`;
+    initOpenNextCloudflareForDev();
+}

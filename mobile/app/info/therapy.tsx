@@ -16,13 +16,13 @@ export default function TherapyInfoScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Yoga Therapy" />
+      <ScreenHeader title="Yoga Therapy" subtitle="An assessment and a plan tailored to you." />
       <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
-        <Heading size="lg">One-to-one, for a real concern</Heading>
+        <Heading size="lg">Personalised support, one to one</Heading>
         <BodyText muted style={{ marginTop: spacing.sm }}>
           A structured assessment, a consultation, and an assigned therapist who plans and monitors every session.
           Yoga Therapy includes up to 20 personal 1:1 sessions a month (240 on the annual plan), plus every
-          Everyday Yoga class. There is no free trial — it starts with an assessment.
+          Everyday Yoga class. You can start with an assessment or a free consultation. The consultation is separate from a paid therapy session.
         </BodyText>
 
         <Heading size="sm" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>Plans</Heading>
@@ -31,7 +31,7 @@ export default function TherapyInfoScreen() {
         <Button variant="outline" style={{ marginTop: spacing.lg }} onPress={() => router.push("/book-consult")}>
           Book a Free Consultation
         </Button>
-        <Button style={{ marginTop: spacing.sm }} onPress={() => router.push(user ? "/therapy-intake" : "/(auth)/signup")}>
+        <Button style={{ marginTop: spacing.sm }} onPress={() => router.push(user ? "/therapy-intake" : { pathname: "/(auth)/signup", params: { next: "assessment" } })}>
           Begin Yoga Therapy Assessment
         </Button>
       </ScrollView>

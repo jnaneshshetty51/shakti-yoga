@@ -115,7 +115,7 @@ export async function cancelBooking(
 
         const isTherapy = booking.type === 'THERAPY_SESSION';
         const hoursOut = (booking.date.getTime() - Date.now()) / 3_600_000;
-        const refund = isTherapy && (opts.byStaff || hoursOut >= 24);
+        const refund = isTherapy && !booking.planId && (opts.byStaff || hoursOut >= 24);
 
         // Claim the cancellation with a conditional write. The status check above
         // is only a read: two concurrent cancels can both pass it, and an

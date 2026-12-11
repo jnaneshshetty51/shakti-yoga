@@ -21,7 +21,8 @@ export function HomeHeader({ userName, unreadNotifications = 0 }: HomeHeaderProp
 
   const initials = useMemo(() => {
     if (!userName) return "SY";
-    const parts = userName.trim().split(" ");
+    const parts = userName.trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return "SY";
     if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
     return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
   }, [userName]);
@@ -32,14 +33,16 @@ export function HomeHeader({ userName, unreadNotifications = 0 }: HomeHeaderProp
         <Pressable
           onPress={() => router.push("/profile")}
           style={({ pressed }) => [styles.avatar, pressed && { opacity: 0.8 }]}
+          accessibilityRole="button"
           accessibilityLabel="Profile settings"
         >
           <BodyText style={styles.avatarText}>{initials}</BodyText>
         </Pressable>
 
-        <Heading size="lg" style={styles.greetingTitle}>
-          {greeting} 🌿
-        </Heading>
+        <View style={styles.greetingBlock}>
+          <BodyText muted style={styles.kicker}>SHAKTI YOGA KENDRA</BodyText>
+          <Heading size="md" style={styles.greetingTitle}>{greeting}</Heading>
+        </View>
 
         <NotificationBell count={unreadNotifications} />
       </View>
@@ -75,8 +78,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     letterSpacing: 0.5,
   },
+  greetingBlock: { flex: 1 },
+  kicker: { fontSize: 10, lineHeight: 15, fontWeight: "700", letterSpacing: 1.2 },
   greetingTitle: {
-    flex: 1,
     fontSize: 22,
     color: colors.primary,
     fontWeight: "700",

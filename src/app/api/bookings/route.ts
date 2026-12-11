@@ -6,9 +6,6 @@ import { readJson, str, optStr, ValidationError, handleValidationError } from '@
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { recordEvent } from '@/lib/analytics';
 import { bookingInstant, availableSlots } from '@/lib/booking';
-import { getIntake } from '@/lib/therapy-intake';
-
-const INTAKE_ELIGIBLE = new Set(['RECOMMENDED', 'RECOMMENDED_WITH_CONDITIONS']);
 
 export async function GET() {
     const session = await getSession();
@@ -100,27 +97,15 @@ export async function POST(request: Request) {
                 );
             }
 
-            // A therapist's recommendation is what a Yoga Therapy plan is actually
-            // gated on — credits alone don't mean the member has been cleared for
-            // 1:1 sessions yet (or was cleared "with conditions" that still apply).
-            const intake = await getIntake(user.id);
-            if (!intake || !INTAKE_ELIGIBLE.has(intake.status)) {
-                return NextResponse.json(
-                    {
-                        error: intake && intake.status === 'NOT_RECOMMENDED'
-                            ? 'Your therapist has not recommended 1:1 sessions at this time. Please reach out to discuss next steps.'
-                            : 'Complete your therapy intake and wait for your therapist’s recommendation before booking a session.',
-                    },
-                    { status: 403 },
-                );
-            }
-
-            if (user.credits <= 0) {
-                return NextResponse.json(
-                    { error: 'You have no 1:1 session credits left. Renew your Yoga Therapy plan to add more.' },
-                    { status: 403 },
-                );
-            }
+            // 1:1 therapy sessions are allocated by the Shakti team on a TherapyPlan
+            // (therapist + recurring schedule) — members never pick a slot themselves.
+            return NextResponse.json(
+                {
+                    error: 'Your therapist and session schedule are assigned by the Shakti team — you don\'t book 1:1 slots yourself. Enrol or check My Therapy to see your schedule.',
+                    awaitingAssignment: true,
+                },
+                { status: 403 },
+            );
         }
 
         let when: Date;

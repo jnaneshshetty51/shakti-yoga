@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { Prisma } from '@/generated/prisma/client';
 import { applyRcEvent, type RcEvent } from '@/lib/revenuecat';
+import { constantTimeEqual } from '@/lib/constant-time';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'RevenueCat webhook not configured' }, { status: 503 });
     }
     const auth = request.headers.get('authorization') ?? '';
-    if (auth !== secret && auth !== `Bearer ${secret}`) {
+    if (!constantTimeEqual(auth, secret) && !constantTimeEqual(auth, `Bearer ${secret}`)) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 

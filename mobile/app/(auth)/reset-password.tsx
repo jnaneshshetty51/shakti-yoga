@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ScrollView, View, TextInput, Image, StyleSheet } from "react-native";
-import { router, Link, useLocalSearchParams } from "expo-router";
+import { Link, useLocalSearchParams } from "expo-router";
 import { Screen, Heading, BodyText, Button } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { colors, spacing, radius } from "@/theme";
@@ -38,7 +38,6 @@ export default function ResetPasswordScreen() {
         { anonymous: true },
       );
       setDone(true);
-      setTimeout(() => router.replace("/(auth)/login"), 1800);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't reset your password. Please try again.");
     } finally {
@@ -70,8 +69,9 @@ export default function ResetPasswordScreen() {
           <Image source={logo} style={styles.logo} resizeMode="contain" />
           <Heading size="lg">Password updated</Heading>
           <BodyText muted style={{ marginTop: spacing.sm }}>
-            You can now log in with your new password. Redirecting to log in&hellip;
+            You can now log in with your new password.
           </BodyText>
+          <Link href="/(auth)/login" asChild><Button style={{marginTop:spacing.md}}>Back to log in</Button></Link>
         </ScrollView>
       </Screen>
     );
@@ -83,7 +83,7 @@ export default function ResetPasswordScreen() {
         <Image source={logo} style={styles.logo} resizeMode="contain" />
         <Heading size="lg">Choose a new password</Heading>
         <BodyText muted style={{ marginTop: spacing.xs, marginBottom: spacing.lg }}>
-          Make it at least 8 characters.
+          Use at least 8 characters. Choose a password you don’t use on another site.
         </BodyText>
 
         {error && <BodyText style={styles.error}>{error}</BodyText>}
@@ -96,6 +96,7 @@ export default function ResetPasswordScreen() {
             value={password}
             onChangeText={setPassword}
             secureTextEntry
+            autoComplete="new-password"
             placeholder="••••••••"
             placeholderTextColor={colors.muted}
           />
@@ -108,6 +109,7 @@ export default function ResetPasswordScreen() {
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             secureTextEntry
+            autoComplete="new-password"
             placeholder="••••••••"
             placeholderTextColor={colors.muted}
           />

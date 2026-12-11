@@ -217,8 +217,9 @@ export default function CommunityScreen() {
     <Screen>
       <ScreenHeader
         title="Community"
+        subtitle="Share your practice with other Shakti members."
         rightAction={
-          <Pressable accessibilityLabel="Write a post" accessibilityRole="button" onPress={() => setComposerVisible(true)} hitSlop={8} style={styles.headerShareBtn}>
+          <Pressable accessibilityLabel="Write a community post" accessibilityRole="button" onPress={() => setComposerVisible(true)} hitSlop={8} style={styles.headerShareBtn}>
             <Ionicons name="create-outline" size={22} color={colors.primary} />
           </Pressable>
         }
@@ -254,7 +255,7 @@ export default function CommunityScreen() {
           subtitle={
             filter === "mine"
               ? "Your reflections and shares will appear here."
-              : "Be the first to share an insight from your practice!"
+              : "Share a small win, a question or something you learned in practice."
           }
         />
       ) : (

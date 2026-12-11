@@ -14,6 +14,7 @@ type NavItem = { name: string; href: string; icon: IconType };
 
 const NAV: NavItem[] = [
     { name: "Today", href: "/teacher", icon: LuCalendarDays },
+    { name: "Therapy calendar", href: "/teacher/calendar", icon: LuCalendarDays },
     { name: "My Sessions", href: "/teacher/sessions", icon: LuMessageSquare },
     { name: "Articles & Blog", href: "/teacher/blog", icon: LuPenLine },
     { name: "Availability", href: "/teacher/availability", icon: LuClock },

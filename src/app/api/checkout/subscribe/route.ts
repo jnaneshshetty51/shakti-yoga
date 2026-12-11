@@ -107,6 +107,13 @@ export async function POST(request: Request) {
 
         if (!isPlanKey(key)) return NextResponse.json({ error: 'Unknown plan.' }, { status: 400 });
 
+        if (plan.tier === 'therapy' && user.role !== 'MEMBER_THERAPY') {
+            const intake = await prisma.therapyIntake.findUnique({ where: { userId: user.id }, select: { status: true } });
+            if (intake?.status !== 'RECOMMENDED' && intake?.status !== 'RECOMMENDED_WITH_CONDITIONS') {
+                return NextResponse.json({ error: 'A therapist recommendation is required before starting this plan.', assessmentRequired: true }, { status: 403 });
+            }
+        }
+
         // Referral: ₹ wallet credit + one-time referee discount (INR only, non-trial).
         const discount = await previewCheckoutDiscount(user.id, price.currency, plan.interval, price.amount);
         const totalDiscount = round2(discount.creditApplied + discount.refereeDiscountApplied);

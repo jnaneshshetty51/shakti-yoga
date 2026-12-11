@@ -139,7 +139,7 @@ export async function buildMemberActivity(userId: string, now = new Date()): Pro
                 : s.teacher?.name
                     ? `with ${s.teacher.name}`
                     : undefined,
-            href: '/dashboard/therapy/book',
+            href: '/dashboard/therapy/schedule',
             at: s.date.toISOString(),
         });
     }

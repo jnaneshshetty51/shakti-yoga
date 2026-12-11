@@ -83,7 +83,7 @@ export default function EventDetailScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title={retreat ? KIND_LABEL[retreat.kind] : "Details"} />
+      <ScreenHeader title={retreat ? KIND_LABEL[retreat.kind] : "Details"} subtitle="Check the date, location and how to join." />
       {loading ? (
         <LoadingView />
       ) : error ? (

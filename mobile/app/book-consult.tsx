@@ -6,7 +6,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { useResource } from "@/lib/useResource";
-import { istParts, istYmd } from "@/lib/ist";
+import { describeIstSlot, istParts, istYmd } from "@/lib/ist";
 import { colors, spacing, radius } from "@/theme";
 
 type SlotResponse = { slots: string[]; source?: "availability" | "default" };
@@ -16,7 +16,7 @@ export default function BookConsultScreen() {
   const [date, setDate] = useState(istYmd(new Date(Date.now() + 86_400_000)));
   const [slot, setSlot] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  const [receipt, setReceipt] = useState<{ date?: string; status?: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   const { data, loading, error, reload } = useResource<SlotResponse>(
@@ -33,8 +33,8 @@ export default function BookConsultScreen() {
     setBusy(true);
     setErr(null);
     try {
-      await api.post("/api/bookings", { date, slot, type: "CONSULTATION" });
-      setDone(true);
+      const booked = await api.post<{ booking?: { date?: string; status?: string } }>("/api/bookings", { date, slot, type: "CONSULTATION" });
+      setReceipt(booked.booking ?? {});
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : "Couldn't book that consultation.");
     } finally {
@@ -45,14 +45,14 @@ export default function BookConsultScreen() {
   if (!user) {
     return (
       <Screen>
-        <ScreenHeader title="Free Consultation" />
+        <ScreenHeader title="Free Consultation" subtitle="Choose a time to speak with a yoga therapist." />
         <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
           <Card>
             <Heading size="md" style={{ marginBottom: spacing.xs }}>Sign in to book</Heading>
             <BodyText muted style={{ marginBottom: spacing.md }}>
               Create an account or log in to book your free 1:1 consultation with a Shakti Yoga Therapist.
             </BodyText>
-            <Button onPress={() => router.push("/(auth)/welcome")}>Log in / Sign up</Button>
+            <Button onPress={() => router.push({ pathname: "/(auth)/login", params: { next: "consult" } })}>Log in / Sign up</Button>
           </Card>
         </ScrollView>
       </Screen>
@@ -61,13 +61,20 @@ export default function BookConsultScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Free Consultation" />
+      <ScreenHeader title="Free Consultation" subtitle="Choose a time to speak with a yoga therapist." />
       <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
-        {done ? (
+        {receipt ? (
           <View style={{ alignItems: "center", paddingVertical: spacing.xl }}>
-            <Heading size="md" style={{ textAlign: "center" }}>You&rsquo;re booked</Heading>
+            <Heading size="md" style={{ textAlign: "center" }}>{receipt.status === "CONFIRMED" ? "Consultation confirmed" : "Request received"}</Heading>
+            {slot && <BodyText style={{ marginTop: spacing.sm, textAlign: "center", fontWeight: "700" }}>
+              {date} · {describeIstSlot(date, slot).studio}
+              {describeIstSlot(date, slot).local ? `
+${describeIstSlot(date, slot).local}` : ""}
+            </BodyText>}
             <BodyText muted style={{ textAlign: "center", marginTop: spacing.sm }}>
-              We&rsquo;ll remind you before it starts. You can find the booking any time under My Therapy.
+              {receipt.status === "CONFIRMED"
+                ? "Find the session and its joining details under My Therapy."
+                : "The Shakti team will confirm your time. You can check the request under My Therapy."}
             </BodyText>
             <Button style={{ marginTop: spacing.lg }} onPress={() => router.replace("/therapy")}>View My Therapy</Button>
           </View>
@@ -93,7 +100,8 @@ export default function BookConsultScreen() {
               })}
             </ScrollView>
 
-            <Heading size="sm" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>Choose a time</Heading>
+            <Heading size="sm" style={{ marginTop: spacing.lg, marginBottom: spacing.xs }}>Choose a time</Heading>
+            <BodyText muted style={{ marginBottom: spacing.sm }}>Studio times are in India Standard Time (IST).</BodyText>
             {loading ? (
               <LoadingView />
             ) : error ? (
@@ -102,11 +110,13 @@ export default function BookConsultScreen() {
               <BodyText muted>No slots available that day — try another.</BodyText>
             ) : (
               <View style={styles.slots}>
-                {data!.slots.map((s) => (
-                  <Pressable key={s} accessibilityRole="button" accessibilityState={{ selected: slot === s }} onPress={() => setSlot(s)} style={[styles.slot, slot === s && styles.on]}>
-                    <BodyText style={{ color: slot === s ? colors.white : colors.text, fontSize: 13 }}>{s}</BodyText>
-                  </Pressable>
-                ))}
+                {data!.slots.map((s) => {
+                  const time = describeIstSlot(date, s);
+                  return <Pressable key={s} accessibilityRole="button" accessibilityState={{ selected: slot === s }} onPress={() => setSlot(s)} style={[styles.slot, slot === s && styles.on]}>
+                    <BodyText style={{ color: slot === s ? colors.white : colors.text, fontSize: 13 }}>{time.studio}</BodyText>
+                    {time.local && <BodyText style={{ color: slot === s ? colors.white : colors.muted, fontSize: 12 }}>{time.local}</BodyText>}
+                  </Pressable>;
+                })}
               </View>
             )}
             {/* /api/therapy/slots returns our standing studio hours (source: "default")
@@ -121,7 +131,7 @@ export default function BookConsultScreen() {
             {err && <BodyText style={{ color: colors.danger, marginTop: spacing.md }}>{err}</BodyText>}
 
             <Button style={{ marginTop: spacing.lg }} loading={busy} disabled={!slot} onPress={book}>
-              Book Consultation
+              {data?.source === "default" ? "Request consultation" : "Book consultation"}
             </Button>
           </>
         )}

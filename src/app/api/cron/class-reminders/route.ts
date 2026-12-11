@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { sendDueClassReminders } from '@/lib/class-reminders';
+import { constantTimeEqual } from '@/lib/constant-time';
 
 /**
  * Send "starts in 30 minutes" pushes for group classes and 1:1 sessions.
@@ -13,7 +14,7 @@ export async function GET(request: Request) {
     if (!secret) {
         return NextResponse.json({ error: 'CRON_SECRET not configured' }, { status: 503 });
     }
-    if (request.headers.get('x-cron-secret') !== secret) {
+    if (!constantTimeEqual(request.headers.get('x-cron-secret') ?? '', secret)) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 

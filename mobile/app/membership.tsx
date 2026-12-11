@@ -145,11 +145,11 @@ export default function MembershipScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Membership" />
+      <ScreenHeader title="Membership" subtitle="Check your plan, renewal and receipts." />
       {loading ? (
         <LoadingView />
       ) : error ? (
-        <EmptyState title="Couldn't load your membership" subtitle={error} />
+        <EmptyState title="Couldn't load your membership" subtitle={error}  onRetry={reload} />
       ) : !sub ? (
         <View style={{ padding: spacing.lg }}>
           <EmptyState title="No active plan" subtitle="Explore our programs to get started." />

@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { generatePlanSessions } from '../src/lib/therapy';
 import { prisma } from '../src/lib/prisma';
 import { withScriptDb } from './lib/db';
 import { PLANS } from '../src/lib/pricing';
@@ -177,6 +179,24 @@ async function main() {
         },
     });
     console.log(`✓ Patient progress update submitted: id=${patientUpdate.id} (Stored separately in PatientUpdate; does NOT overwrite TherapyMeasurement)`);
+
+    // Exercise the real allocation service, including a short window crossing IST midnight.
+    const from = new Date('2098-01-01T17:45:00Z');
+    const until = new Date('2098-01-01T20:00:00Z');
+    const occurrence = new Date('2098-01-01T19:00:00Z');
+    const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date('2098-01-02T00:00Z').getUTCDay()];
+    const plan = await prisma.therapyPlan.create({ data: {
+        userId: patient.id, therapistId: therapist.id, status: 'ACTIVE', daysOfWeek: weekday, startTime: '00:30',
+    } });
+    const counts = await Promise.all([generatePlanSessions(plan.id, from, until), generatePlanSessions(plan.id, from, until)]);
+    assert.equal(counts[0] + counts[1], 1);
+    const allocated = await prisma.booking.findFirstOrThrow({ where: { planId: plan.id } });
+    assert.equal(allocated.date.toISOString(), occurrence.toISOString());
+    await prisma.booking.update({ where: { id: allocated.id }, data: { date: new Date(+occurrence + 3_600_000) } });
+    assert.equal(await generatePlanSessions(plan.id, from, until), 0, 'Regeneration recreated the original slot after a move');
+    await prisma.booking.update({ where: { id: allocated.id }, data: { status: 'CANCELLED' } });
+    assert.equal(await generatePlanSessions(plan.id, from, until), 0, 'Regeneration restored a cancelled session');
+    console.log('✓ IST boundary, concurrent allocation, one-off move and cancellation verified');
 
     // 14. Expiry & Lockout
     console.log('\nTesting Expiry & Lockout...');

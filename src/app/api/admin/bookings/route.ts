@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireDepartment } from '@/lib/admin-auth';
 import { recordAudit } from '@/lib/audit';
+import { findSessionConflicts } from '@/lib/therapy';
 import { getClientIp } from '@/lib/rate-limit';
 import { cancelBooking, bookingInstant } from '@/lib/booking';
 import { sendPush } from '@/lib/push';
@@ -111,6 +112,19 @@ export async function POST(request: Request) {
         const teacher = await prisma.user.findFirst({ where: { id: teacherId, role: 'TEACHER' }, select: { id: true } });
         if (!teacher) return NextResponse.json({ error: 'Pick a teacher.' }, { status: 400 });
         if (!when) return NextResponse.json({ error: 'Pick a valid date and time.' }, { status: 400 });
+        // Conflict guard: refuse to double-book the therapist or the member.
+        const clashes = await findSessionConflicts({
+            teacherId,
+            userId: user.id,
+            when,
+            ignoreBookingId: undefined,
+        });
+        if (clashes.length > 0) {
+            const who = clashes.some((c) => c.who === 'therapist') && clashes.some((c) => c.who === 'student')
+                ? 'therapist and member'
+                : clashes.some((c) => c.who === 'therapist') ? 'therapist' : 'member';
+            return NextResponse.json({ error: `That slot clashes with an existing session for the ${who}. Pick another time.` }, { status: 409 });
+        }
 
         const charged = chargeCredit && type === BookingType.THERAPY_SESSION;
         const booking = await prisma.$transaction(async (tx) => {
@@ -137,7 +151,7 @@ export async function POST(request: Request) {
         sendPush(user.id, {
             title: 'A session was scheduled for you',
             body: `${when.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })} IST`,
-            url: '/dashboard/therapy/book', channelId: 'sessions',
+            url: '/dashboard/therapy/schedule', channelId: 'sessions',
         }).catch(() => {});
 
         return NextResponse.json({ id: booking.id });
@@ -199,7 +213,7 @@ export async function PATCH(request: Request) {
                 body: rescheduled
                     ? `Now ${booking.date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })} IST`
                     : 'Open the app for the updated details.',
-                url: '/dashboard/therapy/book', channelId: 'sessions',
+                url: '/dashboard/therapy/schedule', channelId: 'sessions',
             }).catch(() => {});
         }
 

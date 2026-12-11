@@ -70,14 +70,14 @@ export default function TestimonialsScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Success Stories" />
+      <ScreenHeader title="Success Stories" subtitle="Read experiences shared by Shakti members." />
       {loading ? (
         <LoadingView />
       ) : error ? (
         <EmptyState title="Couldn't load stories" subtitle={error} onRetry={reload} />
       ) : !data || data.length === 0 ? (
         <View style={{ flex: 1 }}>
-          <EmptyState title="No stories yet" subtitle="Be the first to share your experience!" />
+          <EmptyState title="No published stories yet" subtitle="Be the first to share your experience!" />
           {user && user.role !== "visitor" && (
             <View style={{ padding: spacing.lg }}>
               <Button onPress={() => setShowSubmit(true)}>Share Your Story</Button>
@@ -95,6 +95,7 @@ export default function TestimonialsScreen() {
             {FILTERS.map((f) => (
               <Pressable
                 key={f.value}
+                accessibilityRole="button" accessibilityState={{ selected: filter === f.value }}
                 onPress={() => setFilter(f.value)}
                 style={[styles.chip, filter === f.value && styles.chipActive]}
               >

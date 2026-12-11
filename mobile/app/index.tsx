@@ -14,7 +14,7 @@ export default function Index() {
     <Screen style={styles.screen}>
       <View style={styles.center}>
         <Image source={logo} style={styles.logo} resizeMode="contain" />
-        <LoadingView />
+        <LoadingView label="Getting Shakti Yoga ready…" />
       </View>
     </Screen>
   );
@@ -22,6 +22,6 @@ export default function Index() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.lg },
   logo: { width: 100, height: 100, marginBottom: spacing.lg },
 });

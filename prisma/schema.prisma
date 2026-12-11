@@ -168,6 +168,14 @@ enum ReferralStatus {
   REVERSED // reward clawed back (refund / abuse) by an admin
 }
 
+enum TherapyPlanStatus {
+  AWAITING_ASSIGNMENT // member enrolled; the Shakti team hasn't allocated a therapist/schedule yet — what the member sees as "Awaiting Therapist and Schedule Assignment"
+  ACTIVE // therapist assigned and recurring schedule in place; sessions are generated ahead of time
+  PAUSED // temporarily on hold (travel, illness); future sessions are held back, end date slides on resume
+  COMPLETED // plan ran its course
+  CANCELLED // withdrawn before completion
+}
+
 enum TherapyIntakeStatus {
   DRAFT // being filled in, not yet submitted
   SUBMITTED // submitted, editable until a therapist starts reviewing
@@ -211,6 +219,8 @@ model User {
 
   therapyIntake          TherapyIntake?
   therapyIntakesReviewed TherapyIntake[] @relation("TherapyIntakeReviewer")
+  therapyPlans           TherapyPlan[]   @relation("TherapyPlans")
+  therapyPlansAsTherapist TherapyPlan[]  @relation("TherapistTherapyPlans")
 
   // For Teachers
   classesTaught          ClassBatch[]
@@ -569,6 +579,11 @@ model Booking {
   type        BookingType
   status      BookingStatus @default(PENDING)
   date        DateTime
+  planId      String? // set when this session belongs to a 1:1 TherapyPlan — allocated by the Shakti team, not self-booked
+  plan        TherapyPlan? @relation("TherapyPlanSessions", fields: [planId], references: [id], onDelete: SetNull)
+  occurrenceDate DateTime? // original recurring slot, retained on individual reschedule
+  planHeldStatus BookingStatus? // status before a plan-wide pause
+  durationMinutes Int? // minutes this session runs; falls back to the 45-min default when null (legacy rows)
   notes       String? // Session notes by teacher
   meetingLink String?
   remindedAt  DateTime? // claimed once the pre-session push reminder has gone out — see api/cron/class-reminders
@@ -578,6 +593,8 @@ model Booking {
   @@index([meetingLink, status, date, createdAt])
   @@index([userId, createdAt])
   @@index([teacherId, date])
+  @@index([planId, date])
+  @@unique([planId, occurrenceDate], map: "Booking_plan_occurrence")
 }
 
 /// A Yoga Therapy assessment/intake. One per user (re-editable while DRAFT/SUBMITTED,
@@ -621,6 +638,45 @@ model TherapyIntake {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([status])
+}
+
+/// A 1:1 Yoga Therapy allocation. The member enrols (or is enrolled by the
+/// Shakti team) and then only ever sees "Awaiting Therapist and Schedule
+/// Assignment" until an admin sets the therapist and recurring schedule here;
+/// the plan's sessions are generated ahead of time as THERAPY_SESSION Bookings
+/// (planId set). Members never pick slots, therapists or reschedule these —
+/// see src/lib/therapy.ts.
+model TherapyPlan {
+  id              String            @id @default(cuid())
+  userId          String
+  user            User              @relation("TherapyPlans", fields: [userId], references: [id], onDelete: Cascade)
+  therapistId     String?
+  therapist       User?             @relation("TherapistTherapyPlans", fields: [therapistId], references: [id])
+  status          TherapyPlanStatus @default(AWAITING_ASSIGNMENT)
+
+  // Recurring weekly schedule, in IST (the studio's timezone) — e.g.
+  // daysOfWeek "Mon,Wed", startTime "09:00", 45-minute sessions.
+  sessionsPerWeek Int      @default(1)
+  durationMinutes Int      @default(45)
+  daysOfWeek      String   @default("") // comma-separated weekday keys, see therapy-schedule.ts
+  startTime       String?  // "HH:MM" 24h IST
+  startDate       DateTime?
+  endDate         DateTime? // when the allocated sessions stop being generated
+  pausedAt        DateTime?
+  pausedUntil     DateTime? // set when the pause has a known return date
+
+  assignedById    String? // admin who allocated this plan
+  assignedAt      DateTime?
+  notes           String? // internal allocation note (never shown to the member)
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  sessions        Booking[] @relation("TherapyPlanSessions")
+
+  @@index([userId, status])
+  @@index([therapistId, status])
   @@index([status])
 }
 

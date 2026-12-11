@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, View, Image, StyleSheet, Platform, Linking as RNLinking } from "react-native";
-import { Stack, useRouter, useSegments } from "expo-router";
+import { Stack, useRouter, useSegments, useGlobalSearchParams } from "expo-router";
 import * as Linking from "expo-linking";
 import Constants from "expo-constants";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -12,6 +12,7 @@ import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { Screen, Heading, BodyText, Button, LoadingView } from "@/components/ui";
 import { isAppLockOn, authenticateIfLocked } from "@/lib/appLock";
 import { resolveNotificationPath, resolveIncomingUrl, isPublicAuthPath, isPublicRoute } from "@/lib/deepLink";
+import { routeAfterAuth } from "@/lib/auth-intent";
 import { isVersionBelow } from "@/lib/version";
 import { api } from "@/lib/api";
 import { initPurchases } from "@/lib/purchases";
@@ -103,6 +104,7 @@ function UrlRouter() {
 function AuthGate({ children }: { children: ReactNode }) {
   const { user, isLoading, restoreError, retryRestore } = useAuth();
   const segments = useSegments();
+  const { next } = useGlobalSearchParams<{ next?: string }>();
   const router = useRouter();
 
   useEffect(() => {
@@ -120,9 +122,9 @@ function AuthGate({ children }: { children: ReactNode }) {
     if (!user && !inAuthGroup && !isPublicRoute(`/${segments.join("/")}`)) {
       router.replace("/(auth)/welcome");
     } else if (user && (inAuthGroup || atBareIndex)) {
-      router.replace("/(tabs)");
+      router.replace(inAuthGroup ? routeAfterAuth(next) : "/(tabs)");
     }
-  }, [user, isLoading, restoreError, segments, router]);
+  }, [user, isLoading, restoreError, segments, router, next]);
 
   if (restoreError) {
     return (

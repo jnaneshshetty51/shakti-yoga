@@ -1,7 +1,7 @@
 # iOS App Store — step-by-step manual
 
 App: **Shakti Yoga Kendra** · Bundle ID `com.shaktiyoga.app` · Version 1.1.0
-Expo project: `shaktiyogas-team/shakti-yoga`. You do **not** need Xcode — EAS builds in the cloud.
+Expo project: `jnaneshshettydevs-team/shakti-yoga-kendra`. You do **not** need Xcode — EAS builds in the cloud.
 
 Time: ~1 hour of your clicks + ~30 min build + 1–3 days Apple review.
 
@@ -9,7 +9,7 @@ Time: ~1 hour of your clicks + ~30 min build + 1–3 days Apple review.
 
 ## Step 0 — What you need
 - [ ] Apple Developer Program membership (₹8,700 / $99 per year) — developer.apple.com/programs
-- [ ] Expo account with access to `shaktiyogas-team` — expo.dev
+- [ ] Expo account with access to `jnaneshshettydevs-team` — expo.dev
 - [ ] RevenueCat account — app.revenuecat.com
 - [ ] An iPhone with TestFlight installed (for screenshots and testing)
 

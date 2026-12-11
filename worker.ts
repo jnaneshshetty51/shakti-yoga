@@ -359,7 +359,7 @@ function jobsFor(cron: string, at: Date): string[] {
     return [
         'class-push',
         ...(m % 10 === 0 ? ['publish-scheduled'] : []),
-        ...(m % 30 === 0 ? ['ensure-instances'] : []),
+        ...(m % 30 === 0 ? ['ensure-instances', 'ensure-therapy-sessions'] : []),
         ...(m === 15 ? ['subscriptions'] : []),
     ];
 }

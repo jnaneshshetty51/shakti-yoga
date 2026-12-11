@@ -58,7 +58,7 @@ export default function SessionNotesPage() {
                         title="No therapy sessions yet"
                         hint="Notes show up here after your first session."
                         action={
-                            <Link href="/dashboard/therapy/book" className="text-sm font-semibold text-primary hover:underline">
+                            <Link href="/dashboard/therapy/schedule" className="text-sm font-semibold text-primary hover:underline">
                                 Book your first session →
                             </Link>
                         }

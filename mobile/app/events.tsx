@@ -59,7 +59,7 @@ function daysUntil(dateStr: string): string {
 }
 
 export default function EventsScreen() {
-  const { data, loading, error } = useResource(
+  const { data, loading, error, reload } = useResource(
     () => api.get<{ retreats: Retreat[] }>("/api/retreats"),
     [],
   );
@@ -75,11 +75,11 @@ export default function EventsScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Workshops & Retreats" />
+      <ScreenHeader title="Workshops & Retreats" subtitle="Browse upcoming studio events." />
       {loading ? (
         <LoadingView />
       ) : error ? (
-        <EmptyState title="Couldn't load events" subtitle={error} />
+        <EmptyState title="Couldn't load events" subtitle={error}  onRetry={reload} />
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent}>
           {/* Filter chips */}
@@ -87,6 +87,7 @@ export default function EventsScreen() {
             {FILTERS.map((f) => (
               <Pressable
                 key={f.value}
+                accessibilityRole="button" accessibilityState={{ selected: filter === f.value }}
                 onPress={() => setFilter(f.value)}
                 style={[styles.chip, filter === f.value && styles.chipActive]}
               >
@@ -104,7 +105,7 @@ export default function EventsScreen() {
           </View>
 
           {rows.length === 0 ? (
-            <EmptyState title="Nothing scheduled" subtitle="Check back soon for upcoming events." />
+            <EmptyState title={filter === "all" ? "Nothing scheduled yet" : "No events match this filter"} subtitle={filter === "all" ? "Upcoming workshops and retreats will appear here." : "See all events to check what’s coming up."} retryLabel="See all events" onRetry={filter === "all" ? undefined : () => setFilter("all")} />
           ) : (
             <>
               {/* Upcoming */}

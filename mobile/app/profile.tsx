@@ -135,7 +135,7 @@ export default function ProfileScreen() {
   if (isVisitor) {
     return (
       <Screen>
-        <ScreenHeader title="Profile" />
+        <ScreenHeader title="Profile" subtitle="Update the details you share with Shakti." />
         <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
           <Card style={{ alignItems: "center", paddingVertical: spacing.xl, paddingHorizontal: spacing.lg }}>
             <View style={[styles.avatar, styles.avatarEmpty, { marginBottom: spacing.md }]}>
@@ -159,11 +159,11 @@ export default function ProfileScreen() {
     );
   }
 
-  if (loading) return <Screen><ScreenHeader title="Profile" /><LoadingView /></Screen>;
+  if (loading) return <Screen><ScreenHeader title="Profile" subtitle="Update the details you share with Shakti." /><LoadingView /></Screen>;
 
   return (
     <Screen>
-      <ScreenHeader title="Profile" />
+      <ScreenHeader title="Profile" subtitle="Update the details you share with Shakti." />
       <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
         <View style={{ alignItems: "center", marginBottom: spacing.lg }}>
           <Pressable

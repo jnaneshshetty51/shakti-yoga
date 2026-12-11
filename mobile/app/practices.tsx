@@ -13,7 +13,7 @@ import type { PracticeView, PracticeLevel } from "@/lib/types";
 
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={[styles.chip, on && styles.chipOn]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[styles.chip, on && styles.chipOn]}>
       <BodyText style={{ color: on ? colors.white : colors.muted, fontSize: 13 }}>{label}</BodyText>
     </Pressable>
   );
@@ -22,6 +22,7 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
 export default function PracticesScreen() {
   const [category, setCategory] = useState<string | null>(null);
   const [level, setLevel] = useState<PracticeLevel | null>(null);
+  const [short, setShort] = useState(false);
 
   const qs = new URLSearchParams();
   if (category) qs.set("category", category);
@@ -33,11 +34,12 @@ export default function PracticesScreen() {
     [query],
   );
 
-  const practices = data?.practices ?? [];
+  const available = data?.practices ?? [];
+  const practices = short ? available.filter((p) => p.durationMin > 0 && p.durationMin <= 15) : available;
 
   return (
     <Screen>
-      <ScreenHeader title="Practices" />
+      <ScreenHeader title="Practices" subtitle="Find a guided session that fits your day." />
 
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
@@ -47,6 +49,7 @@ export default function PracticesScreen() {
           ))}
         </ScrollView>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          <Chip label="15 min or less" on={short} onPress={() => setShort(!short)} />
           <Chip label="Any level" on={!level} onPress={() => setLevel(null)} />
           {PRACTICE_LEVELS.map((l) => (
             <Chip key={l} label={LEVEL_LABEL[l]} on={level === l} onPress={() => setLevel(l)} />
@@ -54,12 +57,15 @@ export default function PracticesScreen() {
         </ScrollView>
       </View>
 
+      {!!practices.length && !error && <BodyText muted style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xs }}>
+        {practices.length} {practices.length === 1 ? "practice" : "practices"}
+      </BodyText>}
       {loading && practices.length === 0 ? (
         <LoadingView />
       ) : error ? (
-        <EmptyState title="Couldn't load practices" subtitle={error} />
+        <EmptyState title="Couldn't load practices" subtitle={error}  onRetry={reload} />
       ) : practices.length === 0 ? (
-        <EmptyState title="Nothing here" subtitle="Try a different filter." />
+        <EmptyState title="No matching practices" subtitle="Try another topic or clear the filters." retryLabel="Clear filters" onRetry={() => { setCategory(null); setLevel(null); setShort(false); }} />
       ) : (
         <FlatList
           data={practices}
@@ -103,7 +109,7 @@ export default function PracticesScreen() {
 
 const styles = StyleSheet.create({
   chipRow: { flexDirection: "row", gap: spacing.xs, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
-  chip: { paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },
+  chip: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   thumb: { width: 56, height: 56, borderRadius: radius.control, backgroundColor: colors.border },

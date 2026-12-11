@@ -31,6 +31,20 @@ export default function FamilyScreen() {
   const [copied, setCopied] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
 
+  const pasteInvite = async () => {
+    setJoinError(null);
+    try {
+      const value = (await Clipboard.getStringAsync()).trim().toUpperCase();
+      if (!/^[A-Z0-9]{6}$/.test(value)) {
+        setJoinError("Copy the six-character invite code on its own, then try again.");
+        return;
+      }
+      setJoinCode(value);
+    } catch {
+      setJoinError("Paste into the invite field or type the code shown by the plan owner.");
+    }
+  };
+
   const join = async () => {
     setJoining(true);
     setJoinError(null);
@@ -105,13 +119,13 @@ export default function FamilyScreen() {
   if (!user) {
     return (
       <Screen>
-        <ScreenHeader title="Family Plan" />
+        <ScreenHeader title="Family Plan" subtitle="Two people, each with their own login." />
         <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
           <Card>
             <BodyText muted style={{ marginBottom: spacing.md }}>
               Sign in or create an account to view your family plan or join one using an invite code.
             </BodyText>
-            <Button onPress={() => router.push("/(auth)/welcome")}>Log in / Sign up</Button>
+            <Button onPress={() => router.push({ pathname: "/(auth)/login", params: { next: "family" } })}>Log in / Sign up</Button>
           </Card>
         </ScrollView>
       </Screen>
@@ -120,7 +134,7 @@ export default function FamilyScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Family Plan" />
+      <ScreenHeader title="Family Plan" subtitle="Two people, each with their own login." />
       {loading ? (
         <LoadingView />
       ) : error || !data ? (
@@ -130,17 +144,22 @@ export default function FamilyScreen() {
           {!data.isFamily ? (
             <Card>
               <BodyText muted style={{ marginBottom: spacing.md }}>
-                You&rsquo;re not on a Family plan yet. Have an invite code from a family member?
+                Join with the six-character invite code from the plan owner. This is not a checkout promo code, and the second member does not pay again.
               </BodyText>
               <TextInput
                 style={styles.input}
                 value={joinCode}
-                onChangeText={(t) => setJoinCode(t.toUpperCase())}
+                onChangeText={(t) => setJoinCode(t.replace(/[^a-z0-9]/gi, "").toUpperCase().slice(0, 6))}
+                accessibilityLabel="Family invite code"
                 placeholder="ABC123"
                 placeholderTextColor={colors.muted}
                 autoCapitalize="characters"
                 maxLength={6}
               />
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+                <Button variant="ghost" onPress={pasteInvite}>Paste code</Button>
+                <Button variant="ghost" onPress={() => router.push("/faq")}>Invite help</Button>
+              </View>
               {joinError && <BodyText style={{ color: colors.danger, marginTop: spacing.xs }}>{joinError}</BodyText>}
               <Button style={{ marginTop: spacing.sm }} loading={joining} disabled={joinCode.length !== 6} onPress={join}>
                 Join Family Plan
@@ -161,7 +180,7 @@ export default function FamilyScreen() {
                   <>
                     <BodyText muted style={{ marginTop: spacing.md }}>Invite code — share with household</BodyText>
                     <BodyText style={styles.code}>{data.code}</BodyText>
-                    <Button variant="outline" onPress={copyCode}>{copied ? "Copied" : "Copy Code"}</Button>
+                    <Button variant="outline" onPress={copyCode}>{copied ? "Copied" : "Copy invite code"}</Button>
                   </>
                 ) : null}
               </Card>

@@ -373,6 +373,7 @@ export default function CalendarScreen() {
     <Screen>
       <ScreenHeader
         title={supportsDeviceCalendar ? "Schedule & Sync" : "Schedule"}
+        subtitle="See what’s coming up and keep your calendar in step."
         rightAction={supportsDeviceCalendar ? (
           <Pressable
             onPress={() => handleSyncAll(allShaktiEntries)}
@@ -444,6 +445,7 @@ export default function CalendarScreen() {
       {showDeviceEvents && (
         <View style={styles.filterTabsRow}>
           <Pressable
+            accessibilityRole="button" accessibilityState={{ selected: filter === "all" }}
             onPress={() => setFilter("all")}
             style={[styles.filterTab, filter === "all" && styles.filterTabActive]}
           >
@@ -452,6 +454,7 @@ export default function CalendarScreen() {
             </BodyText>
           </Pressable>
           <Pressable
+            accessibilityRole="button" accessibilityState={{ selected: filter === "shakti" }}
             onPress={() => setFilter("shakti")}
             style={[styles.filterTab, filter === "shakti" && styles.filterTabActive]}
           >
@@ -460,6 +463,7 @@ export default function CalendarScreen() {
             </BodyText>
           </Pressable>
           <Pressable
+            accessibilityRole="button" accessibilityState={{ selected: filter === "personal" }}
             onPress={() => setFilter("personal")}
             style={[styles.filterTab, filter === "personal" && styles.filterTabActive]}
           >
