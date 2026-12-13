@@ -4,7 +4,8 @@ import { randomBytes, createHash } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { hashPassword, issueSession, mapDatabaseRole, setSessionCookie } from '@/lib/auth';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
-import { readJson, str, optStr, email as parseEmail, handleValidationError } from '@/lib/validation';
+import { readJson, str, optStr, email as parseEmail, handleValidationError, ValidationError } from '@/lib/validation';
+import { signupPhoneError } from '@/lib/signup-phone';
 import { recordEvent } from '@/lib/analytics';
 import { redeemReferral } from '@/lib/referral';
 import { linkLeadToUser } from '@/lib/leads';
@@ -33,7 +34,9 @@ export async function POST(request: Request) {
         const firstName = str(body.firstName, { label: 'First name', min: 1, max: 100 });
         const lastName = str(body.lastName, { label: 'Last name', min: 1, max: 100 });
         const country = optStr(body.country, { label: 'Country', max: 100 });
-        const phoneRaw = optStr(body.phone, { label: 'Phone', max: 40 });
+        const phoneError = signupPhoneError(body.phone);
+        if (phoneError) throw new ValidationError(phoneError);
+        const phone = str(body.phone, { label: 'Mobile number' });
         const tzRaw = optStr(body.timezone, { label: 'Timezone', max: 60 });
         // tolerate labels like "IST (GMT+5:30)" from the signup form's <select>
         const tzKey = tzRaw?.trim().split(/[\s(]/)[0].toUpperCase();
@@ -57,7 +60,7 @@ export async function POST(request: Request) {
                 name: fullName,
                 country: country ?? null,
                 timezone,
-                phone: phoneRaw ?? null,
+                phone,
                 role: 'VISITOR', // Default role for new signups
             },
         });
