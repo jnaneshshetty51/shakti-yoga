@@ -73,8 +73,8 @@ export async function POST(_request: Request, props: { params: Promise<{ id: str
         }
 
         // Record a self check-in for members only (status defaults to CHECKED_IN —
-        // it does NOT consume a session credit; the teacher confirms Present after
-        // class, see lib/sessionCredits.applyAttendance). Staff/teacher joins don't count.
+        // checking in doesn't debit the ledger; assigned classes settle on end, and
+        // unassigned members use attendance-based billing). Staff joins don't count.
         if (!isStaff) {
             const already = await prisma.classAttendance.findUnique({
                 where: { userId_classInstanceId: { userId: session.id, classInstanceId: instance.id } },

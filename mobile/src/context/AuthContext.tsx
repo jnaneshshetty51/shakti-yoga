@@ -47,7 +47,7 @@ interface AuthContextValue {
     email: string;
     password: string;
     country?: string;
-    phone?: string;
+    phone: string;
     referralCode?: string;
     programInterest?: string;
   }) => Promise<void>;

@@ -19,10 +19,10 @@ export default function WorkshopsRetreats({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 text-left mb-10 sm:mb-12">
                     {/* Workshops Card */}
                     <Link
-                        href="/retreats"
+                        href="/retreats#online-workshops"
                         className="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all border border-primary/10 flex flex-col"
                     >
-                        <div className="relative h-56 sm:h-64 w-full overflow-hidden">
+                        <div className="relative aspect-video w-full overflow-hidden">
                             <Image
                                 src={workshopImage}
                                 alt="Yoga Workshops and Intensives"
@@ -50,10 +50,10 @@ export default function WorkshopsRetreats({
 
                     {/* Retreats Card */}
                     <Link
-                        href="/retreats"
+                        href="/retreats#retreat-immersions"
                         className="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all border border-primary/10 flex flex-col"
                     >
-                        <div className="relative h-56 sm:h-64 w-full overflow-hidden">
+                        <div className="relative aspect-video w-full overflow-hidden">
                             <Image
                                 src={retreatImage}
                                 alt="Himalayan Yoga Retreat"
