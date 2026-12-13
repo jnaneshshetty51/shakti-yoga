@@ -31,7 +31,7 @@ export interface RegisterInput {
     password: string;
     country?: string;
     timezone?: string;
-    phone?: string;
+    phone: string;
     referralCode?: string;
 }
 
