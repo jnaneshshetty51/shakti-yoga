@@ -357,7 +357,7 @@ function jobsFor(cron: string, at: Date): string[] {
     if (cron === '0 4 * * *') return ['fee-reminders']; // 09:30 IST
     const m = at.getUTCMinutes();
     return [
-        'class-push',
+        'class-push', 'assigned-batch-credits',
         ...(m % 10 === 0 ? ['publish-scheduled'] : []),
         ...(m % 30 === 0 ? ['ensure-instances', 'ensure-therapy-sessions'] : []),
         ...(m === 15 ? ['subscriptions'] : []),

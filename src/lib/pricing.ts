@@ -30,7 +30,7 @@ export interface PlanConfig {
     credits: number;
     /**
      * Group-class sessions granted per billing cycle, consumed on
-     * teacher-confirmed attendance (see lib/sessionCredits). `null` = uncapped —
+     * assigned classes or confirmed attendance when unassigned (see lib/sessionCredits). `null` = uncapped —
      * no ledger, no "N/20 remaining" (annual plans, Starter, Therapy).
      */
     sessionsPerCycle: number | null;
