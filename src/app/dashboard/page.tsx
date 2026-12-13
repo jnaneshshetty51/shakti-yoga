@@ -9,24 +9,15 @@ import {
 } from "react-icons/lu";
 import { Card, Badge } from "@/components/ui";
 import { useToast } from "@/components/admin/Toast";
-import type { ClassView, ClassesResponse, ClassAccessInfo } from "@/types/class";
+import type { ClassesResponse, ClassAccessInfo } from "@/types/class";
+import { formatDashboardClassTime, isDashboardClassOpen, nextDashboardClass } from "@/lib/class-dashboard";
+import { useClassDashboardClock } from "@/lib/use-class-dashboard-clock";
 
 interface CommunityGroup {
     id: string;
     name: string;
     whatsappLink: string;
     pinnedMessage: string;
-}
-
-function formatWhen(iso: string) {
-    const d = new Date(iso);
-    return d.toLocaleString("en-IN", {
-        weekday: "short",
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-        timeZone: "Asia/Kolkata",
-    });
 }
 
 const PLAN_LABELS: Record<string, string> = {
@@ -43,7 +34,10 @@ export default function DashboardPage() {
     const { user, isLoading } = useAuth();
     const { showToast } = useToast();
     const [group, setGroup] = useState<CommunityGroup | null>(null);
-    const [nextClass, setNextClass] = useState<ClassView | null>(null);
+    const [classFeed, setClassFeed] = useState<ClassesResponse | null>(null);
+    const { now, timeZone } = useClassDashboardClock();
+    const nextClass = classFeed && now ? nextDashboardClass(classFeed, now) : null;
+    const joinable = nextClass ? isDashboardClassOpen(nextClass, now) : false;
     const [access, setAccess] = useState<ClassAccessInfo | null>(null);
     const [joining, setJoining] = useState(false);
     const [loadError, setLoadError] = useState(false);
@@ -68,7 +62,7 @@ export default function DashboardPage() {
                 }
                 if (!cancelled && classesRes.ok) {
                     const data: ClassesResponse = await classesRes.json();
-                    setNextClass(data.today[0] ?? data.upcoming[0] ?? null);
+                    setClassFeed(data);
                     setAccess(data.access ?? null);
                 } else if (!cancelled && !classesRes.ok) {
                     setLoadError(true);
@@ -199,23 +193,26 @@ export default function DashboardPage() {
                             </div>
                         ) : nextClass ? (
                             <>
-                                {nextClass.joinable && (
+                                {joinable && (
                                     <span className="absolute top-4 right-4"><Badge tone="green">Open now</Badge></span>
                                 )}
                                 <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-1">Your next class</p>
                                 <h3 className="font-serif text-xl text-gray-800">{nextClass.batchName}</h3>
                                 <p className="text-sm text-gray-500 mt-1">
-                                    {formatWhen(nextClass.startsAt)} IST · {nextClass.teacher}
+                                    {formatDashboardClassTime(nextClass.startsAt, timeZone)} · {nextClass.teacher}
                                 </p>
+                                {timeZone !== "Asia/Kolkata" && (
+                                    <p className="text-xs text-gray-500">{formatDashboardClassTime(nextClass.startsAt, "Asia/Kolkata")}</p>
+                                )}
                                 <div className="flex flex-wrap gap-2 mt-4">
                                     <button
                                         onClick={handleJoin}
-                                        disabled={!nextClass.joinable || joining}
+                                        disabled={!joinable || joining}
                                         className={`px-5 py-2.5 rounded-full text-sm font-semibold transition-colors ${
-                                            nextClass.joinable ? "bg-primary text-white hover:bg-primary/90" : "bg-gray-100 text-gray-400 cursor-not-allowed"
+                                            joinable ? "bg-primary text-white hover:bg-primary/90" : "bg-gray-100 text-gray-400 cursor-not-allowed"
                                         }`}
                                     >
-                                        {joining ? "Opening…" : nextClass.joinable ? "Join Google Meet" : "Opens near start time"}
+                                        {joining ? "Opening…" : joinable ? "Join Google Meet" : "Opens near start time"}
                                     </button>
                                     <Link href="/dashboard/classes" className="px-5 py-2.5 rounded-full border border-gray-200 text-gray-600 text-sm font-semibold hover:bg-gray-50 transition-colors">
                                         Full schedule
