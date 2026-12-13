@@ -31,12 +31,23 @@ export default function TrialConfirmationPage() {
                     </ul>
                 </div>
 
-                <Link
-                    href="/dashboard"
-                    className="block w-full py-4 bg-primary text-white font-bold uppercase tracking-widest rounded hover:bg-secondary transition-colors shadow-md"
-                >
-                    Go to Dashboard
-                </Link>
+                <div className="flex flex-col sm:flex-row gap-3">
+                    <Link
+                        href="/dashboard/classes"
+                        className="flex-1 block py-4 bg-primary text-white font-bold uppercase tracking-widest text-sm rounded text-center hover:bg-secondary transition-colors shadow-md"
+                    >
+                        Join Your Class
+                    </Link>
+                    <Link
+                        href="/programs"
+                        className="flex-1 block py-4 border-2 border-primary text-primary font-bold uppercase tracking-widest text-sm rounded text-center hover:bg-primary hover:text-white transition-colors"
+                    >
+                        Book Paid Classes
+                    </Link>
+                </div>
+                <p className="mt-4 text-xs text-text/50">
+                    You can start a paid membership today — there&apos;s no need to wait for your trial class to happen.
+                </p>
             </div>
         </main>
     );

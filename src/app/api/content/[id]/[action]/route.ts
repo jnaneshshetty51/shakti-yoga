@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
+import { audienceWhere } from '@/lib/content-audience';
 import { checkAchievements } from '@/lib/achievements';
 
 export const dynamic = 'force-dynamic';
@@ -33,7 +34,10 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string; a
     const session = await getSession();
     if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const content = await prisma.content.findFirst({ where: { id, status: 'PUBLISHED' }, select: { id: true } });
+    const content = await prisma.content.findFirst({
+        where: { id, status: 'PUBLISHED', ...(await audienceWhere(session.id)) },
+        select: { id: true },
+    });
     if (!content) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     const kind = KIND[action];

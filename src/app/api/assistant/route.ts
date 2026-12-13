@@ -4,7 +4,6 @@ import { rateLimit } from '@/lib/rate-limit';
 import { askAssistant, assistantAvailable, type ChatTurn } from '@/lib/assistant';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
 
 /** GET — is the assistant configured? (app hides the feature if not) */
 export async function GET() {

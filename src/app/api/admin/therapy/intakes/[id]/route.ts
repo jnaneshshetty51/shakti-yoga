@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireDepartment } from '@/lib/admin-auth';
 import { prisma } from '@/lib/prisma';
-import { TherapyIntakeStatus } from '@prisma/client';
+import { TherapyIntakeStatus } from '@/generated/prisma/client';
 import { beginReview } from '@/lib/therapy-intake';
 
 export const dynamic = 'force-dynamic';

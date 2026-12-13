@@ -61,6 +61,10 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
+// Every page renders the DB-backed Footer, and D1 is only reachable inside a
+// request on the Worker — so pages render per request, never at build time.
+export const dynamic = "force-dynamic";
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,

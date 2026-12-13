@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { canJoinGroupClass } from '@/lib/class-access';
@@ -85,11 +85,12 @@ export async function POST(_request: Request, props: { params: Promise<{ id: str
                 const capacity = instance.capacity ?? instance.batch.capacity;
 
                 if (capacity != null) {
-                    // Atomic capacity claim — a single UPDATE...WHERE is one
-                    // statement Postgres applies atomically per row, so two
-                    // concurrent joins can never both see "space available":
-                    // only one can affect the row before the other's WHERE
-                    // re-evaluates against the now-incremented count.
+                    // Atomic capacity claim — D1 runs one write at a time and this is
+                    // a single UPDATE...WHERE, so two concurrent joins can never both
+                    // see "space available": only one affects the row, and the other's
+                    // WHERE re-evaluates against the already-incremented count.
+                    // (The D1 adapter ignores $transaction, which is exactly why this
+                    // is a conditional write rather than a read-then-unconditional-update.)
                     const claim = await prisma.classInstance.updateMany({
                         where: { id: instance.id, attendanceCount: { lt: capacity } },
                         data: { attendanceCount: { increment: 1 } },

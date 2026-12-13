@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireTeacher } from '@/lib/admin-auth';
-import { ContentStatus, ContentType, Prisma } from '@prisma/client';
+import { ContentStatus, ContentType, Prisma } from '@/generated/prisma/client';
 import { toContentCategory } from '@/lib/content';
 import { notifyContentPublished } from '@/lib/content-notify';
 import { truncate as cap } from '@/lib/validation';
@@ -48,9 +48,9 @@ export async function GET(request: Request) {
             ...(q
                 ? {
                       OR: [
-                          { title: { contains: q, mode: 'insensitive' } },
-                          { excerpt: { contains: q, mode: 'insensitive' } },
-                          { body: { contains: q, mode: 'insensitive' } },
+                          { title: { contains: q } },
+                          { excerpt: { contains: q } },
+                          { body: { contains: q } },
                       ],
                   }
                 : {}),

@@ -15,7 +15,7 @@ import { FromShaktiCard } from "@/components/FromShaktiCard";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { VisitorHeroSection } from "@/components/VisitorHeroSection";
 import { useAuth } from "@/context/AuthContext";
-import { api, API_URL } from "@/lib/api";
+import { api, SITE_URL } from "@/lib/api";
 import { useResource } from "@/lib/useResource";
 import { useJoin } from "@/lib/useJoin";
 import { colors, spacing, radius, shadows } from "@/theme";
@@ -125,8 +125,9 @@ function EverydayHome({
           ) : null}
         </Card>
 
-        <SessionBalanceCard balance={c.sessionBalance} style={{ marginBottom: spacing.lg }} />
-        <MembershipSummaryCard membership={data.membership} style={{ marginBottom: spacing.lg }} />
+        {data.membership
+          ? <MembershipSummaryCard membership={data.membership} balance={c.sessionBalance} style={{ marginBottom: spacing.lg }} />
+          : <SessionBalanceCard balance={c.sessionBalance} style={{ marginBottom: spacing.lg }} />}
         <YourPracticeCard practice={data.practice} />
         <TakeAMomentSection />
         <FromShaktiCard item={fromShakti} />
@@ -148,20 +149,16 @@ function EverydayHome({
         restTodayCount={c.restToday.length}
       />
 
-      <TodaysScheduleCard
-        today={[
-          // `next` can be tomorrow's class once today's are all done — only
-          // fold it into "Today" when it's genuinely today's.
-          ...(c.next && new Date(c.next.startsAt).toDateString() === new Date().toDateString() ? [c.next] : []),
-          ...c.restToday,
-        ].sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())}
-        nextId={c.next?.id ?? null}
-      />
-
-      {!isTrial && (
-        <SessionBalanceCard balance={c.sessionBalance} planLabel={planLabel} style={{ marginBottom: spacing.lg }} />
+      {c.restToday.some(item => item.id !== c.next?.id) && (
+        <TodaysScheduleCard
+          today={c.restToday.filter(item => item.id !== c.next?.id).slice().sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())}
+          nextId={null}
+        />
       )}
-      {!isTrial && <MembershipSummaryCard membership={data.membership} style={{ marginBottom: spacing.lg }} />}
+
+      {!isTrial && (data.membership
+        ? <MembershipSummaryCard membership={data.membership} balance={c.sessionBalance} style={{ marginBottom: spacing.lg }} />
+        : <SessionBalanceCard balance={c.sessionBalance} planLabel={planLabel} style={{ marginBottom: spacing.lg }} />)}
 
       <YourPracticeCard practice={data.practice} />
 
@@ -211,10 +208,10 @@ function TherapyHome({
           <View style={styles.therapyJourneyContent}>
             <BodyText style={styles.therapyEyebrow}>YOGA THERAPY</BodyText>
             <Heading size="md" style={{ color: colors.primary, marginTop: 2 }}>
-              {t.completed} sessions completed
+              {t.completed} {t.completed === 1 ? "session" : "sessions"} completed
             </Heading>
             <BodyText muted style={{ fontSize: 13, marginTop: 2 }}>
-              {t.creditsRemaining} {t.creditsRemaining === 1 ? "credit" : "credits"} remaining in current cycle
+              {t.creditsRemaining} {t.creditsRemaining === 1 ? "credit" : "credits"} remaining in this cycle
             </BodyText>
           </View>
           <View style={styles.therapyJourneyArrow}>
@@ -260,7 +257,7 @@ function ExploreHome({
           <BodyText muted style={{ marginTop: spacing.xs, marginBottom: spacing.md }}>
             Manage batches, view student attendance and publish content via the web console.
           </BodyText>
-          <Button onPress={() => WebBrowser.openBrowserAsync(`${API_URL}/admin`)}>
+          <Button onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/${user?.role === "teacher" ? "teacher" : "admin"}`)}>
             Open Web Console
           </Button>
         </Card>
@@ -315,10 +312,7 @@ export default function HomeScreen() {
         <LoadingView />
       ) : !data && error ? (
         <View style={{ flex: 1, padding: spacing.lg }}>
-          <EmptyState title="Couldn't load your home sanctuary" subtitle={error} />
-          <Button variant="outline" onPress={reload} style={{ marginTop: spacing.md }}>
-            Tap to Refresh
-          </Button>
+          <EmptyState title="Couldn't load your home" subtitle={error} onRetry={reload} />
         </View>
       ) : isTherapy ? (
         <TherapyHome data={data!} loading={loading} reload={reload} />

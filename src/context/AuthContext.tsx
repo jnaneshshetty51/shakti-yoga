@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { redirectTargetFromLocation } from '@/lib/nav';
+import { redirectTargetFromLocation, takeReturnIntent } from '@/lib/nav';
 
 export type UserRole = 'visitor' | 'member_everyday' | 'member_starter' | 'member_therapy' | 'trial' | 'admin' | 'teacher';
 
@@ -20,6 +20,8 @@ interface User {
     tier?: 'super' | 'staff' | null;
     /** Scoped admin department (Content Team / Support Staff). Null/absent = full admin access. */
     department?: 'CONTENT' | 'SUPPORT' | null;
+    /** Server-decided: signed up, never trialled, no live access. Invites a trial — never gates a purchase. */
+    trialEligible?: boolean;
 }
 
 export interface RegisterInput {
@@ -64,6 +66,7 @@ function normalizeUser(raw: Record<string, unknown>): User {
         credits: typeof raw.credits === 'number' ? raw.credits : 0,
         tier: raw.tier === 'super' || raw.tier === 'staff' ? raw.tier : null,
         department: raw.department === 'CONTENT' || raw.department === 'SUPPORT' ? raw.department : null,
+        trialEligible: raw.trialEligible === true,
     };
 }
 
@@ -105,8 +108,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const loggedIn = normalizeUser(data.user);
         setUser(loggedIn);
 
-        // Honour ?from= / ?redirect= (same-origin paths only), else role home.
-        router.push(redirectTargetFromLocation() ?? roleHome(loggedIn.role));
+        // Honour ?from= / ?redirect= (same-origin paths only), then whatever
+        // funnel page they last stood on, else role home.
+        router.push(redirectTargetFromLocation() ?? takeReturnIntent() ?? roleHome(loggedIn.role));
     };
 
     const register = async (input: RegisterInput) => {
@@ -125,7 +129,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(normalizeUser(data.user));
         // A user who signed up mid-funnel (trial / checkout) returns there;
         // otherwise the personalization step.
-        router.push(redirectTargetFromLocation() ?? '/onboarding');
+        router.push(redirectTargetFromLocation() ?? takeReturnIntent() ?? '/onboarding');
     };
 
     const logout = async () => {

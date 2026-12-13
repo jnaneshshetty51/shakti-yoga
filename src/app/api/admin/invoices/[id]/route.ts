@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-auth';
 import { recordAudit } from '@/lib/audit';
 import { getClientIp } from '@/lib/rate-limit';
-import { renderInvoicePdf } from '@/lib/invoice';
+import { discountLinesForPayment, renderInvoicePdf } from '@/lib/invoice';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,8 +19,18 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     if (!invoice) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     const payment = invoice.paymentId
-        ? await prisma.payment.findUnique({ where: { id: invoice.paymentId }, select: { planKey: true, planType: true } })
+        ? await prisma.payment.findUnique({
+            where: { id: invoice.paymentId },
+            select: {
+                planKey: true, planType: true, amount: true, promoCode: true,
+                promoDiscountApplied: true, creditApplied: true, refereeDiscountApplied: true,
+            },
+        })
         : null;
+
+    // A receipt for a discounted order shows the full price with the lines that
+    // brought it down, so the customer can see what a promo or referral was worth.
+    const discounts = payment ? discountLinesForPayment(payment) : null;
 
     const pdf = await renderInvoicePdf({
         number: invoice.number,
@@ -31,6 +41,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
         amount: invoice.amountInr,
         tax: invoice.taxInr,
         currency: invoice.currency,
+        ...(discounts && discounts.discounts.length ? discounts : {}),
     });
 
     return new NextResponse(Buffer.from(pdf), {

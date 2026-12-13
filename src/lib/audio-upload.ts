@@ -26,7 +26,6 @@ function looksLikeAudio(buf: Buffer, contentType: string): boolean {
 interface Validated {
     ok: true;
     file: File;
-    buffer: Buffer;
     contentType: string;
     ext: string;
 }
@@ -36,7 +35,7 @@ interface Invalid {
     error: string;
 }
 
-/** Validate an already-extracted form field as an MP3/M4A/WAV audio file (body read only once). */
+/** Validate an already-extracted form field as an MP3/M4A/WAV audio file. */
 export async function validateAudioField(value: FormDataEntryValue | null): Promise<Validated | Invalid> {
     const file = value;
     if (!(file instanceof File)) {
@@ -48,9 +47,11 @@ export async function validateAudioField(value: FormDataEntryValue | null): Prom
     if (!(file.type in EXT)) {
         return { ok: false, status: 400, error: 'Use an MP3, M4A, or WAV audio file' };
     }
-    const buffer = Buffer.from(await file.arrayBuffer());
-    if (!looksLikeAudio(buffer, file.type)) {
+    // Magic bytes only live in the first bytes; reading the whole file here
+    // would double the memory a 60MB upload occupies in the isolate.
+    const head = Buffer.from(await file.slice(0, 16).arrayBuffer());
+    if (!looksLikeAudio(head, file.type)) {
         return { ok: false, status: 400, error: 'File contents do not match an MP3, M4A, or WAV audio file' };
     }
-    return { ok: true, file, buffer, contentType: file.type, ext: EXT[file.type] };
+    return { ok: true, file, contentType: file.type, ext: EXT[file.type] };
 }

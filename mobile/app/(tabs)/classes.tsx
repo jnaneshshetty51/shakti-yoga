@@ -1,7 +1,7 @@
-import React from "react";
-import { View, ScrollView, RefreshControl, StyleSheet } from "react-native";
-import { Link } from "expo-router";
-import { Screen, Heading, BodyText, Card, Badge, Button, LoadingView, EmptyState } from "@/components/ui";
+import React, { useCallback, useEffect, useRef } from "react";
+import { View, ScrollView, RefreshControl, StyleSheet, AppState } from "react-native";
+import { Link, useFocusEffect } from "expo-router";
+import { Screen, Heading, BodyText, Card, Badge, Button, LoadingView, EmptyState, PageIntro } from "@/components/ui";
 import { SessionBalanceCard } from "@/components/SessionBalanceCard";
 import { TherapyScheduleView } from "@/components/TherapyScheduleView";
 import { useAuth } from "@/context/AuthContext";
@@ -41,9 +41,9 @@ function ClassCard({ item, onChanged }: { item: ClassView; onChanged: () => void
         variant={item.joinable ? "primary" : "outline"}
         disabled={!item.joinable}
         loading={joiningId === item.id}
-        onPress={() => joinClass(item.id)}
+        onPress={async () => { if (await joinClass(item.id)) onChanged(); }}
       >
-        {item.status === "Cancelled" ? "Cancelled" : item.joinable ? "Join Class" : statusLabel(item)}
+        {item.status === "Cancelled" ? "Cancelled" : item.joinable ? "Join Google Meet" : statusLabel(item)}
       </Button>
       {canLeave && (
         <Button
@@ -65,12 +65,26 @@ export default function ClassesScreen() {
   const { user } = useAuth();
   const { data, loading, error, reload } = useResource(() => api.get<ClassesResponse>("/api/classes"), []);
 
+  const nextBoundary = (data?.today ?? []).map((entry) => new Date(entry.joinOpensAt).getTime())
+    .filter((stamp) => Number.isFinite(stamp) && stamp > Date.now())
+    .sort((a, b) => a - b)[0];
+  useEffect(() => {
+    if (nextBoundary == null) return;
+    const timer = setTimeout(reload, Math.max(250, nextBoundary - Date.now() + 250));
+    return () => clearTimeout(timer);
+  }, [nextBoundary, reload]);
+  const alreadyFocused = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (alreadyFocused.current) reload();
+    alreadyFocused.current = true;
+    const listener = AppState.addEventListener("change", (state) => { if (state === "active") reload(); });
+    return () => listener.remove();
+  }, [reload]));
+
   if (user?.role === "member_therapy") {
     return (
       <Screen>
-        <View style={styles.header}>
-          <Heading size="lg">My Therapy</Heading>
-        </View>
+        <PageIntro title="My Therapy" subtitle="Your upcoming one-to-one sessions." />
         <TherapyScheduleView />
       </Screen>
     );
@@ -80,31 +94,41 @@ export default function ClassesScreen() {
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <Heading size="lg">Classes</Heading>
-      </View>
-      {loading ? (
-        <LoadingView />
+      <PageIntro title="Classes" subtitle="Live group yoga · times shown in your device’s time zone" />
+      {loading && !data ? (
+        <LoadingView label="Loading your timetable…" />
       ) : error ? (
-        <EmptyState title="Couldn't load the timetable" subtitle={error} />
+        <EmptyState title="Couldn't load the timetable" subtitle={error} onRetry={reload} />
       ) : !data || !access?.ok ? (
         <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
           <Card>
             <Heading size="sm">
               {access && !access.ok && access.outOfSessions
-                ? "You've used all your sessions"
+                ? "You're out of sessions"
                 : "No class access"}
             </Heading>
             <BodyText muted style={{ marginTop: spacing.xs, marginBottom: access && !access.ok && (access.outOfSessions || access.paywall) ? spacing.md : 0 }}>
               {access && !access.ok ? access.reason : "Join Shakti to access the daily class timetable."}
             </BodyText>
-            {access && !access.ok && access.outOfSessions ? (
-              <Link href="/support" asChild><Button>Contact Support</Button></Link>
-            ) : access && !access.ok && access.paywall ? (
-              <Link href="/subscribe" asChild><Button>Renew Membership</Button></Link>
+            {/* Both gates lead to the same place: the server's reason already
+                says whether it's an exhausted cycle, an expired plan, or a
+                Starter weekly cap. */}
+            {access && !access.ok && (access.outOfSessions || access.paywall) ? (
+              <Link href="/subscribe" asChild><Button>View Plans</Button></Link>
             ) : null}
           </Card>
           {access && !access.ok && <SessionBalanceCard balance={access.sessionBalance} style={{ marginTop: spacing.md }} />}
+          {data && [...data.today, ...data.upcoming].some((item) => item.openAccess) && (
+            <View style={{ marginTop: spacing.lg }}>
+              <Heading size="sm" style={{ marginBottom: spacing.sm }}>Open classes</Heading>
+              {[...data.today, ...data.upcoming].filter((item) => item.openAccess).map((item) => (
+                <View key={item.id}>
+                  <BodyText muted style={{ marginBottom: spacing.xs }}>{formatDay(item.startsAt)}</BodyText>
+                  <ClassCard item={item} onChanged={reload} />
+                </View>
+              ))}
+            </View>
+          )}
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={{ padding: spacing.lg }} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}>
@@ -134,7 +158,6 @@ export default function ClassesScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
   card: { marginBottom: spacing.sm },
   upcomingRow: { paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
 });

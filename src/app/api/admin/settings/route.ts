@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { requireSuperAdmin } from '@/lib/admin-auth';
 import { recordAudit } from '@/lib/audit';
@@ -35,7 +36,7 @@ export async function GET() {
 
     const integrations = {
         razorpay: isRazorpayConfigured(),
-        minio: Boolean(process.env.MINIO_ENDPOINT && process.env.MINIO_ACCESS_KEY),
+        minio: true, // R2 binding, always present on Workers
     };
 
     return NextResponse.json({ settings, integrations });
@@ -67,6 +68,10 @@ export async function PUT(request: Request) {
             action: 'settings.update', entity: 'Setting',
             after: Object.fromEntries(entries),
         });
+
+        // Social links are cached across requests for the footer; drop that now
+        // so the admin's edit is live on the next render.
+        if (entries.length) revalidateTag('settings', 'max');
 
         return NextResponse.json({ success: true });
     } catch (error) {

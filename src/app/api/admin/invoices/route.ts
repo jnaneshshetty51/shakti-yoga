@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-auth';
 import { auditAs } from '@/lib/audit';
 import { issueInvoiceForPayment } from '@/lib/invoice';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -25,9 +25,9 @@ export async function GET(request: Request) {
         ...(q
             ? {
                   OR: [
-                      { number: { contains: q, mode: 'insensitive' } },
-                      { user: { name: { contains: q, mode: 'insensitive' } } },
-                      { user: { email: { contains: q, mode: 'insensitive' } } },
+                      { number: { contains: q } },
+                      { user: { name: { contains: q } } },
+                      { user: { email: { contains: q } } },
                   ],
               }
             : {}),

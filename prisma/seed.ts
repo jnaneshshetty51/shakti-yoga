@@ -1,14 +1,12 @@
 import { randomBytes } from 'node:crypto';
+import { withScriptDb } from '../scripts/lib/db';
 import {
-  PrismaClient, Role, PlanType, SubscriptionStatus,
+  Role, PlanType, SubscriptionStatus,
   ContentType, ContentCategory, ContentDifficulty, ChallengeGoal,
-} from '@prisma/client';
+} from '../src/generated/prisma/client';
+import { prisma } from '../src/lib/prisma';
 import * as bcrypt from 'bcryptjs';
 
-// Create Prisma client for seeding (standalone script)
-const prisma = new PrismaClient({
-  log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
-});
 
 function isTableMissingError(error: unknown): boolean {
   const e = error as { code?: string; message?: string };
@@ -650,7 +648,6 @@ async function main() {
       { userId: memberEveryday.id, key: 'first_class' },
       { userId: memberEveryday.id, key: 'first_save' },
     ],
-    skipDuplicates: true,
   });
   console.log('✅ Awarded starter badges to member.everyday');
 
@@ -674,12 +671,9 @@ async function main() {
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 }
 
-main()
+withScriptDb(main)
   .catch((e) => {
     console.error('❌ Error seeding database:', e);
     process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
   });
 

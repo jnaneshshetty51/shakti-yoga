@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-auth';
 import { resolveSegment } from '@/lib/push-segments';
-import { Role, SubscriptionStatus } from '@prisma/client';
+import { Role, SubscriptionStatus } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });

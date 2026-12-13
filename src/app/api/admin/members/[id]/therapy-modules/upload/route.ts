@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { requireDepartment } from '@/lib/admin-auth';
 import { rateLimit } from '@/lib/rate-limit';
 import { uploadFile, mediaSrc } from '@/lib/storage';
-import { validateTherapyAttachment } from '@/lib/therapy-attachment-upload';
+import { validateTherapyAttachment, MAX_THERAPY_ATTACHMENT_BYTES } from '@/lib/therapy-attachment-upload';
+import { bodyTooLarge } from '@/lib/request-size';
 
 /** Upload a private attachment for a therapy module (multipart: file). Returns { url, name }. */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -18,6 +19,10 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
         );
     }
 
+    if (bodyTooLarge(request, MAX_THERAPY_ATTACHMENT_BYTES)) {
+        return NextResponse.json({ error: 'File must be between 1 byte and 10 MB' }, { status: 413 });
+    }
+
     let form: FormData;
     try {
         form = await request.formData();
@@ -30,7 +35,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
 
     try {
         const key = `therapy/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${file.ext}`;
-        const storedKey = await uploadFile(file.buffer, key, { contentType: file.contentType });
+        const storedKey = await uploadFile(file.file, key, { contentType: file.contentType });
         return NextResponse.json({ url: mediaSrc(storedKey), name: file.originalName });
     } catch (error) {
         console.error('Therapy attachment upload error:', error);

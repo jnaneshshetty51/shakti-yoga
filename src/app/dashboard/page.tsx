@@ -192,8 +192,8 @@ export default function DashboardPage() {
                                         </Link>
                                     </div>
                                 ) : (
-                                    <Link href="/dashboard/therapy/book" className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-secondary text-white text-sm font-semibold hover:bg-primary transition-colors">
-                                        Book a session <LuArrowRight className="text-sm" />
+                                    <Link href="/dashboard/therapy/schedule" className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-secondary text-white text-sm font-semibold hover:bg-primary transition-colors">
+                                        View therapy schedule <LuArrowRight className="text-sm" />
                                     </Link>
                                 )}
                             </div>
@@ -238,7 +238,7 @@ export default function DashboardPage() {
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             {(user.role === "member_therapy"
                                 ? [
-                                    { href: "/dashboard/therapy/book", icon: <LuCalendarClock />, label: "Book session" },
+                                    { href: "/dashboard/therapy/schedule", icon: <LuCalendarClock />, label: "Therapy schedule" },
                                     { href: "/dashboard/therapy/notes", icon: <LuSparkles />, label: "Session notes" },
                                     { href: "/dashboard/practices", icon: <LuHeart />, label: "Practice" },
                                     { href: "/dashboard/progress", icon: <LuTrendingUp />, label: "My progress" },
@@ -285,7 +285,7 @@ export default function DashboardPage() {
                             <h3 className="font-bold text-secondary mb-1">Therapy credits</h3>
                             <div className="text-3xl font-bold text-gray-800">{user.credits ?? 0}</div>
                             <p className="text-xs text-gray-500 uppercase tracking-widest mb-4">Sessions remaining</p>
-                            <Link href="/dashboard/therapy/book" className="text-sm font-semibold text-secondary hover:underline">
+                            <Link href="/dashboard/therapy/schedule" className="text-sm font-semibold text-secondary hover:underline">
                                 Book now →
                             </Link>
                         </Card>

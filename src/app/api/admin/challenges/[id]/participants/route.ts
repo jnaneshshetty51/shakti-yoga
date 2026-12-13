@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireDepartment } from '@/lib/admin-auth';
 import { auditAs } from '@/lib/audit';
 import { computeProgress, GOAL_LABEL, markParticipantComplete } from '@/lib/challenges';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -28,8 +28,8 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
         challengeId: id,
         ...(q ? {
             OR: [
-                { user: { name: { contains: q, mode: 'insensitive' } } },
-                { user: { email: { contains: q, mode: 'insensitive' } } },
+                { user: { name: { contains: q } } },
+                { user: { email: { contains: q } } },
             ],
         } : {}),
     };

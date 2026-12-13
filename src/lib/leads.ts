@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { LeadStatus, LeadSource, type PlanType } from '@prisma/client';
+import { LeadStatus, LeadSource, type PlanType } from '@/generated/prisma/client';
 import { recordAudit } from '@/lib/audit';
 
 /**
@@ -20,7 +20,7 @@ export async function linkLeadToUser(
 ): Promise<void> {
     try {
         const leads = await prisma.lead.findMany({
-            where: { email: { equals: email, mode: 'insensitive' }, linkedUserId: null },
+            where: { email: { equals: email }, linkedUserId: null },
             select: { id: true, status: true },
         });
 
@@ -109,7 +109,7 @@ export async function markLeadConverted(userId: string, planType?: PlanType): Pr
                 convertedAt: null,
                 OR: [
                     { linkedUserId: userId },
-                    { email: { equals: user.email, mode: 'insensitive' } },
+                    { email: { equals: user.email } },
                 ],
             },
             orderBy: { createdAt: 'desc' },

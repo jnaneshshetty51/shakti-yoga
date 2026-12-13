@@ -1,5 +1,7 @@
 /** Shared image-upload validation: don't trust the client's Content-Type. */
 
+import { bodyTooLarge } from '@/lib/request-size';
+
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 const EXT: Record<string, string> = {
@@ -27,7 +29,6 @@ export function sniffImageType(buf: Buffer): 'image/jpeg' | 'image/png' | 'image
 interface Validated {
     ok: true;
     file: File;
-    buffer: Buffer;
     contentType: 'image/jpeg' | 'image/png' | 'image/webp';
     ext: string;
 }
@@ -42,6 +43,9 @@ interface Invalid {
  * JPEG/PNG/WebP image whose contents match its declared type.
  */
 export async function readImageUpload(request: Request, field = 'file'): Promise<Validated | Invalid> {
+    if (bodyTooLarge(request, MAX_IMAGE_BYTES)) {
+        return { ok: false, status: 413, error: 'Image must be between 1 byte and 5 MB' };
+    }
     let form: FormData;
     try {
         form = await request.formData();
@@ -51,7 +55,7 @@ export async function readImageUpload(request: Request, field = 'file'): Promise
     return validateImageField(form.get(field));
 }
 
-/** Validate an already-extracted form field as an image (body read only once). */
+/** Validate an already-extracted form field as an image. */
 export async function validateImageField(value: FormDataEntryValue | null): Promise<Validated | Invalid> {
     const file = value;
     if (!(file instanceof File)) {
@@ -63,10 +67,12 @@ export async function validateImageField(value: FormDataEntryValue | null): Prom
     if (!(file.type in EXT)) {
         return { ok: false, status: 400, error: 'Use a JPEG, PNG or WebP image' };
     }
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const realType = sniffImageType(buffer);
+    // Sniff from the first bytes only — reading the whole file into a Buffer
+    // just to check its magic number doubled the upload's memory footprint.
+    const head = Buffer.from(await file.slice(0, 16).arrayBuffer());
+    const realType = sniffImageType(head);
     if (!realType || realType !== file.type) {
         return { ok: false, status: 400, error: 'File contents do not match a JPEG, PNG or WebP image' };
     }
-    return { ok: true, file, buffer, contentType: realType, ext: EXT[realType] };
+    return { ok: true, file, contentType: realType, ext: EXT[realType] };
 }

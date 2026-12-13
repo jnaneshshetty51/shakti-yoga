@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 
 function refFromUrl(): string {
@@ -22,7 +23,10 @@ const TIMEZONES = [
     { value: "AEDT", label: "AEDT (GMT+11:00)" },
 ];
 
-export default function SignupPage() {
+function SignupForm() {
+    const from = useSearchParams().get("from");
+    // Keep the visitor's destination when they switch to the log-in form.
+    const loginHref = from ? `/login?from=${encodeURIComponent(from)}` : "/login";
     const { register } = useAuth();
     const [form, setForm] = useState({
         firstName: "",
@@ -195,9 +199,17 @@ export default function SignupPage() {
                 </form>
 
                 <div className="mt-8 text-center text-sm text-gray-500">
-                    Already have an account? <Link href="/login" className="text-primary font-semibold hover:text-secondary">Log in</Link>
+                    Already have an account? <Link href={loginHref} className="text-primary font-semibold hover:text-secondary">Log in</Link>
                 </div>
             </div>
         </main>
+    );
+}
+
+export default function SignupPage() {
+    return (
+        <Suspense fallback={null}>
+            <SignupForm />
+        </Suspense>
     );
 }

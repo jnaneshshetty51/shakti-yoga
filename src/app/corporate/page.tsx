@@ -2,7 +2,7 @@ import PageHeader from "@/components/PageHeader";
 import { getCorporatePageContent } from "@/lib/cms";
 import CorporateForm from "./CorporateForm";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 const PROGRAMS = [
     {

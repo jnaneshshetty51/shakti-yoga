@@ -24,7 +24,7 @@ export async function POST(request: Request) {
         if (!img.ok) return NextResponse.json({ error: img.error }, { status: img.status });
 
         const key = `community/${session.id}-${Date.now()}.${img.ext}`;
-        const storedKey = await uploadFile(img.buffer, key, { contentType: img.contentType });
+        const storedKey = await uploadFile(img.file, key, { contentType: img.contentType });
         const url = mediaSrc(storedKey);
 
         return NextResponse.json({ url });

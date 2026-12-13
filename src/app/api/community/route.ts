@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
-import { Role } from '@prisma/client';
+import { Role } from '@/generated/prisma/client';
 
 export async function GET() {
     try {

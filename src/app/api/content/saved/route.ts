@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
+import { audienceWhere } from '@/lib/content-audience';
 import { serializeContent, isFeedType, type FeedItem, type WireKind } from '@/lib/content';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,7 @@ export async function GET(request: Request) {
 
     try {
         const saves = await prisma.contentInteraction.findMany({
-            where: { userId: session.id, kind: 'save' },
+            where: { userId: session.id, kind: 'save', content: { status: 'PUBLISHED', ...(await audienceWhere(session.id)) } },
             orderBy: { createdAt: 'desc' },
             include: { content: true },
             take: 100,

@@ -31,7 +31,7 @@ export default function FounderMessagesScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="From the Founder" />
+      <ScreenHeader title="From the Founder" subtitle="Notes on yoga and daily life from Acharya Swasthik." />
       {loading ? (
         <LoadingView />
       ) : error ? (
@@ -39,7 +39,7 @@ export default function FounderMessagesScreen() {
       ) : !data || data.items.length === 0 ? (
         <EmptyState
           title="No messages yet"
-          subtitle="Messages from Acharya Swasthik will appear here."
+          subtitle="New notes from Acharya Swasthik will appear here when published."
         />
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent}>

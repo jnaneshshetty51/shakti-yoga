@@ -1,0 +1,10 @@
+CREATE INDEX IF NOT EXISTS "Booking_status_createdAt_idx" ON "Booking" ("status", "createdAt");
+CREATE INDEX IF NOT EXISTS "Booking_meetingLink_status_date_createdAt_idx" ON "Booking" ("meetingLink", "status", "date", "createdAt");
+CREATE INDEX IF NOT EXISTS "Subscription_status_renewalDate_idx" ON "Subscription" ("status", "renewalDate");
+CREATE INDEX IF NOT EXISTS "Payment_status_createdAt_idx" ON "Payment" ("status", "createdAt");
+CREATE INDEX IF NOT EXISTS "ContactMessage_handled_createdAt_idx" ON "ContactMessage" ("handled", "createdAt");
+CREATE INDEX IF NOT EXISTS "User_role_credits_updatedAt_idx" ON "User" ("role", "credits", "updatedAt");
+CREATE INDEX IF NOT EXISTS "Lead_status_createdAt_idx" ON "Lead" ("status", "createdAt");
+CREATE INDEX IF NOT EXISTS "Story_status_createdAt_idx" ON "Story" ("status", "createdAt");
+CREATE INDEX IF NOT EXISTS "Content_status_type_createdAt_idx" ON "Content" ("status", "type", "createdAt");
+CREATE INDEX IF NOT EXISTS "ClassInstance_date_idx" ON "ClassInstance" ("date");

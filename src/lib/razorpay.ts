@@ -107,6 +107,29 @@ export async function fetchPayment(paymentId: string): Promise<{ status: string;
     return res.json();
 }
 
+/** Fetch an order. `status` is `created` until a payment is captured against it. */
+export function fetchOrder(orderId: string): Promise<RazorpayOrder> {
+    return rzp<RazorpayOrder>(`/orders/${orderId}`);
+}
+
+export interface RazorpayOrderPayment {
+    id: string;
+    status: string;
+    amount: number;
+    currency: string;
+    method: string | null;
+    error_description: string | null;
+}
+
+/**
+ * Payments made against an order (GET /orders/:id/payments). Lets the server
+ * confirm a charge the browser never reported — the customer paid, then closed
+ * the tab before the checkout callback could run.
+ */
+export function fetchOrderPayments(orderId: string): Promise<{ items: RazorpayOrderPayment[] }> {
+    return rzp<{ items: RazorpayOrderPayment[] }>(`/orders/${orderId}/payments`);
+}
+
 /** Refund a captured payment — full, or a partial `amountMajor` (whole rupees). */
 export async function refundPayment(
     paymentId: string,

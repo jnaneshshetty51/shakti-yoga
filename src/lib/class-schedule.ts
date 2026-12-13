@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import type { ClassBatch, ClassInstance } from '@prisma/client';
+import type { ClassBatch, ClassInstance } from '@/generated/prisma/client';
 
 /**
  * Class scheduling helpers.
@@ -240,9 +240,10 @@ export async function ensureInstances(daysAhead = 7): Promise<number> {
     }
     if (wanted.length === 0) return 0;
 
+    const latest = wanted.reduce((max, w) => (w.date > max ? w.date : max), wanted[0].date);
     const earliest = wanted.reduce((min, w) => (w.date < min ? w.date : min), wanted[0].date);
     const existing = await prisma.classInstance.findMany({
-        where: { date: { gte: earliest }, batchId: { in: batches.map((b) => b.id) } },
+        where: { date: { gte: earliest, lte: latest }, batchId: { in: batches.map((b) => b.id) } },
         select: { batchId: true, date: true },
     });
     const seen = new Set(existing.map((e) => `${e.batchId}|${e.date.getTime()}`));
@@ -250,9 +251,16 @@ export async function ensureInstances(daysAhead = 7): Promise<number> {
     const toCreate = wanted.filter((w) => !seen.has(`${w.batchId}|${w.date.getTime()}`));
     if (toCreate.length === 0) return 0;
 
-    const { count } = await prisma.classInstance.createMany({
-        data: toCreate.map((w) => ({ batchId: w.batchId, date: w.date, status: 'Scheduled' })),
-        skipDuplicates: true,
-    });
+    // SQLite has no skipDuplicates: insert one by one and skip rows a
+    // concurrent run already created (unique batchId+date).
+    let count = 0;
+    for (const w of toCreate) {
+        try {
+            await prisma.classInstance.create({ data: { batchId: w.batchId, date: w.date, status: 'Scheduled' } });
+            count++;
+        } catch (e) {
+            if ((e as { code?: string }).code !== 'P2002') throw e;
+        }
+    }
     return count;
 }

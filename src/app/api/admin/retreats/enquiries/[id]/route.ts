@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { auditAs } from '@/lib/audit';
 import { prisma } from '@/lib/prisma';
-import { RetreatEnquiryStatus } from '@prisma/client';
+import { RetreatEnquiryStatus } from '@/generated/prisma/client';
 
 /** GET — one enquiry with its retreat context. */
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {

@@ -5,7 +5,7 @@ import { getPlan, isPlanKey } from '@/lib/pricing';
 import { sumAsInr } from '@/lib/fx';
 import { registerWalkInMember, WalkInConflictError, PAYMENT_METHODS } from '@/lib/walkin';
 import { readJson, str, optStr, email as parseEmail, oneOf, ValidationError, handleValidationError } from '@/lib/validation';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@/generated/prisma/client';
 
 const IST = 'Asia/Kolkata';
 
@@ -86,9 +86,9 @@ export async function GET(request: Request) {
                 tabWhere[tab],
                 ...(q ? [{
                     OR: [
-                        { name: { contains: q, mode: 'insensitive' as const } },
-                        { email: { contains: q, mode: 'insensitive' as const } },
-                        { phone: { contains: q, mode: 'insensitive' as const } },
+                        { name: { contains: q } },
+                        { email: { contains: q } },
+                        { phone: { contains: q } },
                     ],
                 }] : []),
             ],

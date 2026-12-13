@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-auth';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@/generated/prisma/client';
 
 export type StudentLookupItem = {
     id: string;
@@ -49,9 +49,9 @@ export async function GET(request: Request) {
             ? {
                 ...baseWhere,
                 OR: [
-                    { name: { contains: q, mode: 'insensitive' } },
-                    { email: { contains: q, mode: 'insensitive' } },
-                    { phone: { contains: q, mode: 'insensitive' } },
+                    { name: { contains: q } },
+                    { email: { contains: q } },
+                    { phone: { contains: q } },
                 ],
             }
             : baseWhere;

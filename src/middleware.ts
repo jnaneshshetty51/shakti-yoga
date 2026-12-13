@@ -1,9 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createHash } from 'node:crypto';
 import { verifyToken } from '@/lib/jwt';
-import { issueSession, SESSION_MAX_AGE } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
-import { countryForIp } from '@/lib/geoip';
 
 const REGION_COOKIE = 'sy_region';
 const REGION_MAX_AGE = 60 * 60 * 24 * 180; // 180 days
@@ -27,36 +23,17 @@ export async function middleware(request: NextRequest) {
     const needsAuth = needsAdmin || needsTeacher || needsMember;
 
     // ---- Mobile → web session handoff (?handoff=) -------------------------
-    // Exchanges a one-time token (minted by /api/auth/web-handoff for a
-    // bearer-token mobile session) for a real cookie session, then redirects
-    // to the same path with the token stripped. Lets "Change plan" open the
-    // web checkout from the app without forcing a second login.
+    // The exchange itself lives in /api/auth/handoff: doing it here would pull
+    // Prisma and its query-compiler WASM into the edge bundle, which is loaded
+    // for every page request in the isolate.
     const handoffToken = request.nextUrl.searchParams.get('handoff');
     if (handoffToken) {
         const clean = new URL(pathname + request.nextUrl.search, request.url);
         clean.searchParams.delete('handoff');
-
-        const tokenHash = createHash('sha256').update(handoffToken).digest('hex');
-        const row = await prisma.webHandoffToken.findUnique({ where: { tokenHash } });
-        if (row && !row.usedAt && row.expiresAt.getTime() > Date.now()) {
-            const user = await prisma.user.findUnique({ where: { id: row.userId } });
-            if (user) {
-                await prisma.webHandoffToken.update({ where: { id: row.id }, data: { usedAt: new Date() } });
-                const jwt = await issueSession(user, { maxAgeSeconds: SESSION_MAX_AGE, platform: 'web', userAgent: request.headers.get('user-agent') });
-                const res = NextResponse.redirect(clean);
-                res.cookies.set('token', jwt, {
-                    httpOnly: true,
-                    secure: process.env.NODE_ENV === 'production',
-                    sameSite: 'lax',
-                    maxAge: SESSION_MAX_AGE,
-                    path: '/',
-                });
-                return res;
-            }
-        }
-        // Invalid/expired/already-used — fall through as a plain anonymous
-        // request to the clean URL rather than surfacing a dead token.
-        return NextResponse.redirect(clean);
+        const exchange = new URL('/api/auth/handoff', request.url);
+        exchange.searchParams.set('token', handoffToken);
+        exchange.searchParams.set('next', clean.pathname + clean.search);
+        return NextResponse.redirect(exchange, 302);
     }
 
     // ---- Pricing region (every route) -------------------------------------
@@ -69,14 +46,8 @@ export async function middleware(request: NextRequest) {
         region = regionFromCountry(override);
     }
     if (region !== 'IN' && region !== 'INTL') {
-        const country =
-            request.headers.get('x-geo-country') ||       // nginx GeoIP2, if configured
-            request.headers.get('x-vercel-ip-country') ||
-            request.headers.get('cf-ipcountry') ||
-            (await countryForIp(
-                request.headers.get('x-forwarded-for') ||
-                request.headers.get('x-real-ip'),
-            ));
+        // Cloudflare sets cf-ipcountry on every request.
+        const country = request.headers.get('cf-ipcountry');
         region = regionFromCountry(country);
     }
 
@@ -102,12 +73,12 @@ export async function middleware(request: NextRequest) {
     if (campaign) forwarded.set('x-sy-campaign', campaign);
 
     const finish = (res: NextResponse) => {
-        res.cookies.set(REGION_COOKIE, region!, {
+        if (request.cookies.get(REGION_COOKIE)?.value !== region) res.cookies.set(REGION_COOKIE, region!, {
             maxAge: REGION_MAX_AGE,
             path: '/',
             sameSite: 'lax',
         });
-        if (campaign) {
+        if (campaign && !request.cookies.has(CAMPAIGN_COOKIE)) {
             res.cookies.set(CAMPAIGN_COOKIE, campaign, {
                 maxAge: CAMPAIGN_MAX_AGE,
                 path: '/',
@@ -153,9 +124,6 @@ export async function middleware(request: NextRequest) {
     if (isApi) return NextResponse.next();
     return finish(NextResponse.next({ request: { headers: forwarded } }));
 }
-
-// Node runtime so the GeoIP lookup (maxmind + a local .mmdb) can read the file.
-export const runtime = 'nodejs';
 
 export const config = {
     // Everything except API routes, Next internals, and static files.

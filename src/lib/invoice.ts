@@ -1,5 +1,6 @@
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import { prisma } from '@/lib/prisma';
+import { Prisma } from '@/generated/prisma/client';
 
 /** Indian financial year label for a date, e.g. "2026-27". */
 function financialYear(d: Date): string {
@@ -8,12 +9,23 @@ function financialYear(d: Date): string {
     return `${startYear}-${String((startYear + 1) % 100).padStart(2, '0')}`;
 }
 
-/** The next sequential invoice number, "SYK/2026-27/000042". */
+/**
+ * The next sequential invoice number, "SYK/2026-27/000042".
+ *
+ * Taken from the highest number issued, not a row count: `Invoice.number` is
+ * @unique, D1 runs these writes without transactions, and a count-based sequence
+ * repeats after any deletion — which threw the create away and lost the receipt.
+ */
 export async function nextInvoiceNumber(now = new Date()): Promise<string> {
     const fy = financialYear(now);
     const prefix = `SYK/${fy}/`;
-    const count = await prisma.invoice.count({ where: { number: { startsWith: prefix } } });
-    return `${prefix}${String(count + 1).padStart(6, '0')}`;
+    const last = await prisma.invoice.findFirst({
+        where: { number: { startsWith: prefix } },
+        orderBy: { number: 'desc' },
+        select: { number: true },
+    });
+    const seq = last ? Number.parseInt(last.number.slice(prefix.length), 10) : 0;
+    return `${prefix}${String((Number.isFinite(seq) ? seq : 0) + 1).padStart(6, '0')}`;
 }
 
 /**
@@ -28,22 +40,61 @@ export async function issueInvoiceForPayment(paymentId: string): Promise<{ id: s
     if (!payment || payment.status !== 'PAID') return null;
 
     const sub = await prisma.subscription.findUnique({ where: { userId: payment.userId }, select: { id: true } });
-    const number = await nextInvoiceNumber(payment.createdAt);
 
-    const invoice = await prisma.invoice.create({
-        data: {
-            number,
-            userId: payment.userId,
-            paymentId: payment.id,
-            subscriptionId: sub?.id ?? null,
-            amountInr: payment.amount, // in `currency`, not necessarily INR — see the field comment in schema.prisma
-            currency: payment.currency,
-            taxInr: 0,
-            status: 'PAID',
-        },
-        select: { id: true, number: true },
-    });
-    return invoice;
+    // Two concurrent callers can pick the same number (no transactions in D1), and
+    // `number` is @unique — retrying takes the next one instead of losing the receipt.
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const number = await nextInvoiceNumber(payment.createdAt);
+        try {
+            return await prisma.invoice.create({
+                data: {
+                    number,
+                    userId: payment.userId,
+                    paymentId: payment.id,
+                    subscriptionId: sub?.id ?? null,
+                    amountInr: payment.amount, // in `currency`, not necessarily INR — see the field comment in schema.prisma
+                    currency: payment.currency,
+                    taxInr: 0,
+                    status: 'PAID',
+                },
+                select: { id: true, number: true },
+            });
+        } catch (e) {
+            if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+                const raced = await prisma.invoice.findFirst({ where: { paymentId }, select: { id: true, number: true } });
+                if (raced) return raced;
+                continue;
+            }
+            throw e;
+        }
+    }
+    console.error(`[invoice] could not issue an invoice for payment ${paymentId} after 3 attempts`);
+    return null;
+}
+
+/**
+ * The discount lines for a receipt, from the Payment row itself.
+ *
+ * `Invoice.amountInr` is what was charged, so the pre-discount price is rebuilt by
+ * adding the discounts back on. That is exact for these three fields because each is
+ * recorded as "₹ off this payment" at the moment the order was created — no re-quote,
+ * no campaign lookup, and therefore no chance that editing a campaign later changes a
+ * receipt a customer already downloaded.
+ */
+export function discountLinesForPayment(payment: {
+    amount: number;
+    creditApplied: number;
+    refereeDiscountApplied: number;
+    promoDiscountApplied: number;
+    promoCode?: string | null;
+}): { gross: number; discounts: { label: string; amount: number }[] } {
+    const discounts = [
+        payment.promoDiscountApplied > 0 ? { label: `Promo code (${payment.promoCode ?? 'applied'})`, amount: payment.promoDiscountApplied } : null,
+        payment.creditApplied > 0 ? { label: 'Referral credit', amount: payment.creditApplied } : null,
+        payment.refereeDiscountApplied > 0 ? { label: 'Referral discount', amount: payment.refereeDiscountApplied } : null,
+    ].filter((d): d is { label: string; amount: number } => d !== null);
+    const total = discounts.reduce((sum, d) => sum + d.amount, 0);
+    return { gross: Math.round((payment.amount + total) * 100) / 100, discounts };
 }
 
 /** Render a one-page A4 tax invoice PDF. */
@@ -56,6 +107,10 @@ export async function renderInvoicePdf(input: {
     amount: number;
     tax: number;
     currency: string;
+    /** Pre-discount price. With `discounts`, the receipt shows the full price and the
+     *  lines that bring it down; `amount` always remains the total actually charged. */
+    gross?: number;
+    discounts?: { label: string; amount: number }[];
 }): Promise<Uint8Array> {
     const doc = await PDFDocument.create();
     const page = doc.addPage([595, 842]); // A4 portrait
@@ -98,9 +153,18 @@ export async function renderInvoicePdf(input: {
     y -= 20;
 
     const fmt = (n: number) => `${input.currency} ${n.toLocaleString('en-IN')}`;
+    // With discounts on the order, the line item is the full price and the discount
+    // lines bridge down to the total, so the receipt shows what was given up as well
+    // as what was paid.
+    const lineAmount = input.gross != null ? input.gross : input.amount - input.tax;
     text(input.lineItem, M, y);
-    text(fmt(input.amount - input.tax), width - M - 80, y);
+    text(fmt(lineAmount), width - M - 80, y);
     y -= 18;
+    for (const d of input.discounts ?? []) {
+        text(d.label, M, y, sans, 9, subtle);
+        text(`- ${fmt(d.amount)}`, width - M - 80, y, sans, 9, subtle);
+        y -= 18;
+    }
     if (input.tax > 0) {
         text('GST', M, y, sans, 9, subtle);
         text(fmt(input.tax), width - M - 80, y, sans, 9, subtle);

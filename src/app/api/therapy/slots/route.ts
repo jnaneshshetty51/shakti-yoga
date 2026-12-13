@@ -24,8 +24,9 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: 'date=YYYY-MM-DD required' }, { status: 400 });
     }
 
-    const teachers = await prisma.user.findMany({ where: { role: 'TEACHER' }, select: { id: true } });
-    const anyRules = await prisma.teacherAvailability.count({ where: { active: true } });
+    const teachers = await prisma.user.findMany({ where: { role: 'TEACHER', active: true }, select: { id: true } });
+    if (teachers.length === 0) return NextResponse.json({ slots: [], source: 'availability' });
+    const anyRules = await prisma.teacherAvailability.count({ where: { active: true, teacherId: { in: teachers.map(({ id }) => id) } } });
 
     if (anyRules === 0) {
         // filter defaults to future-only for today

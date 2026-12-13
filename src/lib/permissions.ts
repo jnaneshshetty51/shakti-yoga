@@ -27,6 +27,7 @@ export type Action =
     | 'admin.classes'      // create/edit/cancel classes + Meet links
     | 'admin.users'        // view/edit users, credits, membership
     | 'admin.content'      // blog / stories / testimonials / FAQ / groups
+    | 'admin.promo'        // promo campaigns: create, edit, pause, export
     | 'admin.audit'        // read the audit log
     | 'admin.grant_admin'; // promote/demote to a *_ADMIN role  (super only — enforced separately)
 
@@ -40,6 +41,9 @@ const MATRIX: Record<Action, MappedRole[]> = {
     'admin.classes': ['admin'],
     'admin.users': ['admin'],
     'admin.content': ['admin'],
+    // Same tier as admin.users (which already grants credits), so a departmented
+    // staff account — content, support, trainer — cannot mint discounts.
+    'admin.promo': ['admin'],
     'admin.audit': ['admin'],
     'admin.grant_admin': ['admin'], // + tier === 'super', checked by requireSuperAdmin
 };

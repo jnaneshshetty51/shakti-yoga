@@ -16,6 +16,7 @@ import { ReactionPills, ReactionPickerModal, type AllowedReaction } from "@/comp
 import { PostComposerModal } from "@/components/PostComposerModal";
 import { MemberProfileModal } from "@/components/MemberProfileModal";
 import { api, ApiError } from "@/lib/api";
+import { mediaUri } from "@/lib/media";
 import { colors, spacing, radius, shadows } from "@/theme";
 
 interface Post {
@@ -174,7 +175,7 @@ export default function CommunityScreen() {
   };
 
   const handleReportPost = (postId: string) => {
-    Alert.alert("Report Post", "Flag this post for review?", [
+    Alert.alert("Report this post?", "Reports go to our community team. Enough of them hide a post automatically.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Report",
@@ -184,7 +185,7 @@ export default function CommunityScreen() {
             await api.post(`/api/community/posts/${postId}/report`, { reason: "Inappropriate" });
             Alert.alert("Reported", "Thank you. Our team will review this post.");
           } catch {
-            Alert.alert("Error", "Could not submit report.");
+            Alert.alert("Couldn't report that post", "Please try again.");
           }
         },
       },
@@ -192,7 +193,7 @@ export default function CommunityScreen() {
   };
 
   const handleDeletePost = (postId: string) => {
-    Alert.alert("Delete Post", "Are you sure you want to remove your post?", [
+    Alert.alert("Delete post?", "This removes your post and its comments for everyone.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -202,7 +203,7 @@ export default function CommunityScreen() {
             await api.del(`/api/community/posts/${postId}`);
             setPosts((prev) => (prev ?? []).filter((p) => p.id !== postId));
           } catch {
-            Alert.alert("Error", "Could not delete post.");
+            Alert.alert("Couldn't delete that post", "Please try again.");
           }
         },
       },
@@ -216,8 +217,9 @@ export default function CommunityScreen() {
     <Screen>
       <ScreenHeader
         title="Community"
+        subtitle="Share your practice with other Shakti members."
         rightAction={
-          <Pressable accessibilityLabel="Write a post" accessibilityRole="button" onPress={() => setComposerVisible(true)} hitSlop={8} style={styles.headerShareBtn}>
+          <Pressable accessibilityLabel="Write a community post" accessibilityRole="button" onPress={() => setComposerVisible(true)} hitSlop={8} style={styles.headerShareBtn}>
             <Ionicons name="create-outline" size={22} color={colors.primary} />
           </Pressable>
         }
@@ -253,7 +255,7 @@ export default function CommunityScreen() {
           subtitle={
             filter === "mine"
               ? "Your reflections and shares will appear here."
-              : "Be the first to share an insight from your practice!"
+              : "Share a small win, a question or something you learned in practice."
           }
         />
       ) : (
@@ -278,8 +280,8 @@ export default function CommunityScreen() {
                   onPress={() => setSelectedProfileId(item.authorId)}
                   style={styles.authorRow}
                 >
-                  {item.avatarUrl ? (
-                    <Image source={{ uri: item.avatarUrl }} style={styles.avatar} />
+                  {mediaUri(item.avatarUrl) ? (
+                    <Image source={{ uri: mediaUri(item.avatarUrl)! }} style={styles.avatar} />
                   ) : (
                     <View style={[styles.avatar, styles.avatarPlaceholder]}>
                       <BodyText style={{ color: colors.white, fontWeight: "700" }}>
@@ -314,9 +316,9 @@ export default function CommunityScreen() {
               ) : null}
 
               {/* Image */}
-              {item.imageUrl && (
+              {mediaUri(item.imageUrl) && (
                 <Pressable onPress={() => router.push(`/community/${item.id}` as any)}>
-                  <Image source={{ uri: item.imageUrl }} style={styles.postImage} resizeMode="cover" />
+                  <Image source={{ uri: mediaUri(item.imageUrl)! }} style={styles.postImage} resizeMode="cover" />
                 </Pressable>
               )}
 

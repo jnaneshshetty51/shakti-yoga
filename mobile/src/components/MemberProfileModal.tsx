@@ -3,6 +3,7 @@ import { Modal, View, Image, StyleSheet, Pressable, ScrollView, ActivityIndicato
 import { Ionicons } from "@expo/vector-icons";
 import { Heading, BodyText, Badge, Card } from "@/components/ui";
 import { api } from "@/lib/api";
+import { mediaUri } from "@/lib/media";
 import { colors, spacing, radius, shadows } from "@/theme";
 
 interface MemberStats {
@@ -55,7 +56,7 @@ export function MemberProfileModal({ memberId, onClose, onSelectPost }: MemberPr
         if (isCurrent) setData(res.member);
       })
       .catch((err) => {
-        if (isCurrent) setError(err?.message || "Failed to load member profile.");
+        if (isCurrent) setError(err?.message || "Couldn't open this profile.");
       })
       .finally(() => {
         if (isCurrent) setLoading(false);
@@ -82,13 +83,13 @@ export function MemberProfileModal({ memberId, onClose, onSelectPost }: MemberPr
           {loading ? (
             <View style={styles.centerContainer}>
               <ActivityIndicator size="large" color={colors.primary} />
-              <BodyText muted style={{ marginTop: spacing.sm }}>Loading profile...</BodyText>
+              <BodyText muted style={{ marginTop: spacing.sm }}>Loading profile…</BodyText>
             </View>
           ) : error || !data ? (
             <View style={styles.centerContainer}>
               <Ionicons name="alert-circle-outline" size={36} color={colors.danger} />
-              <BodyText style={{ marginTop: spacing.sm, textAlign: "center" }}>{error || "Could not load profile"}</BodyText>
-              <Pressable onPress={onClose} style={styles.retryBtn}>
+              <BodyText style={{ marginTop: spacing.sm, textAlign: "center" }}>{error || "Couldn't open this profile."}</BodyText>
+              <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Dismiss" style={styles.retryBtn}>
                 <BodyText style={{ color: colors.white, fontWeight: "600" }}>Dismiss</BodyText>
               </Pressable>
             </View>
@@ -97,7 +98,7 @@ export function MemberProfileModal({ memberId, onClose, onSelectPost }: MemberPr
               {/* Profile Card Header */}
               <View style={styles.profileHeader}>
                 {data.avatarUrl ? (
-                  <Image source={{ uri: data.avatarUrl }} style={styles.largeAvatar} />
+                  <Image source={{ uri: mediaUri(data.avatarUrl)! }} style={styles.largeAvatar} />
                 ) : (
                   <View style={[styles.largeAvatar, styles.avatarPlaceholder]}>
                     <Heading size="lg" style={{ color: colors.white }}>
@@ -153,7 +154,7 @@ export function MemberProfileModal({ memberId, onClose, onSelectPost }: MemberPr
                       <Card style={styles.postCard}>
                         <BodyText numberOfLines={3} style={{ fontSize: 14 }}>{post.body}</BodyText>
                         {post.imageUrl && (
-                          <Image source={{ uri: post.imageUrl }} style={styles.postThumb} />
+                          <Image source={{ uri: mediaUri(post.imageUrl)! }} style={styles.postThumb} />
                         )}
                         <View style={styles.postMeta}>
                           <View style={styles.metaItem}>

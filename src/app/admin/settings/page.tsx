@@ -277,7 +277,7 @@ function SettingsInner({ embedded = false }: { embedded?: boolean } = {}) {
                         <div className="pt-5 border-t border-gray-100 space-y-3">
                             <h3 className="font-bold text-gray-800">Integrations</h3>
                             {integrationRow("Razorpay Payments", integrations.razorpay, "set RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET")}
-                            {integrationRow("MinIO Storage", integrations.minio, "set MINIO_ENDPOINT / MINIO_ACCESS_KEY")}
+                            {integrationRow("R2 Storage", integrations.minio, "add the MEDIA R2 binding in wrangler.jsonc")}
                         </div>
 
                         <button

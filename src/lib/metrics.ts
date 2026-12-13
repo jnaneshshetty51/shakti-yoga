@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { Prisma, type Role } from '@prisma/client';
+import { Prisma, type Role } from '@/generated/prisma/client';
 import { sumAsInr, convertToInr, getUsdToInrRate } from '@/lib/fx';
 
 /**

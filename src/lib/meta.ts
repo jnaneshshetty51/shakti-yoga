@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
-import { LeadSource, LeadStatus } from '@prisma/client';
+import { LeadSource, LeadStatus } from '@/generated/prisma/client';
 import { notifyAdmin, emailLayout } from '@/lib/email';
 import { recordAudit } from '@/lib/audit';
 
@@ -149,7 +149,7 @@ export async function saveMetaLead(params: {
 
     // Check if an existing lead with this email exists
     const existingLead = await prisma.lead.findFirst({
-        where: { email: { equals: email, mode: 'insensitive' } },
+        where: { email: { equals: email } },
         orderBy: { createdAt: 'desc' },
     });
 

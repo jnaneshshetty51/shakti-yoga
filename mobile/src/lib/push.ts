@@ -17,13 +17,7 @@ export async function registerForPush(): Promise<void> {
     try {
         if (!Device.isDevice) return;
 
-        const existing = await Notifications.getPermissionsAsync();
-        let status = existing.status;
-        if (status !== "granted") {
-            status = (await Notifications.requestPermissionsAsync()).status;
-        }
-        if (status !== "granted") return;
-
+        // Create the channels first so Android can show its permission prompt.
         if (Platform.OS === "android") {
             const H = Notifications.AndroidImportance.HIGH;
             const D = Notifications.AndroidImportance.DEFAULT;
@@ -34,6 +28,13 @@ export async function registerForPush(): Promise<void> {
                 Notifications.setNotificationChannelAsync("billing", { name: "Billing & membership", importance: D }),
             ]);
         }
+
+        const existing = await Notifications.getPermissionsAsync();
+        let status = existing.status;
+        if (status !== "granted") {
+            status = (await Notifications.requestPermissionsAsync()).status;
+        }
+        if (status !== "granted") return;
 
         const projectId =
             Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;

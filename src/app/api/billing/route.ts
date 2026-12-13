@@ -22,9 +22,16 @@ export async function GET() {
                     currency: true,
                     status: true,
                     planType: true,
+                    planKey: true,
                     provider: true,
                     providerPaymentId: true,
                     createdAt: true,
+                    // What the order was quoted at, so the history can show the member
+                    // the discount they were given rather than only what left their account.
+                    promoCode: true,
+                    promoDiscountApplied: true,
+                    creditApplied: true,
+                    refereeDiscountApplied: true,
                 },
             }),
             prisma.user.findUnique({ where: { id: payload.id }, select: { credits: true, role: true } }),

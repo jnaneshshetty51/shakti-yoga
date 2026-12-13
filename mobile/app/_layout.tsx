@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, View, Image, StyleSheet, Platform, Linking as RNLinking } from "react-native";
-import { Stack, useRouter, useSegments } from "expo-router";
+import { Stack, useRouter, useSegments, useGlobalSearchParams } from "expo-router";
 import * as Linking from "expo-linking";
 import Constants from "expo-constants";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -9,9 +9,10 @@ import * as SplashScreen from "expo-splash-screen";
 import * as Notifications from "expo-notifications";
 import NetInfo from "@react-native-community/netinfo";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
-import { Screen, Heading, BodyText, Button } from "@/components/ui";
+import { Screen, Heading, BodyText, Button, LoadingView } from "@/components/ui";
 import { isAppLockOn, authenticateIfLocked } from "@/lib/appLock";
-import { resolveNotificationPath, resolveIncomingUrl, isPublicAuthPath } from "@/lib/deepLink";
+import { resolveNotificationPath, resolveIncomingUrl, isPublicAuthPath, isPublicRoute } from "@/lib/deepLink";
+import { routeAfterAuth } from "@/lib/auth-intent";
 import { isVersionBelow } from "@/lib/version";
 import { api } from "@/lib/api";
 import { initPurchases } from "@/lib/purchases";
@@ -85,7 +86,7 @@ function UrlRouter() {
     if (path === "/(tabs)") return; // nothing meaningful to route to
     // A referral/reset-password link is for a signed-out visitor — queuing it
     // behind login would mean it never fires for exactly who it's for.
-    if (user || isPublicAuthPath(path)) setTimeout(() => router.push(path), 0);
+    if (user || isPublicAuthPath(path) || isPublicRoute(path)) setTimeout(() => router.push(path), 0);
     else pending.current = path;
   }, [url, user, isLoading, router]);
 
@@ -101,13 +102,15 @@ function UrlRouter() {
 }
 
 function AuthGate({ children }: { children: ReactNode }) {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, restoreError, retryRestore } = useAuth();
   const segments = useSegments();
+  const { next } = useGlobalSearchParams<{ next?: string }>();
   const router = useRouter();
 
   useEffect(() => {
     if (isLoading) return;
     SplashScreen.hideAsync().catch(() => {});
+    if (restoreError) return;
 
     const inAuthGroup = segments[0] === "(auth)";
     // `/` (bare index.tsx, no segments) is a pure "waiting for this redirect"
@@ -116,13 +119,22 @@ function AuthGate({ children }: { children: ReactNode }) {
     // literal that (incorrectly) excludes 0 — verified at runtime that a
     // fresh `/` load does produce an empty segments array.
     const atBareIndex = (segments as readonly string[]).length === 0;
-    if (!user && !inAuthGroup) {
+    if (!user && !inAuthGroup && !isPublicRoute(`/${segments.join("/")}`)) {
       router.replace("/(auth)/welcome");
     } else if (user && (inAuthGroup || atBareIndex)) {
-      router.replace("/(tabs)");
+      router.replace(inAuthGroup ? routeAfterAuth(next) : "/(tabs)");
     }
-  }, [user, isLoading, segments, router]);
+  }, [user, isLoading, restoreError, segments, router, next]);
 
+  if (restoreError) {
+    return (
+      <Screen style={styles.crash}>
+        <Heading size="md">Couldn't restore your session</Heading>
+        <BodyText muted style={{ marginTop: spacing.sm, textAlign: "center" }}>{restoreError}</BodyText>
+        <Button loading={isLoading} style={{ marginTop: spacing.lg }} onPress={retryRestore}>Try again</Button>
+      </Screen>
+    );
+  }
   return <>{children}</>;
 }
 
@@ -139,7 +151,7 @@ function VersionGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     api
-      .get<{ minSupportedMobileVersion?: string }>("/api/version")
+      .get<{ minSupportedMobileVersion?: string }>("/api/version", { anonymous: true })
       .then((d) => {
         if (cancelled || !d.minSupportedMobileVersion) return;
         const installed = Constants.expoConfig?.version ?? "0.0.0";
@@ -292,6 +304,19 @@ import { MiniPlayerBar } from "@/components/MiniPlayerBar";
 import { FullPlayerModal } from "@/components/FullPlayerModal";
 
 export default function RootLayout() {
+  // The static export cannot see browser session storage or the URL query.
+  // Mount the navigator after hydration so it starts with the actual route.
+  const [ready, setReady] = useState(Platform.OS !== "web");
+  useEffect(() => { setReady(true); }, []);
+
+  if (!ready) {
+    return (
+      <SafeAreaProvider>
+        <Screen><LoadingView /></Screen>
+      </SafeAreaProvider>
+    );
+  }
+
   return (
     <SafeAreaProvider>
       <ErrorBoundary>
