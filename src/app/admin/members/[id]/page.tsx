@@ -109,7 +109,8 @@ export default function MemberDetailPage() {
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(json.error || "Could not record payment");
         setTakeCashOpen(false);
-        showToast("success", "Payment recorded and subscription updated.");
+        if (json.warning) showToast("warning", json.warning);
+        else showToast("success", json.activated ? "Payment recorded and subscription updated." : "Payment recorded.");
         load();
     };
 
