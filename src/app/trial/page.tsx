@@ -8,6 +8,32 @@ import Link from "next/link";
 
 const GOALS = ["Stress Relief", "Flexibility", "Strength", "Weight Loss", "Mental Peace", "Therapy / Healing"];
 
+function TrialEntry({ pending = false }: { pending?: boolean }) {
+    return (
+        <main className="min-h-screen flex items-center justify-center bg-accent/30 py-20 px-4">
+            <div className="max-w-md w-full bg-white p-8 rounded-lg shadow-xl text-center border-t-4 border-secondary">
+                <h1 className="font-serif text-3xl text-primary mb-4">Start Your Free Trial</h1>
+                <p className="text-text/70 mb-8">Try one live Everyday Yoga group class. No card or payment required.</p>
+                {pending ? (
+                    <p role="status" className="text-sm text-text/70">Checking your sign-in status…</p>
+                ) : (
+                    <div className="space-y-4">
+                        <Link href="/signup?from=%2Ftrial" className="block w-full py-3.5 bg-secondary text-white font-bold uppercase tracking-widest rounded hover:bg-primary transition-colors">
+                            Create Account
+                        </Link>
+                        <Link href="/login?from=%2Ftrial" className="block w-full py-3.5 border border-primary text-primary font-bold uppercase tracking-widest rounded hover:bg-primary/5 transition-colors">
+                            Log In
+                        </Link>
+                    </div>
+                )}
+                <p className="mt-6 text-sm text-text/70">
+                    Need help finding a class time? <Link href="/contact" className="font-semibold text-primary underline">Contact us</Link>.
+                </p>
+            </div>
+        </main>
+    );
+}
+
 function TrialContent() {
     const { user, isLoading, refreshUser } = useAuth();
     const router = useRouter();
@@ -60,10 +86,6 @@ function TrialContent() {
         if (!isLoading && !user && !isConsult) stashReturnIntent("/trial");
     }, [isLoading, user, isConsult]);
 
-    if (isLoading) {
-        return <div className="p-20 text-center text-text/60">Loading…</div>;
-    }
-
     if (isConsult) {
         return (
             <main className="min-h-screen flex items-center justify-center bg-accent/30 py-20 px-4">
@@ -80,25 +102,8 @@ function TrialContent() {
         );
     }
 
-    if (!user) {
-        const back = "/trial";
-        return (
-            <main className="min-h-screen flex items-center justify-center bg-accent/30 py-20 px-4">
-                <div className="max-w-md w-full bg-white p-8 rounded-lg shadow-xl text-center border-t-4 border-secondary">
-                    <h1 className="font-serif text-3xl text-primary mb-4">Start Your Free Trial</h1>
-                    <p className="text-text/70 mb-8">Create an account or log in to book your free trial class (first session free).</p>
-                    <div className="space-y-4">
-                        <Link href={`/signup?from=${encodeURIComponent(back)}`} className="block w-full py-3.5 bg-secondary text-white font-bold uppercase tracking-widest rounded hover:bg-primary transition-colors">
-                            Create Account
-                        </Link>
-                        <Link href={`/login?from=${encodeURIComponent(back)}`} className="block w-full py-3.5 border border-primary text-primary font-bold uppercase tracking-widest rounded hover:bg-primary/5 transition-colors">
-                            Log In
-                        </Link>
-                    </div>
-                </div>
-            </main>
-        );
-    }
+    if (isLoading) return <TrialEntry pending />;
+    if (!user) return <TrialEntry />;
 
     const isAppAdmin = user.role === "admin";
     const isTeacher = user.role === "teacher";
@@ -213,7 +218,7 @@ function TrialContent() {
 
 export default function TrialPage() {
     return (
-        <Suspense fallback={<div className="p-20 text-center text-text/60">Loading…</div>}>
+        <Suspense fallback={<TrialEntry pending />}>
             <TrialContent />
         </Suspense>
     );
