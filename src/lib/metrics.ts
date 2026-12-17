@@ -64,6 +64,13 @@ export async function headlineStats(now = new Date()): Promise<HeadlineStats> {
     const ago60 = new Date(now.getTime() - 60 * DAY);
     const lapsedStatuses: Prisma.SubscriptionWhereInput['status'] = { in: ['CANCELLED', 'EXPIRED'] };
 
+    // Keep the Prisma result inference separate from the transaction tuple.
+    const activeRevenueQuery = prisma.subscription.groupBy({
+        by: ['currency'],
+        where: { status: 'ACTIVE', renewalDate: { gt: now } },
+        _sum: { amount: true },
+    });
+
     const [
         everydayMembers,
         therapyMembers,
@@ -78,13 +85,7 @@ export async function headlineStats(now = new Date()): Promise<HeadlineStats> {
         prisma.user.count({ where: { role: 'MEMBER_EVERYDAY', subscription: live } }),
         prisma.user.count({ where: { role: 'MEMBER_THERAPY', subscription: live } }),
         prisma.user.count({ where: { role: 'TRIAL' } }),
-        // MRR = paid subs that are actually current (ACTIVE and not past their
-        // renewal date). A sub that's ACTIVE but lapsed on renewal is dead revenue.
-        prisma.subscription.groupBy({
-            by: ['currency'],
-            where: { status: 'ACTIVE', renewalDate: { gt: now } },
-            _sum: { amount: true },
-        }),
+        activeRevenueQuery,
         prisma.user.count({ where: { role: { in: MEMBER_ROLES }, createdAt: { gte: ago30 } } }),
         prisma.user.count({ where: { role: { in: MEMBER_ROLES }, createdAt: { gte: ago60, lt: ago30 } } }),
         // No createdAt/updatedAt on Subscription — use renewalDate as the "lapsed on" proxy.
