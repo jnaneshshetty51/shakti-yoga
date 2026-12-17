@@ -2,19 +2,19 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-auth';
 import { getPlan, isPlanKey } from '@/lib/pricing';
-import { sumAsInr } from '@/lib/fx';
+import { sumCurrencyGroupsAsInr } from '@/lib/fx';
 import { registerWalkInMember, WalkInConflictError, PAYMENT_METHODS } from '@/lib/walkin';
 import { readJson, str, optStr, email as parseEmail, oneOf, ValidationError, handleValidationError } from '@/lib/validation';
 import { Prisma } from '@/generated/prisma/client';
 
 const IST = 'Asia/Kolkata';
 
-const fmtDate = (d: Date) =>
-    new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: IST }).format(d);
-const fmtDateTime = (d: Date) =>
-    new Intl.DateTimeFormat('en-IN', {
-        day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: IST,
-    }).format(d);
+const { format: fmtDate } = new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: IST,
+});
+const { format: fmtDateTime } = new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: IST,
+});
 
 const PLAN_LABEL: Record<string, string> = {
     EVERYDAY_YOGA: 'Everyday Yoga',
@@ -122,9 +122,10 @@ export async function GET(request: Request) {
             prisma.user.count({ where: liveWhere }),
             prisma.user.count({ where: { AND: [liveWhere, tabWhere.group] } }),
             prisma.user.count({ where: { AND: [liveWhere, tabWhere.therapy] } }),
-            prisma.subscription.findMany({
+            prisma.subscription.groupBy({
+                by: ['currency'],
                 where: { status: 'ACTIVE', renewalDate: { gt: now }, user: { role: { not: 'VISITOR' } } },
-                select: { amount: true, currency: true },
+                _sum: { amount: true },
             }),
         ]);
 
@@ -186,7 +187,7 @@ export async function GET(request: Request) {
                 active: activeCount,
                 group: groupCount,
                 therapy: therapyCount,
-                mrr: await sumAsInr(mrrAgg),
+                mrr: await sumCurrencyGroupsAsInr(mrrAgg),
             },
         });
     } catch (error) {
