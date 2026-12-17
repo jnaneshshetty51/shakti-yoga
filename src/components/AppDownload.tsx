@@ -53,6 +53,8 @@ function StoreButton({
 }
 
 export default function AppDownload({ appStoreUrl = "", playStoreUrl = "" }: { appStoreUrl?: string; playStoreUrl?: string }) {
+    const hasStoreLink = Boolean(appStoreUrl || playStoreUrl);
+
     return (
         <section className="bg-secondary px-4 py-16 text-white sm:px-8 sm:py-24" aria-labelledby="app-download-title">
             <div className="mx-auto flex max-w-5xl flex-col items-center gap-10 text-center lg:flex-row lg:text-left">
@@ -62,7 +64,9 @@ export default function AppDownload({ appStoreUrl = "", playStoreUrl = "" }: { a
                         Your practice, in your pocket.
                     </h2>
                     <p className="mt-4 font-sans text-base sm:text-lg font-light opacity-90">
-                        Download the Shakti Yoga Kendra app for iPhone and Android.
+                        {hasStoreLink
+                            ? "Get the Shakti Yoga Kendra app from an available store below."
+                            : "The Shakti Yoga Kendra app is coming soon. In the meantime, join your classes from the website."}
                     </p>
                     <ul className="mt-6 grid grid-cols-1 gap-2 text-left font-sans text-sm sm:grid-cols-2 sm:text-[15px]">
                         {FEATURES.map((f) => (
