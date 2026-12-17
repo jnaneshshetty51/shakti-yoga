@@ -391,6 +391,23 @@ const worker = {
             });
         }
 
+        // The anonymous header checks this endpoint on every page. If there
+        // cannot be a session, return the route's existing guest result without
+        // starting OpenNext. Keep all requests that could carry credentials, or
+        // have unusual cookies/query parameters, on the normal auth path.
+        if (request.method === 'GET' && url.pathname === '/api/auth/me' && !url.search
+            && !request.headers.has('authorization')
+            && (request.headers.get('cookie') ?? '').split(';').every((cookie) =>
+                !cookie.trim() || /^(?:sy_region|sy_campaign)=[^;]*$/.test(cookie.trim())
+            )) {
+            const response = Response.json({ user: null }, {
+                headers: { 'Cache-Control': 'private, no-store', 'X-Request-Id': requestId },
+            });
+            for (const { key, value } of securityHeaders) response.headers.set(key, value);
+            console.log(JSON.stringify({ t: 'req', id: requestId, m: request.method, p: url.pathname, s: 200, ms: Date.now() - started, via: 'guest-session' }));
+            return response;
+        }
+
         if (request.method === 'GET' && url.pathname === '/api/admin/notifications') {
             const response = await notificationFeed(request, env.DB, env.JWT_SECRET);
             for (const { key, value } of securityHeaders) response.headers.set(key, value);
