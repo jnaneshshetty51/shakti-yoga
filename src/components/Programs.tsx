@@ -41,7 +41,7 @@ export default async function Programs() {
                             </span>
                         )}
                         <h3 className="font-serif text-2xl text-text">{everyday.name}</h3>
-                        <p className="mt-1 font-sans text-xs uppercase tracking-[0.15em] text-text/50">Unlimited group classes</p>
+                        <p className="mt-1 font-sans text-xs uppercase tracking-[0.15em] text-text/50">Live online group classes</p>
                         <p className="mt-5 font-serif text-4xl text-primary">
                             {priceLabel(everyday)}
                             <span className="font-sans text-base text-text/45"> / month</span>

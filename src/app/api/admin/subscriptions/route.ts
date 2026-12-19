@@ -99,6 +99,7 @@ export async function POST(request: Request) {
 
         const { user: updated } = await activatePlan(user.id, await resolvedPlan(planKey), {
             provider: 'manual',
+            region: currency === 'USD' ? 'INTL' : 'IN',
             recurring: false,
             skipCookie: true,
             ...(amount != null && Number.isFinite(amount) ? { amount } : {}),

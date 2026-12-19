@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-auth';
-import { sumAsInr } from '@/lib/fx';
+import { sumCurrencyGroupsAsInr } from '@/lib/fx';
 import {
     DAY,
     MEMBER_ROLES,
@@ -103,13 +103,15 @@ async function loadCounts(now: Date) {
                 OR: [{ lastLogin: null }, { lastLogin: { lt: ago30 } }],
             },
         }),
-        prisma.subscription.findMany({
+        prisma.subscription.groupBy({
+            by: ['currency'],
             where: { status: 'ACTIVE', renewalDate: { gt: now, lt: in7 } },
-            select: { amount: true, currency: true },
+            _sum: { amount: true },
         }),
-        prisma.subscription.findMany({
+        prisma.subscription.groupBy({
+            by: ['currency'],
             where: { status: 'ACTIVE', renewalDate: { gt: now, lt: in30 } },
-            select: { amount: true, currency: true },
+            _sum: { amount: true },
         }),
     ]);
 
@@ -125,8 +127,8 @@ async function loadCounts(now: Date) {
             lapsed: headline.lapsed,
             lapsedDelta: headline.lapsedDelta,
             paused: headline.paused,
-            renewalRevenue7d: Math.round(await sumAsInr(renew7)),
-            renewalRevenue30d: Math.round(await sumAsInr(renew30)),
+            renewalRevenue7d: Math.round(await sumCurrencyGroupsAsInr(renew7)),
+            renewalRevenue30d: Math.round(await sumCurrencyGroupsAsInr(renew30)),
         },
         attention: {
             pendingBookings,

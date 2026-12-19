@@ -60,6 +60,11 @@ export async function sumAsInr(rows: { amount: number; currency: string }[]): Pr
     return rows.reduce((s, r) => s + convertToInr(r.amount, r.currency, rate), 0);
 }
 
+/** Convert database subtotals without materializing every original row in the Worker. */
+export async function sumCurrencyGroupsAsInr(groups: { currency: string; _sum: { amount: number | null } }[]): Promise<number> {
+    return sumAsInr(groups.map(({ currency, _sum }) => ({ currency, amount: _sum.amount ?? 0 })));
+}
+
 /**
  * Display conversion between ₹ and $ for prices the business set in only one
  * currency (retreats, workshops, events). Rounded for a "≈" label — never used

@@ -7,9 +7,9 @@ import EverydayYogaClient, { type EverydayBatch, type TimeZoneKey } from "./Ever
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-    title: "Everyday Yoga — Daily Live Classes",
+    title: "Live Online Yoga Classes for Students in the US",
     description:
-        "Daily live online yoga classes over Google Meet across global time zones (IST, EST, PST, GMT, AEST) with real-time teacher corrections.",
+        "Join live group yoga with teachers in India. View class times in US Eastern or Pacific time and try your first Everyday Yoga class free, with no card required.",
     alternates: { canonical: "/everyday-yoga" },
 };
 
@@ -21,52 +21,52 @@ const TZ_IANA: Record<TimeZoneKey, string> = {
     AEST: "Australia/Sydney",
 };
 
-function formatRangeInTz(startUtc: Date, endUtc: Date, istDateIso: string, ianaTz: string): string {
-    const timeFmt = new Intl.DateTimeFormat("en-US", {
-        timeZone: ianaTz,
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-    });
-    const dateIso = new Intl.DateTimeFormat("en-CA", {
-        timeZone: ianaTz,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-    }).format(startUtc);
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-    const suffix = dateIso < istDateIso ? " (prev eve)" : dateIso > istDateIso ? " (next day)" : "";
-    return `${timeFmt.format(startUtc)} – ${timeFmt.format(endUtc)}${suffix}`;
+function localDayStamp(at: Date, zone: string): number {
+    const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: zone, year: "numeric", month: "numeric", day: "numeric",
+    }).formatToParts(at);
+    const value = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+    return Date.UTC(value("year"), value("month") - 1, value("day"));
 }
 
-function buildTimesForBatch(timeSlot: string, durationMin: number): { startMin: number; times: Record<TimeZoneKey, string> } {
+function localWeekdays(days: string[], dayShift: number): string {
+    if (!days.length) return "Daily";
+    return days.map((day) => {
+        const index = WEEKDAYS.findIndex((name) => name.toLowerCase() === day.trim().slice(0, 3).toLowerCase());
+        return index < 0 ? day : WEEKDAYS[(index + dayShift + 7) % 7];
+    }).join(", ");
+}
+
+function zoneSchedule(startUtc: Date, endUtc: Date, zone: string, days: string[]) {
+    const format = new Intl.DateTimeFormat("en-US", {
+        timeZone: zone, hour: "numeric", minute: "2-digit", hour12: true,
+    });
+    const shift = (localDayStamp(startUtc, zone) - localDayStamp(startUtc, TZ_IANA.IST)) / 86_400_000;
+    const overnight = localDayStamp(endUtc, zone) !== localDayStamp(startUtc, zone);
+    return {
+        time: `${format.format(startUtc)} – ${format.format(endUtc)}${overnight ? " (ends next day)" : ""}`,
+        daysLabel: localWeekdays(days, shift),
+    };
+}
+
+function buildTimesForBatch(timeSlot: string, durationMin: number, days: string[]) {
     try {
         const { hour, minute } = parseTimeSlot(timeSlot);
         const nowIst = istParts(new Date());
-        const istDateIso = `${nowIst.year}-${String(nowIst.month1).padStart(2, "0")}-${String(nowIst.day).padStart(2, "0")}`;
         const startUtc = istToUtc(nowIst.year, nowIst.month1, nowIst.day, hour, minute);
         const endUtc = new Date(startUtc.getTime() + durationMin * 60_000);
-
+        const entry = (key: TimeZoneKey) => zoneSchedule(startUtc, endUtc, TZ_IANA[key], days);
         return {
             startMin: hour * 60 + minute,
-            times: {
-                IST: formatRangeInTz(startUtc, endUtc, istDateIso, TZ_IANA.IST),
-                EST: formatRangeInTz(startUtc, endUtc, istDateIso, TZ_IANA.EST),
-                PST: formatRangeInTz(startUtc, endUtc, istDateIso, TZ_IANA.PST),
-                GMT: formatRangeInTz(startUtc, endUtc, istDateIso, TZ_IANA.GMT),
-                AEST: formatRangeInTz(startUtc, endUtc, istDateIso, TZ_IANA.AEST),
-            },
+            schedule: { IST: entry("IST"), EST: entry("EST"), PST: entry("PST"), GMT: entry("GMT"), AEST: entry("AEST") },
         };
     } catch {
+        const fallback = { time: `${timeSlot} (IST)`, daysLabel: localWeekdays(days, 0) };
         return {
             startMin: 24 * 60,
-            times: {
-                IST: timeSlot,
-                EST: `${timeSlot} IST`,
-                PST: `${timeSlot} IST`,
-                GMT: `${timeSlot} IST`,
-                AEST: `${timeSlot} IST`,
-            },
+            schedule: { IST: fallback, EST: fallback, PST: fallback, GMT: fallback, AEST: fallback },
         };
     }
 }
@@ -82,18 +82,16 @@ export default async function EverydayYogaPage() {
 
     const batches: EverydayBatch[] = rawBatches
         .map((b) => {
-            const { startMin, times } = buildTimesForBatch(b.timeSlot, b.durationMin);
-            const daysLabel = b.daysOfWeek.length ? b.daysOfWeek.join(", ") : "Daily";
+            const { startMin, schedule } = buildTimesForBatch(b.timeSlot, b.durationMin, b.daysOfWeek);
             return {
                 startMin,
                 batch: {
                     id: b.id,
                     name: b.name,
                     planType: b.planType,
-                    daysLabel,
                     durationMin: b.durationMin,
                     teacherName: b.teacher?.name ?? null,
-                    times,
+                    schedule,
                 } satisfies EverydayBatch,
             };
         })

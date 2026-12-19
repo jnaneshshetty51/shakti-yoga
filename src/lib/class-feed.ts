@@ -53,13 +53,15 @@ export async function getClassFeed(userId: string): Promise<ClassFeed> {
     const upcoming: ClassView[] = [];
 
     for (const inst of instances) {
+        const window = joinWindow(inst, inst.batch);
         const view: ClassView = {
             id: inst.id,
             batchName: inst.batch.name,
             teacher: inst.teacher?.name ?? inst.batch.teacher.name,
             startsAt: inst.date.toISOString(),
             endsAt: new Date(inst.date.getTime() + inst.batch.durationMin * 60_000).toISOString(),
-            joinOpensAt: joinWindow(inst, inst.batch).opensAt.toISOString(),
+            joinOpensAt: window.opensAt.toISOString(),
+            joinClosesAt: window.closesAt.toISOString(),
             status: inst.status,
             joinable: isJoinable(inst, inst.batch, now),
             attended: attendedIds.has(inst.id),
