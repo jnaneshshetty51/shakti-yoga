@@ -1,3 +1,4 @@
+import { isReplaceableFreeTrial } from '@/lib/subscription-trial';
 import { prisma } from '@/lib/prisma';
 import { issueSession, mapDatabaseRole, setSessionCookie } from '@/lib/auth';
 import { type PlanConfig, type Region, priceFor } from '@/lib/pricing';
@@ -178,9 +179,9 @@ export async function activatePlan(
     // Shakti trial has no paid billing agreement and can be replaced.
     const incomingProvider = opts.provider ?? 'razorpay';
     const existing = await prisma.subscription.findUnique({
-        where: { userId }, select: { provider: true, status: true, planType: true },
+        where: { userId }, select: { provider: true, status: true, planType: true, planKey: true, recurring: true, billingProviderId: true, familyOwnerId: true },
     });
-    const isFreeTrial = existing?.planType === 'TRIAL' && existing.status === SubscriptionStatus.TRIAL;
+    const isFreeTrial = isReplaceableFreeTrial(existing);
     if (existing && existing.provider !== incomingProvider && existing.status !== SubscriptionStatus.EXPIRED && !isFreeTrial) {
         throw new SubscriptionProviderConflictError(existing.provider);
     }

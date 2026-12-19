@@ -112,9 +112,11 @@ function PaymentsTable({ embedded = false }: { embedded?: boolean }) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(values),
         });
-        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Could not record");
+        const result = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(result.error || "Could not record");
         setManualOpen(false);
-        showToast("success", "Payment recorded.");
+        if (result.warning) showToast("warning", result.warning);
+        else showToast("success", "Payment recorded.");
         fetchPayments();
     };
 
