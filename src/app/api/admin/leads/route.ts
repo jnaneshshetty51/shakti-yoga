@@ -152,10 +152,23 @@ export async function POST(request: Request) {
         if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
         const body = await request.json();
-        const { name, email, phone, country, source, programInterest, campaign, notes, assignedToId, confirmDuplicate } = body;
+        const { name, email, phone, country, source, programInterest, campaign, notes, assignedToId, confirmDuplicate, nextFollowUpAt } = body;
 
         if (!name || !email) {
             return NextResponse.json({ error: 'Name and email are required' }, { status: 400 });
+        }
+
+        let followUpDate: Date | null = null;
+        if (nextFollowUpAt != null && nextFollowUpAt !== '') {
+            // The Add Lead date input submits a calendar date, not a local time.
+            if (typeof nextFollowUpAt !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(nextFollowUpAt)) {
+                return NextResponse.json({ error: 'Invalid follow-up date' }, { status: 400 });
+            }
+            const date = new Date(nextFollowUpAt + 'T00:00:00.000Z');
+            if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== nextFollowUpAt) {
+                return NextResponse.json({ error: 'Invalid follow-up date' }, { status: 400 });
+            }
+            followUpDate = date;
         }
 
         const rawSource = source ? String(source).toUpperCase() : 'WEBSITE';
@@ -192,6 +205,7 @@ export async function POST(request: Request) {
                 status: 'NEW',
                 programInterest: programInterest || null,
                 campaign: campaign || null,
+                nextFollowUpAt: followUpDate,
                 notes,
                 assignedToId: assignedToId || undefined
             },
