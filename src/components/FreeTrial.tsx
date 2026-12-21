@@ -22,7 +22,7 @@ export default function FreeTrial() {
                 </h2>
                 <p className="font-sans text-base sm:text-lg md:text-xl opacity-90 mb-8 sm:mb-10 font-light">
                     {isMember
-                        ? "Your active membership gives you unlimited access to daily live batches and recorded sessions."
+                        ? "Your active membership gives you access to daily live batches and recorded sessions."
                         : "Experience 1 FREE live Everyday Yoga group class to see if our daily practice is the right fit for you."}
                 </p>
 

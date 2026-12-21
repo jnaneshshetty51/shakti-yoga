@@ -24,6 +24,7 @@ const DEFAULTS: Record<string, string> = {
     social_youtube_url: '',
     social_facebook_url: '',
     social_whatsapp_url: 'https://wa.me/917760222478',
+    social_whatsapp_channel_url: '',
 };
 
 export async function GET() {

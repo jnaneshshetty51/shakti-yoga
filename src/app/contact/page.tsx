@@ -1,9 +1,11 @@
 import { Suspense } from "react";
 import PageHeader from "@/components/PageHeader";
 import ContactForm from "./ContactForm";
-import { getSocialLinks } from "@/lib/settings";
+import { getSocialLinks, isVerifiedWhatsAppChannelUrl } from "@/lib/settings";
 
 import type { Metadata } from "next";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
     title: "Contact",
@@ -11,8 +13,13 @@ export const metadata: Metadata = {
     alternates: { canonical: "/contact" },
 };
 
+const BUSINESS_WHATSAPP_URL = "https://wa.me/917760222478";
+
 export default async function ContactPage() {
     const social = await getSocialLinks();
+    const enquiryWhatsAppUrl = social.whatsapp?.startsWith("https://") ? social.whatsapp : BUSINESS_WHATSAPP_URL;
+    const hasVerifiedChannel = isVerifiedWhatsAppChannelUrl(social.whatsappChannel);
+
     return (
         <main>
             <PageHeader
@@ -27,7 +34,13 @@ export default async function ContactPage() {
                         <div className="space-y-6 font-sans text-text/80">
                             <div>
                                 <h3 className="font-bold text-lg text-text mb-2">Address</h3>
-                                <p>LIG 77, Hudco 4th Main Rd, near Netaji Nandanavana Park,<br />Karnataka Housing Board Colony, Doddangudde,<br />Udupi, Karnataka 576102</p>
+                                <p>
+                                    LIG 77, Hudco 4th Main Rd, near Netaji Nandanavana Park,
+                                    <br />
+                                    Karnataka Housing Board Colony, Doddangudde,
+                                    <br />
+                                    Udupi, Karnataka 576102
+                                </p>
                             </div>
                             <div>
                                 <h3 className="font-bold text-lg text-text mb-2">Email</h3>
@@ -43,30 +56,46 @@ export default async function ContactPage() {
                             </div>
                         </div>
 
-                        <div className="mt-12 p-6 bg-accent/30 rounded-lg border border-primary/10">
-                            <h3 className="font-serif text-xl text-secondary mb-4">Join our Community</h3>
-                            <p className="font-sans text-sm mb-4">
-                                Get daily updates, tips, and inspiration on our WhatsApp channel.
-                            </p>
-                            {social.whatsapp ? (
+                        <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="p-6 bg-accent/30 rounded-xl border border-primary/10 flex flex-col justify-between">
+                                <div>
+                                    <h3 className="font-serif text-xl text-primary mb-2">Classes &amp; Fee Enquiries</h3>
+                                    <p className="font-sans text-sm text-text/80 mb-5">
+                                        Ask about batch timings, 1:1 yoga therapy, or membership fees on WhatsApp.
+                                    </p>
+                                </div>
                                 <a
-                                    href={social.whatsapp}
+                                    href={enquiryWhatsAppUrl}
                                     target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-block px-6 py-2 bg-green-600 text-white font-bold rounded hover:bg-green-700 transition-colors"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center justify-center px-5 py-2.5 bg-green-700 text-white text-sm font-bold rounded-lg hover:bg-green-800 transition-colors text-center"
                                 >
-                                    Join WhatsApp Group
+                                    Chat with Shakti Yoga
                                 </a>
-                            ) : (
-                                <a
-                                    href="https://wa.me/917760222478"
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-block px-6 py-2 bg-green-600 text-white font-bold rounded hover:bg-green-700 transition-colors"
-                                >
-                                    Message us on WhatsApp
-                                </a>
-                            )}
+                            </div>
+
+                            <div className="p-6 bg-white rounded-xl border border-primary/15 flex flex-col justify-between">
+                                <div>
+                                    <h3 className="font-serif text-xl text-secondary mb-2">Arogyamayam Community</h3>
+                                    <p className="font-sans text-sm text-text/80 mb-5">
+                                        Daily practice tips, wellness notes, and community updates on WhatsApp Channels.
+                                    </p>
+                                </div>
+                                {hasVerifiedChannel ? (
+                                    <a
+                                        href={social.whatsappChannel}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center justify-center px-5 py-2.5 border-2 border-primary text-primary text-sm font-bold rounded-lg hover:bg-primary hover:text-white transition-colors text-center"
+                                    >
+                                        Follow Arogyamayam
+                                    </a>
+                                ) : (
+                                    <p className="font-sans text-xs text-text/60 bg-accent/20 rounded-lg px-3.5 py-2.5 border border-primary/10">
+                                        Channel invite link is being updated — check back shortly for the verified Arogyamayam link.
+                                    </p>
+                                )}
+                            </div>
                         </div>
                     </div>
 

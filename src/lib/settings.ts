@@ -10,6 +10,7 @@ const DEFAULTS = {
     social_youtube_url: '',
     social_facebook_url: '',
     social_whatsapp_url: 'https://wa.me/917760222478', // matches the site's previous hardcoded link
+    social_whatsapp_channel_url: '', // verified Arogyamayam WhatsApp channel invite URL (https://whatsapp.com/channel/...)
     min_supported_mobile_version: '1.0.0', // /api/version — app.json's "version"; bump to force-upgrade older installs
 } as const;
 
@@ -49,15 +50,29 @@ export interface SocialLinks {
     youtube: string;
     facebook: string;
     whatsapp: string;
+    whatsappChannel: string;
+}
+
+const WHATSAPP_CHANNEL_RE = /^https:\/\/(?:www\.)?whatsapp\.com\/channel\/[A-Za-z0-9_-]{8,}/i;
+
+/** Only a genuine whatsapp.com/channel invite may label itself as the Arogyamayam channel. */
+export function isVerifiedWhatsAppChannelUrl(url: string | null | undefined): boolean {
+    return typeof url === 'string' && WHATSAPP_CHANNEL_RE.test(url.trim());
 }
 
 async function loadSocialLinks(): Promise<SocialLinks> {
-    const keys = ['social_instagram_url', 'social_youtube_url', 'social_facebook_url', 'social_whatsapp_url'] as const;
-    const { results } = await getDb().prepare('SELECT key, value FROM Setting WHERE key IN (?, ?, ?, ?)')
+    const keys = [
+        'social_instagram_url',
+        'social_youtube_url',
+        'social_facebook_url',
+        'social_whatsapp_url',
+        'social_whatsapp_channel_url',
+    ] as const;
+    const { results } = await getDb().prepare('SELECT key, value FROM Setting WHERE key IN (?, ?, ?, ?, ?)')
         .bind(...keys).all<{ key: string; value: string }>();
     const values = new Map(results.map(row => [row.key, row.value]));
-    const [instagram, youtube, facebook, whatsapp] = keys.map(key => values.get(key) ?? DEFAULTS[key]);
-    return { instagram, youtube, facebook, whatsapp };
+    const [instagram, youtube, facebook, whatsapp, whatsappChannel] = keys.map(key => values.get(key) ?? DEFAULTS[key]);
+    return { instagram, youtube, facebook, whatsapp, whatsappChannel };
 }
 
 /**

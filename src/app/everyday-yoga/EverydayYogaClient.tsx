@@ -11,10 +11,9 @@ export interface EverydayBatch {
     id: string;
     name: string;
     planType: string;
-    daysLabel: string;
     durationMin: number;
     teacherName: string | null;
-    times: Record<TimeZoneKey, string>;
+    schedule: Record<TimeZoneKey, { time: string; daysLabel: string }>;
 }
 
 const TIMEZONE_LABELS: Record<TimeZoneKey, { name: string; region: string }> = {
@@ -99,7 +98,7 @@ export default function EverydayYogaClient({
             </section>
 
             {/* Interactive Schedule Section with Timezone Switcher */}
-            <section className="py-14 sm:py-20 px-4 sm:px-8 max-w-5xl mx-auto">
+            <section id="class-times" className="py-14 sm:py-20 px-4 sm:px-8 max-w-5xl mx-auto">
                 <div className="text-center mb-10">
                     <span className="text-secondary text-xs font-bold uppercase tracking-widest block mb-2">Live Weekly Schedule</span>
                     <h2 className="font-serif text-3xl sm:text-4xl text-primary font-bold">Find Your Ideal Class Time</h2>
@@ -113,6 +112,7 @@ export default function EverydayYogaClient({
                     {(Object.keys(TIMEZONE_LABELS) as TimeZoneKey[]).map((tz) => (
                         <button
                             key={tz}
+                            aria-pressed={selectedTz === tz}
                             onClick={() => setSelectedTz(tz)}
                             className={`px-4 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all ${
                                 selectedTz === tz
@@ -150,7 +150,7 @@ export default function EverydayYogaClient({
                                     >
                                         <div className="md:w-1/3">
                                             <span className="font-mono text-base sm:text-lg font-bold text-primary block">
-                                                {slot.times[selectedTz]}
+                                                {slot.schedule[selectedTz].time}
                                             </span>
                                             <span className="font-serif text-lg text-text font-bold mt-0.5 block">
                                                 {slot.name}
@@ -164,7 +164,7 @@ export default function EverydayYogaClient({
 
                                         <div className="md:w-1/2">
                                             <p className="font-sans text-xs sm:text-sm text-text/75 leading-relaxed">
-                                                {slot.daysLabel} · {slot.durationMin} min live on Google Meet
+                                                {slot.schedule[selectedTz].daysLabel} · {slot.durationMin} min live on Google Meet
                                                 {slot.teacherName ? ` · Guided by ${slot.teacherName}` : ""}
                                             </p>
                                         </div>
@@ -195,7 +195,7 @@ export default function EverydayYogaClient({
 
                 <div className="mt-10 text-center space-y-4">
                     <p className="font-sans text-xs sm:text-sm text-text/60">
-                        * All classes run live over Google Meet. Unlimited access to any batch comes included with all Everyday Yoga memberships. First session is free for new practitioners.
+                        * Everyday Yoga monthly membership includes 20 live classes per cycle across any batch (first session free for new practitioners). Classes run live over Google Meet.
                     </p>
                     <div className="flex flex-col sm:flex-row gap-4 justify-center pt-2">
                         <Link

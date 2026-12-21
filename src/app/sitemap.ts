@@ -27,10 +27,9 @@ const STATIC_PATHS: { path: string; priority: number; changeFrequency: MetadataR
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-    const now = new Date();
     const base: MetadataRoute.Sitemap = STATIC_PATHS.map((p) => ({
         url: `${SITE_URL}${p.path}`,
-        lastModified: now,
+        // No reliable last-modified date for these code-managed pages.
         changeFrequency: p.changeFrequency,
         priority: p.priority,
     }));
@@ -43,7 +42,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         for (const post of posts) {
             base.push({
                 url: `${SITE_URL}/blog/${post.slug}`,
-                lastModified: post.updatedAt ?? post.publishedAt ?? now,
+                lastModified: post.updatedAt ?? post.publishedAt ?? undefined,
                 changeFrequency: 'monthly',
                 priority: 0.5,
             });
@@ -56,7 +55,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             base.push({ url: `${SITE_URL}/updates/${u.slug}`, lastModified: u.updatedAt, changeFrequency: 'monthly', priority: 0.5 });
         }
     } catch {
-        // DB unavailable — ship the static map, ISR refreshes it.
+        // DB unavailable — return the static URLs; the next request can try again.
     }
 
     return base;
