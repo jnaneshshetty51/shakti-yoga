@@ -75,6 +75,12 @@ function SignupForm() {
             setError("Password must be at least 8 characters.");
             return;
         }
+        const phoneTrimmed = form.phone.trim();
+        const phoneDigits = phoneTrimmed.replace(/\D/g, "");
+        if (!phoneTrimmed || phoneDigits.length < 7 || phoneDigits.length > 15 || !/^[+\d\s\-().]+$/.test(phoneTrimmed)) {
+            setError("Please enter a valid contact number.");
+            return;
+        }
 
         setLoading(true);
         try {
@@ -85,7 +91,7 @@ function SignupForm() {
                 password: form.password,
                 country: form.country,
                 timezone: form.timezone,
-                phone: form.phone.trim() || undefined,
+                phone: phoneTrimmed,
                 referralCode: referralCode || undefined,
             });
             // register() redirects to /onboarding on success
@@ -162,8 +168,8 @@ function SignupForm() {
                     </div>
 
                     <div>
-                        <label htmlFor="phone" className="block text-xs font-bold text-gray-500 mb-1 uppercase tracking-wider">WhatsApp / Phone <span className="text-xs font-normal normal-case opacity-50">(Optional)</span></label>
-                        <input type="tel" id="phone" value={form.phone} onChange={set("phone")} className="w-full px-3.5 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition" placeholder="+91 98765 43210" />
+                        <label htmlFor="phone" className="block text-xs font-bold text-gray-500 mb-1 uppercase tracking-wider">WhatsApp / Contact Number</label>
+                        <input type="tel" id="phone" required autoComplete="tel" minLength={7} value={form.phone} onChange={set("phone")} className="w-full px-3.5 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition" placeholder="+91 98765 43210" />
                     </div>
 
                     <div>

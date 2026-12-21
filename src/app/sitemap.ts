@@ -12,7 +12,7 @@ const STATIC_PATHS: { path: string; priority: number; changeFrequency: MetadataR
     { path: '/yoga-therapy', priority: 0.9, changeFrequency: 'monthly' },
     { path: '/yoga-therapy/start', priority: 0.7, changeFrequency: 'monthly' },
     { path: '/trial', priority: 0.8, changeFrequency: 'monthly' },
-    { path: '/stories', priority: 0.6, changeFrequency: 'weekly' },
+    { path: '/parivarthan', priority: 0.7, changeFrequency: 'weekly' },
     { path: '/blog', priority: 0.7, changeFrequency: 'weekly' },
     { path: '/teachers', priority: 0.6, changeFrequency: 'monthly' },
     { path: '/updates', priority: 0.6, changeFrequency: 'weekly' },

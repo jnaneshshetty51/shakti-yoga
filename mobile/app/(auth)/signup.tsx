@@ -34,7 +34,8 @@ export default function SignupScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const canSubmit = firstName.trim() && lastName.trim() && email.trim() && password.length >= 8;
+  const phoneDigits = phone.replace(/\D/g, "");
+  const canSubmit = firstName.trim() && lastName.trim() && email.trim() && phoneDigits.length >= 7 && phoneDigits.length <= 15 && password.length >= 8;
 
   const submit = async () => {
     setError(null);
@@ -46,7 +47,7 @@ export default function SignupScreen() {
         email: email.trim().toLowerCase(),
         password,
         country: country || undefined,
-        phone: phone || undefined,
+        phone: phone.trim(),
         referralCode: referralCode.trim() || undefined,
       });
     } catch (err) {
@@ -81,7 +82,7 @@ export default function SignupScreen() {
           <Field label="Last name" value={lastName} onChangeText={setLastName} halfWidth />
         </View>
         <Field label="Email" autoComplete="email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
-        <Field label="Phone (optional)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+        <Field label="WhatsApp / Contact number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" placeholder="+91 98765 43210" />
         <Field label="Country (optional)" value={country} onChangeText={setCountry} />
         <Field label="Password" autoComplete="new-password" value={password} onChangeText={setPassword} secureTextEntry placeholder="At least 8 characters" />
         <BodyText muted style={{ fontSize: 13, marginBottom: spacing.sm }}>Use at least 8 characters for your password.</BodyText>

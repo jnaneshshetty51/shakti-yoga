@@ -8,7 +8,7 @@ import {
     SESSION_MAX_AGE_REMEMBER,
 } from '@/lib/auth';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
-import { readJson, str, optStr, email as parseEmail, handleValidationError } from '@/lib/validation';
+import { readJson, str, optStr, email as parseEmail, phoneNumber, handleValidationError } from '@/lib/validation';
 import { recordEvent } from '@/lib/analytics';
 import { redeemReferral } from '@/lib/referral';
 import { linkLeadToUser } from '@/lib/leads';
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
         const firstName = str(body.firstName, { label: 'First name', min: 1, max: 100 });
         const lastName = str(body.lastName, { label: 'Last name', min: 1, max: 100 });
         const country = optStr(body.country, { label: 'Country', max: 100 });
-        const phoneRaw = optStr(body.phone, { label: 'Phone', max: 40 });
+        const phone = phoneNumber(body.phone, 'Contact number');
         const tzRaw = optStr(body.timezone, { label: 'Timezone', max: 60 });
         const tzKey = tzRaw?.trim().split(/[\s(]/)[0].toUpperCase();
         const timezone = (TIMEZONES as readonly string[]).includes(tzKey ?? '') ? tzKey! : 'IST';
@@ -72,7 +72,7 @@ export async function POST(request: Request) {
                 name: fullName,
                 country: country ?? null,
                 timezone,
-                phone: phoneRaw ?? null,
+                phone,
                 role: 'VISITOR',
             },
         });

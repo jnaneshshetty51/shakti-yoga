@@ -53,6 +53,11 @@ const nextConfig: NextConfig = {
         destination: "/programs",
         permanent: true,
       },
+      {
+        source: "/stories",
+        destination: "/parivarthan",
+        permanent: true,
+      },
     ];
   },
   async headers() {

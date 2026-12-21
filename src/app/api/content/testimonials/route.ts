@@ -16,7 +16,8 @@ export async function GET() {
             planType: story.planType,
             quote: story.quote,
             rating: story.rating,
-            imageUrl: story.imageUrl
+            imageUrl: story.imageUrl,
+            videoUrl: story.videoUrl,
         }));
 
         // No invented fallback here — an empty list is an honest "no published

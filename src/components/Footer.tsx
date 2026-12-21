@@ -45,7 +45,7 @@ export default async function Footer() {
                             <li><Link prefetch={false} href="/about" className="hover:text-secondary transition-colors inline-block py-1">About</Link></li>
                             <li><Link prefetch={false} href="/retreats" className="hover:text-secondary transition-colors inline-block py-1">Workshops & Retreats</Link></li>
                             <li><Link prefetch={false} href="/corporate" className="hover:text-secondary transition-colors inline-block py-1">Corporate</Link></li>
-                            <li><Link prefetch={false} href="/stories" className="hover:text-secondary transition-colors inline-block py-1">Success Stories</Link></li>
+                            <li><Link prefetch={false} href="/parivarthan" className="hover:text-secondary transition-colors inline-block py-1">Parivarthan (Stories)</Link></li>
                             <li><Link prefetch={false} href="/blog" className="hover:text-secondary transition-colors inline-block py-1">Blog & Resources</Link></li>
                             <li><Link prefetch={false} href="/contact" className="hover:text-secondary transition-colors inline-block py-1">Contact & Support</Link></li>
                         </ul>

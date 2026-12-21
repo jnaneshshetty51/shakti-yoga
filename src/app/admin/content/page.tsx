@@ -22,7 +22,7 @@ type Subtype = (typeof CONTENT_TYPES)[number];
 
 type Story = {
     id: string; name: string; authorName: string; location: string; plan: string;
-    planType: string; rating: number; quote: string; content: string; status: string; imageUrl: string;
+    planType: string; rating: number; quote: string; content: string; status: string; imageUrl: string; videoUrl: string;
 };
 type ContentRow = {
     id: string; contentType: Subtype; title: string; slug: string; excerpt: string; body: string; caption: string; steps: string;
@@ -74,6 +74,7 @@ const STORY_FIELDS: FieldDef[] = [
     { name: "planType", label: "Plan" },
     { name: "rating", label: "Rating (1-5)", type: "number" },
     { name: "imageUrl", label: "Photo", type: "image" },
+    { name: "videoUrl", label: "Video Testimonial (MP4 / MOV, max 50 MB)", type: "video" },
     { name: "quote", label: "Short Quote", type: "textarea", required: true },
     { name: "content", label: "Full Testimonial", type: "textarea" },
     { name: "status", label: "Status", type: "select", options: STORY_STATUS_OPTIONS },
@@ -622,7 +623,7 @@ export default function AdminContentPage() {
                             )}
                             <ActionButton onClick={() => setModal({ mode: "edit", id: s.id, initial: {
                                 authorName: s.authorName, location: s.location, planType: s.planType,
-                                rating: s.rating, quote: s.quote, content: s.content, status: s.status, imageUrl: s.imageUrl,
+                                rating: s.rating, quote: s.quote, content: s.content, status: s.status, imageUrl: s.imageUrl, videoUrl: s.videoUrl,
                             } })}>Edit</ActionButton>
                             <ActionButton tone="danger" onClick={() => remove(s.id)}>Delete</ActionButton>
                         </TableActions>
@@ -747,6 +748,7 @@ export default function AdminContentPage() {
                     }}
                     uploadVideo={async (file) => {
                         const fd = new FormData();
+                        fd.append("kind", activeTab === "story" ? "story" : "content");
                         fd.append("file", file);
                         const res = await fetch("/api/admin/content/video", { method: "POST", body: fd });
                         const data = await res.json();

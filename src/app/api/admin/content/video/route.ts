@@ -33,7 +33,9 @@ export async function POST(request: Request) {
     if (!video.ok) return NextResponse.json({ error: video.error }, { status: video.status });
 
     try {
-        const key = `content/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${video.ext}`;
+        const rawKind = form.get('kind');
+        const folder = rawKind === 'story' ? 'stories' : 'content';
+        const key = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${video.ext}`;
         const storedKey = await uploadFile(video.file, key, { contentType: video.contentType });
         return NextResponse.json({ url: mediaSrc(storedKey) });
     } catch (error) {

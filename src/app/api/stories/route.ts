@@ -21,6 +21,7 @@ export async function GET() {
                 content: s.content || '',
                 rating: s.rating,
                 imageUrl: s.imageUrl || null,
+                videoUrl: s.videoUrl || null,
             })),
         });
     } catch (error) {

@@ -120,6 +120,20 @@ export function email(value: unknown, label = 'email'): string {
     return v;
 }
 
+const PHONE_CHARS_RE = /^[+\d\s\-().]+$/;
+export function phoneNumber(value: unknown, label = 'Contact number'): string {
+    if (typeof value !== 'string' || !value.trim()) {
+        throw new ValidationError(`${label} is required.`);
+    }
+    const v = value.trim();
+    if (v.length > 40) throw new ValidationError(`${label} must be at most 40 characters.`);
+    const digits = v.replace(/\D/g, '');
+    if (!PHONE_CHARS_RE.test(v) || digits.length < 7 || digits.length > 15) {
+        throw new ValidationError(`${label} must be a valid phone number.`);
+    }
+    return v;
+}
+
 /** "HH:MM" 24h time. */
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 export function timeOfDay(value: unknown, label = 'time'): string {

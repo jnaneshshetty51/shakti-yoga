@@ -12,6 +12,7 @@ import Founder from "@/components/Founder";
 import ShaktiDifference from "@/components/ShaktiDifference";
 import HowItWorks from "@/components/HowItWorks";
 import YogaTherapy from "@/components/YogaTherapy";
+import Stories from "@/components/Stories";
 import GoogleReviews from "@/components/GoogleReviews";
 import RecentUpdates from "@/components/RecentUpdates";
 import AppDownload from "@/components/AppDownload";
@@ -35,6 +36,7 @@ export default async function Home() {
       <ShaktiDifference />
       <HowItWorks />
       <YogaTherapy image={homeCms.therapy_image} />
+      <Stories />
       <GoogleReviews
         rating={homeCms.google_rating}
         count={homeCms.google_review_count}

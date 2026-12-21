@@ -133,6 +133,7 @@ export async function GET(request: Request) {
             content: story.content || '',
             status: story.status,
             imageUrl: story.imageUrl || '',
+            videoUrl: story.videoUrl || '',
         }));
 
         const formattedGroups = groups.map((group) => ({
@@ -266,6 +267,7 @@ async function upsertContent(
                     rating: Math.min(5, Math.max(1, Math.trunc(Number(body.rating) || 5))),
                     status: toContentStatus(body.status ?? 'DRAFT'),
                     ...(imageUrl !== undefined ? { imageUrl } : {}),
+                    ...(videoUrl !== undefined ? { videoUrl } : {}),
                 },
             });
         }
@@ -278,6 +280,7 @@ async function upsertContent(
         if (has('rating')) data.rating = Math.min(5, Math.max(1, Math.trunc(Number(body.rating) || 5)));
         if (has('status')) data.status = toContentStatus(body.status);
         if (imageUrl !== undefined) data.imageUrl = imageUrl;
+        if (videoUrl !== undefined) data.videoUrl = videoUrl;
 
         const touchesCopy = has('quote') || has('content') || has('authorName') || has('name') || has('rating');
         if (touchesCopy && !has('status')) {
@@ -481,6 +484,7 @@ function revalidatePublicContent() {
         revalidatePath('/', 'page');
         revalidatePath('/blog', 'page');
         revalidatePath('/blog/[slug]', 'page');
+        revalidatePath('/parivarthan', 'page');
         revalidatePath('/stories', 'page');
         revalidatePath('/updates', 'page');
     } catch {
@@ -559,8 +563,13 @@ export async function DELETE(request: Request) {
             return NextResponse.json({ success: true });
         }
         await auditAs(admin, request)({ action: `${type}.delete`, entity: type, entityId: id });
-        if (type === 'story') await prisma.story.delete({ where: { id } });
-        else await prisma.whatsAppGroup.delete({ where: { id } });
+        if (type === 'story') {
+            const row = await prisma.story.findUnique({ where: { id }, select: { imageUrl: true, videoUrl: true } });
+            await prisma.story.delete({ where: { id } });
+            for (const u of [row?.imageUrl, row?.videoUrl]) {
+                if (u) await deleteFile(u).catch(() => {});
+            }
+        } else await prisma.whatsAppGroup.delete({ where: { id } });
         revalidatePublicContent();
         return NextResponse.json({ success: true });
     } catch (error) {
