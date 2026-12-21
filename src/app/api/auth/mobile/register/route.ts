@@ -8,7 +8,8 @@ import {
     SESSION_MAX_AGE_REMEMBER,
 } from '@/lib/auth';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
-import { readJson, str, optStr, email as parseEmail, phoneNumber, handleValidationError } from '@/lib/validation';
+import { readJson, str, optStr, email as parseEmail, handleValidationError, ValidationError } from '@/lib/validation';
+import { signupPhoneError } from '@/lib/signup-phone';
 import { recordEvent } from '@/lib/analytics';
 import { redeemReferral } from '@/lib/referral';
 import { linkLeadToUser } from '@/lib/leads';
@@ -52,7 +53,9 @@ export async function POST(request: Request) {
         const firstName = str(body.firstName, { label: 'First name', min: 1, max: 100 });
         const lastName = str(body.lastName, { label: 'Last name', min: 1, max: 100 });
         const country = optStr(body.country, { label: 'Country', max: 100 });
-        const phone = phoneNumber(body.phone, 'Contact number');
+        const phoneError = signupPhoneError(body.phone);
+        if (phoneError) throw new ValidationError(phoneError);
+        const phone = str(body.phone, { label: 'Mobile number' });
         const tzRaw = optStr(body.timezone, { label: 'Timezone', max: 60 });
         const tzKey = tzRaw?.trim().split(/[\s(]/)[0].toUpperCase();
         const timezone = (TIMEZONES as readonly string[]).includes(tzKey ?? '') ? tzKey! : 'IST';

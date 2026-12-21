@@ -53,12 +53,13 @@ enum SubscriptionStatus {
 
 enum AttendanceStatus {
   CHECKED_IN // self-reported by tapping Join — not yet counted against the cycle
-  PRESENT // teacher-confirmed — consumes one session credit on a capped plan
-  ABSENT // teacher-marked no-show — no charge
+  PRESENT // teacher-confirmed; only legacy attendance-based billing charges here
+  ABSENT // teacher-marked no-show; independent of assigned-batch billing
 }
 
 enum SessionCreditReason {
   CYCLE_GRANT // +N when a capped plan is activated or renewed (no rollover)
+  CLASS_ASSIGNED // -1 when an assigned class ends, regardless of attendance
   CLASS_ATTENDED // -1 when a teacher confirms a member Present
   CLASS_REVERSED // +1 when a confirmed Present is later corrected to Absent
   PURCHASE // +N from buying extra sessions (EY-12)
@@ -232,6 +233,7 @@ model User {
   classAttendance      ClassAttendance[]
   attendanceConfirmed  ClassAttendance[]    @relation("AttendanceConfirmedBy")
   sessionCreditEntries SessionCreditEntry[]
+  assignedBatchCreditWindows AssignedBatchCreditWindow[]
 
   // Promo campaigns
   promoReservations PromoReservation[]
@@ -408,7 +410,7 @@ model Subscription {
   pendingPlanKey    String? // a scheduled downgrade — applied at the next renewal
   pausedAt          DateTime? // set when the member pauses; access still runs to renewalDate
   currentCycleStart DateTime? // start of the active session-credit window (capped plans only; null = uncapped)
-  currentBatchId    String? // the member's assigned recurring batch/timeslot (admin "Switch Batch"); informational — attendance isn't gated to it, any open class instance can still be joined
+  currentBatchId    String? // home batch used for capped group subscription debits
   currentBatch      ClassBatch?        @relation(fields: [currentBatchId], references: [id], onDelete: SetNull)
 
   @@index([status, renewalDate])
@@ -511,6 +513,7 @@ model ClassInstance {
   recordingUrl    String?
   meetingLink     String? // overrides batch.meetingLink for this one occurrence
   capacity        Int? // overrides batch.capacity for this one occurrence
+  assignedCreditsSettledAt DateTime? // cron has considered this completed class for assigned-batch debits
   attendanceCount Int        @default(0)
   remindedAt      DateTime? // claimed once the pre-class push reminder has gone out — see api/cron/class-reminders
   teacherId       String? // substitute teacher for this occurrence only — overrides batch.teacherId when set
@@ -520,6 +523,7 @@ model ClassInstance {
   attendees ClassAttendance[]
 
   @@unique([batchId, date])
+  @@index([assignedCreditsSettledAt, date])
   @@index([date])
   @@index([teacherId])
 }
@@ -556,14 +560,30 @@ model SessionCreditEntry {
   delta             Int // +20 grant, -1 attended, +1 reversed, …
   reason            SessionCreditReason
   cycleStart        DateTime // the Subscription cycle window this entry belongs to
+  assignedClassInstanceId String? // stable charge key; retained if the class is deleted
   classAttendanceId String?
   classAttendance   ClassAttendance?    @relation(fields: [classAttendanceId], references: [id], onDelete: SetNull)
   note              String?
   createdById       String? // teacher/admin behind a manual or confirmation-driven entry
   createdAt         DateTime            @default(now())
 
+  @@unique([userId, assignedClassInstanceId])
   @@index([userId, cycleStart])
   @@index([classAttendanceId])
+}
+
+model AssignedBatchCreditWindow {
+  id             Int       @id @default(autoincrement())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  batchId        String
+  cycleStart     DateTime
+  cycleEnd       DateTime
+  effectiveFrom  DateTime
+  effectiveUntil DateTime?
+
+  @@index([batchId, effectiveFrom])
+  @@index([userId, effectiveUntil])
 }
 
 // NOTE: migration 20260906190000 adds a PARTIAL unique index

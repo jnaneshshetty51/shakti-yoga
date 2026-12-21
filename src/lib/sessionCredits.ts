@@ -3,13 +3,14 @@ import { AttendanceStatus, SessionCreditReason } from '@/generated/prisma/client
 import type { Prisma } from '@/generated/prisma/client';
 import { getPlan, PLANS, type PlanConfig } from '@/lib/pricing';
 import { localDayKey } from '@/lib/timezone';
+import { usesAssignedBillingAt } from '@/lib/assigned-batch-credits';
 
 /**
  * Session-credit ledger for capped group-class plans (monthly Everyday Yoga and
  * Family). One `CYCLE_GRANT` of `plan.sessionsPerCycle` is written when the plan
- * activates or renews; one `CLASS_ATTENDED` (-1) when a teacher confirms a member
- * Present; a `CLASS_REVERSED` (+1) if that confirmation is later corrected to
- * Absent. Balance for the live cycle is the sum of deltas whose `cycleStart`
+ * activates or renews. Assigned members receive one CLASS_ASSIGNED debit per
+ * eligible completed class; attendance is separate. Older classes and members
+ * without a billing assignment retain CLASS_ATTENDED / CLASS_REVERSED behavior. Balance for the live cycle is the sum of deltas whose `cycleStart`
  * matches `Subscription.currentCycleStart` — a renewal opens a new window, so
  * unused credits from the previous cycle stop counting (no rollover).
  *
@@ -25,7 +26,7 @@ export interface SessionBalance {
     cycleEnd: string;
     /** Sessions granted this cycle (grant + any purchases + positive adjustments). */
     granted: number;
-    /** Sessions consumed this cycle (teacher-confirmed attendance, net of reversals). */
+    /** Sessions consumed this cycle (assigned classes, legacy confirmed attendance, and net adjustments). */
     used: number;
     /** granted − used. Zero means the member must buy an extra session to join again. */
     remaining: number;
@@ -159,8 +160,10 @@ export async function applyAttendance(
                 SELECT ?, attendance.userId, -1, 'CLASS_ATTENDED', subscription.currentCycleStart, attendance.id, ?, ?
                 FROM ClassAttendance attendance
                 JOIN Subscription subscription ON subscription.userId = attendance.userId
+                JOIN ClassInstance instance ON instance.id = attendance.classInstanceId
                 WHERE attendance.userId = ? AND attendance.classInstanceId = ?
                     AND attendance.status <> 'PRESENT'
+                    AND NOT ${usesAssignedBillingAt('attendance.userId', 'instance.date')}
                     AND subscription.currentCycleStart IS NOT NULL
                     AND COALESCE(subscription.planKey, '') NOT IN (${UNCAPPED_PLAN_KEYS.map(() => '?').join(', ')})
                     AND ${ledgerBalance} >= 0
