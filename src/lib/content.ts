@@ -204,7 +204,7 @@ export function serializeContent(
         liked: flags.liked,
         saved: flags.saved,
         cta: cta(row),
-        readMinutes: kind === 'article' || kind === 'founder_message' ? readMinutes(row.body || '') : null,
+        readMinutes: kind === 'article' || kind === 'founder_message' ? (row.readMinutes ?? readMinutes(row.body || '')) : null,
         relatedClass: flags.relatedClass ?? null,
     };
 }

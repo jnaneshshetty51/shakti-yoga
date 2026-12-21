@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireTeacher } from '@/lib/admin-auth';
 import { ContentStatus, ContentType, Prisma } from '@/generated/prisma/client';
-import { toContentCategory } from '@/lib/content';
+import { toContentCategory, readMinutes } from '@/lib/content';
 import { notifyContentPublished } from '@/lib/content-notify';
 import { truncate as cap } from '@/lib/validation';
 
@@ -142,6 +142,7 @@ export async function POST(request: Request) {
                 tags: toTags(body.tags),
                 excerpt: cap(body.excerpt, 500) || null,
                 body: cap(body.body, 100_000) || null,
+                readMinutes: readMinutes(cap(body.body, 100_000) || ''),
                 imageUrl: body.imageUrl ? String(body.imageUrl) : null,
                 submittedByUserId: isInReview ? teacher.id : null,
                 submittedForReviewAt: isInReview ? new Date() : null,
@@ -189,7 +190,9 @@ export async function PATCH(request: Request) {
             data.title = cap(body.title, 200);
         }
         if (typeof body.body === 'string') {
-            data.body = cap(body.body, 100_000);
+            const bodyText = cap(body.body, 100_000) || null;
+            data.body = bodyText;
+            data.readMinutes = readMinutes(bodyText ?? '');
         }
         if (typeof body.excerpt === 'string') {
             data.excerpt = cap(body.excerpt, 500) || null;

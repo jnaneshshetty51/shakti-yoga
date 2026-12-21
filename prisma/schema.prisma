@@ -779,6 +779,7 @@ model Content {
   audioUrl String? // self-hosted — AUDIO type
 
   durationMin Int?
+  readMinutes Int? // precomputed reading time (minutes) for ARTICLE / FOUNDER_MESSAGE
   difficulty  ContentDifficulty?
   language    String             @default("English")
 

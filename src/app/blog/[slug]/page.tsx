@@ -12,11 +12,22 @@ import type { Metadata } from "next";
 export const dynamic = "force-dynamic";
 
 const getPublicArticle = cache(async (slug: string) => {
+    const now = new Date();
     // Scheduled posts are published by the publish-scheduled cron (every 10
     // minutes). This page no longer publishes them itself — that was a DB write
     // on every article view.
     return prisma.content.findFirst({
-        where: { type: "ARTICLE", slug, status: "PUBLISHED", access: "PUBLIC" },
+        where: {
+            type: "ARTICLE",
+            slug,
+            status: "PUBLISHED",
+            access: "PUBLIC",
+            AND: [
+                { OR: [{ publishedAt: null }, { publishedAt: { lte: now } }] },
+                { OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }] },
+                { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+            ],
+        },
         include: {
             createdBy: {
                 select: {
@@ -106,7 +117,7 @@ export default async function BlogPostPage(props: { params: Promise<{ slug: stri
     const dateLabel = new Intl.DateTimeFormat("en-US", {
         month: "short", day: "numeric", year: "numeric",
     }).format(post.publishedAt ?? post.createdAt);
-    const minutes = readMinutes(post.body ?? "");
+    const minutes = post.readMinutes ?? readMinutes(post.body ?? "");
     const cta = resolveContentCta(post.ctaType, post.ctaLabel, post.relatedContentId);
 
     const related = await prisma.content.findMany({

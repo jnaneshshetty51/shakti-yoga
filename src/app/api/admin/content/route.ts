@@ -5,7 +5,7 @@ import { requireAdmin, requireDepartment } from '@/lib/admin-auth';
 import { auditAs } from '@/lib/audit';
 import { toStorageKey, mediaSrc, deleteFile } from '@/lib/storage';
 import { Prisma, Role, ContentStatus, ContentType } from '@/generated/prisma/client';
-import { isCtaType, toContentCategory, toContentDifficulty, toContentAccess, serializeContent, isFeedType } from '@/lib/content';
+import { isCtaType, toContentCategory, toContentDifficulty, toContentAccess, serializeContent, isFeedType, readMinutes } from '@/lib/content';
 import { notifyContentPublished } from '@/lib/content-notify';
 import { truncate as cap } from '@/lib/validation';
 
@@ -362,6 +362,7 @@ async function upsertContent(
                     title: titleCapped,
                     excerpt: cap(body.excerpt, 500) || null,
                     body: cap(body.body, 100_000) || null,
+                    readMinutes: subtype === 'ARTICLE' || subtype === 'FOUNDER_MESSAGE' ? readMinutes(cap(body.body, 100_000) || '') : null,
                     caption: cap(body.caption, 300) || null,
                     steps: cap(body.steps, 20_000) || null,
                     instagramUrl: igRaw || null,
@@ -409,6 +410,10 @@ async function upsertContent(
         if (has('title')) data.title = cap(body.title || 'Untitled', 200);
         if (has('excerpt')) data.excerpt = cap(body.excerpt, 500) || null;
         if (has('body')) data.body = cap(body.body, 100_000) || null;
+        if ((subtype === 'ARTICLE' || subtype === 'FOUNDER_MESSAGE') && (has('body') || has('contentType'))) {
+            const effectiveBody = has('body') ? (cap(body.body, 100_000) || '') : (current!.body || '');
+            data.readMinutes = readMinutes(effectiveBody);
+        }
         if (has('caption')) data.caption = cap(body.caption, 300) || null;
         if (has('steps')) data.steps = cap(body.steps, 20_000) || null;
         if (has('instagramUrl')) data.instagramUrl = igRaw || null;
