@@ -97,7 +97,7 @@ function parseRange(header: string | null): R2Range | undefined {
 
 /** Same precedence the middleware uses: cookie → cf-ipcountry → IN. */
 function resolveRegion(request: Request): 'IN' | 'INTL' {
-    const cookie = /(?:^|;\s*)sy_region=(IN|INTL)/.exec(request.headers.get('cookie') ?? '')?.[1];
+    const cookie = /(?:^|;\s*)sy_region=(INTL|IN)(?=\s*(?:;|$))/.exec(request.headers.get('cookie') ?? '')?.[1];
     if (cookie === 'IN' || cookie === 'INTL') return cookie;
     const country = (request.headers.get('cf-ipcountry') ?? '').trim().toUpperCase();
     if (!country || country === 'IN' || country === 'IND' || country === 'INDIA' || country === 'INR') return 'IN';

@@ -26,7 +26,7 @@ function CheckoutContent() {
     const planType = searchParams.get("plan") || "everyday";
     // ?region= wins; otherwise the sy_region cookie set by middleware (GeoIP) / the ₹-$ toggle.
     const cookieRegion = typeof document !== "undefined"
-        ? document.cookie.match(/(?:^|;\s*)sy_region=(IN|INTL)/)?.[1]
+        ? document.cookie.match(/(?:^|;\s*)sy_region=(INTL|IN)(?=\s*(?:;|$))/)?.[1]
         : null;
     const region = regionFor(searchParams.get("region") ?? cookieRegion);
     const codePlan = getPlan(planType);
