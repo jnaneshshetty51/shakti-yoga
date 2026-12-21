@@ -142,6 +142,8 @@ export async function activatePlan(
         currency?: string;
         /** skip re-issuing the session cookie — set when an admin activates a plan for another user */
         skipCookie?: boolean;
+        /** selected ClassBatch id from checkout — assigned as Subscription.currentBatchId */
+        batchId?: string | null;
     } = {},
 ) {
     const isTrial = plan.interval === 'trial';
@@ -209,6 +211,7 @@ export async function activatePlan(
         recurring: opts.recurring ?? false,
         familyOwnerId: opts.familyOwnerId ?? null,
         ...(opts.subscriptionId ? { billingProviderId: opts.subscriptionId } : {}),
+        ...(opts.batchId ? { currentBatchId: opts.batchId } : {}),
     };
 
     await prisma.subscription.upsert({

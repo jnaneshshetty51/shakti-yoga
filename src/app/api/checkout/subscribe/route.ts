@@ -11,6 +11,7 @@ import {
     isRazorpayConfigured,
 } from '@/lib/razorpay';
 import { findReusableCheckout } from '@/lib/checkoutPending';
+import { validateBatchForPlan } from '@/lib/batches';
 import { activatePlan, SubscriptionProviderConflictError } from '@/lib/subscription';
 import { previewCheckoutDiscount, consumeCheckoutDiscount, markReferralConverted } from '@/lib/referral';
 import { readJson, ValidationError, handleValidationError } from '@/lib/validation';
@@ -55,6 +56,18 @@ export async function POST(request: Request) {
         const body = await readJson(request);
         const rawKey = String(body.planKey ?? body.planType ?? '');
         const key = (KEYS as readonly string[]).includes(rawKey) ? rawKey : 'everyday';
+        const rawBatchId = typeof body.batchId === 'string' ? body.batchId.trim() : '';
+        let validatedBatchId: string | undefined;
+        if (rawBatchId) {
+            const batchCheck = await validateBatchForPlan(rawBatchId, key);
+            if (!batchCheck.ok) {
+                return NextResponse.json(
+                    { error: batchCheck.reason, batchInvalid: true },
+                    { status: batchCheck.status },
+                );
+            }
+            validatedBatchId = batchCheck.batch.id;
+        }
         const plan = await resolvedPlan(key);
         const region = regionFor(typeof body.region === 'string' ? body.region : payload.email);
         const price = priceFor(plan, region);
@@ -79,7 +92,10 @@ export async function POST(request: Request) {
             if (user.role === 'MEMBER_EVERYDAY' || user.role === 'MEMBER_THERAPY' || user.role === 'MEMBER_STARTER') {
                 return NextResponse.json({ error: 'You already have an active membership.' }, { status: 409 });
             }
-            const { mappedRole } = await activatePlan(user.id, plan, { region });
+            const { mappedRole } = await activatePlan(user.id, plan, {
+                region,
+                ...(validatedBatchId ? { batchId: validatedBatchId } : {}),
+            });
             recordEvent('TRIAL_START', { userId: user.id });
 
             // Sync CRM Lead to TRIAL stage and log activity
@@ -171,6 +187,7 @@ export async function POST(request: Request) {
                     userId: user.id,
                     planType: plan.dbPlanType,
                     planKey: key,
+                    ...(validatedBatchId ? { batchId: validatedBatchId } : {}),
                     amount: 0,
                     currency: price.currency,
                     status: 'PAID',
@@ -190,7 +207,12 @@ export async function POST(request: Request) {
                     reservationId,
                 })
                 : null;
-            const { mappedRole } = await activatePlan(user.id, plan, { region, amount: 0, currency: price.currency });
+            const { mappedRole } = await activatePlan(user.id, plan, {
+                region,
+                amount: 0,
+                currency: price.currency,
+                ...(validatedBatchId ? { batchId: validatedBatchId } : {}),
+            });
             void markReferralConverted(user.id, plan.dbPlanType).catch(() => {});
             return NextResponse.json({
                 free: true,
@@ -216,6 +238,7 @@ export async function POST(request: Request) {
             userId: user.id,
             planType: plan.dbPlanType,
             planKey: key,
+            batchId: validatedBatchId ?? null,
             amount: netAmount,
             currency: price.currency,
             status: 'CREATED' as const,
@@ -230,6 +253,12 @@ export async function POST(request: Request) {
         // price at renewal. Take the one-time order path instead (renewal is manual).
         if (totalDiscount > 0 || promo) {
             if (reusable?.kind === 'order') {
+                if (reusable.payment.batchId !== (validatedBatchId ?? null)) {
+                    await prisma.payment.update({
+                        where: { id: reusable.payment.id },
+                        data: { batchId: validatedBatchId ?? null },
+                    });
+                }
                 return NextResponse.json({
                     mode: 'order',
                     resumed: true,
@@ -252,7 +281,13 @@ export async function POST(request: Request) {
                     amountMajor: netAmount,
                     currency: price.currency,
                     receipt: `sub_${user.id.slice(0, 8)}_${Date.now()}`,
-                    notes: { userId: user.id, planKey: key, region, ...(promo ? { promoCode: promo.code } : {}) },
+                    notes: {
+                        userId: user.id,
+                        planKey: key,
+                        region,
+                        ...(validatedBatchId ? { batchId: validatedBatchId } : {}),
+                        ...(promo ? { promoCode: promo.code } : {}),
+                    },
                 });
             } catch (err) {
                 // The gateway never took the order, so the slot goes straight back.
@@ -281,6 +316,12 @@ export async function POST(request: Request) {
         // Prefer an auto-renewing subscription; fall back to a one-time order if
         // the Razorpay account has Subscriptions disabled.
         if (reusable?.kind === 'subscription') {
+            if (reusable.payment.batchId !== (validatedBatchId ?? null)) {
+                await prisma.payment.update({
+                    where: { id: reusable.payment.id },
+                    data: { batchId: validatedBatchId ?? null },
+                });
+            }
             return NextResponse.json({
                 mode: 'subscription',
                 resumed: true,
@@ -291,6 +332,12 @@ export async function POST(request: Request) {
             });
         }
         if (reusable?.kind === 'order') {
+            if (reusable.payment.batchId !== (validatedBatchId ?? null)) {
+                await prisma.payment.update({
+                    where: { id: reusable.payment.id },
+                    data: { batchId: validatedBatchId ?? null },
+                });
+            }
             return NextResponse.json({
                 mode: 'order',
                 resumed: true,
@@ -304,7 +351,15 @@ export async function POST(request: Request) {
         }
         try {
             const planId = await getOrCreatePlanId(plan, region);
-            const subscription = await createSubscription({ planId, notes: { userId: user.id, planKey: key, region } });
+            const subscription = await createSubscription({
+                planId,
+                notes: {
+                    userId: user.id,
+                    planKey: key,
+                    region,
+                    ...(validatedBatchId ? { batchId: validatedBatchId } : {}),
+                },
+            });
             await prisma.payment.create({ data: { ...paymentBase, providerSubscriptionId: subscription.id } });
             return NextResponse.json({
                 mode: 'subscription',
@@ -322,7 +377,12 @@ export async function POST(request: Request) {
                 amountMajor: price.amount,
                 currency: price.currency,
                 receipt: `sub_${user.id.slice(0, 8)}_${Date.now()}`,
-                notes: { userId: user.id, planKey: key, region },
+                notes: {
+                    userId: user.id,
+                    planKey: key,
+                    region,
+                    ...(validatedBatchId ? { batchId: validatedBatchId } : {}),
+                },
             });
             await prisma.payment.create({ data: { ...paymentBase, providerOrderId: order.id } });
             return NextResponse.json({

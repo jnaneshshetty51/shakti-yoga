@@ -4,8 +4,26 @@ import { SiRazorpay } from 'react-icons/si';
 import NewsletterSignup from './NewsletterSignup';
 import { getSocialLinks } from '@/lib/settings';
 
+function safeExternalUrl(value: string | null | undefined): string | null {
+    const trimmed = value?.trim();
+    if (!trimmed) return null;
+    try {
+        const parsed = new URL(trimmed);
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : null;
+    } catch {
+        return null;
+    }
+}
+
 export default async function Footer() {
     const social = await getSocialLinks();
+    const socialLinks = [
+        { href: safeExternalUrl(social.instagram), label: 'Instagram', icon: <FaInstagram /> },
+        { href: safeExternalUrl(social.youtube), label: 'YouTube', icon: <FaYoutube /> },
+        { href: safeExternalUrl(social.facebook), label: 'Facebook', icon: <FaFacebook /> },
+        { href: safeExternalUrl(social.whatsapp), label: 'WhatsApp', icon: <FaWhatsapp /> },
+    ].filter((item): item is { href: string; label: string; icon: React.ReactElement } => item.href !== null);
+
     return (
         <footer className="bg-primary text-white pt-12 sm:pt-16 pb-8 px-4 sm:px-8 md:px-16 mt-auto border-t border-white/10">
             <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-12 mb-12 sm:mb-16">
@@ -19,12 +37,22 @@ export default async function Footer() {
                     <p className="font-sans text-sm leading-relaxed opacity-90 text-white/80">
                         Yoga is not just a practice. It’s a way of life. Whether you seek stress relief, physical well-being, or a deeper connection to yourself, Shakti Yoga Kendra welcomes you to embark on this journey with us.
                     </p>
-                    <div className="flex gap-3">
-                        <a href={social.instagram || "#"} className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center hover:bg-white/20 transition-colors" aria-label="Instagram"><FaInstagram /></a>
-                        <a href={social.youtube || "#"} className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center hover:bg-white/20 transition-colors" aria-label="YouTube"><FaYoutube /></a>
-                        <a href={social.facebook || "#"} className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center hover:bg-white/20 transition-colors" aria-label="Facebook"><FaFacebook /></a>
-                        <a href={social.whatsapp || "#"} className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center hover:bg-white/20 transition-colors" aria-label="WhatsApp"><FaWhatsapp /></a>
-                    </div>
+                    {socialLinks.length > 0 && (
+                        <div className="flex gap-3">
+                            {socialLinks.map((item) => (
+                                <a
+                                    key={item.label}
+                                    href={item.href}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center hover:bg-white/20 transition-colors"
+                                    aria-label={item.label}
+                                >
+                                    {item.icon}
+                                </a>
+                            ))}
+                        </div>
+                    )}
                 </div>
 
                 {/* 2. Quick Navigation */}

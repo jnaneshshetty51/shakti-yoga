@@ -104,16 +104,18 @@ export async function POST(request: Request) {
         let userId = subscription?.userId ?? null;
         let planType: PlanType | null = subscription?.planType ?? null;
         let planKey: string | null = subscription?.planKey ?? null;
+        let pendingBatchId: string | null = null;
 
-        if (!subscription) {
-            const pending = await prisma.payment.findFirst({
-                where: { providerSubscriptionId: subEntity.id },
-                orderBy: { createdAt: 'desc' },
-            });
-            if (pending) {
-                userId = pending.userId;
-                planType = pending.planType;
-                planKey = pending.planKey;
+        const pendingSubPayment = await prisma.payment.findFirst({
+            where: { providerSubscriptionId: subEntity.id },
+            orderBy: { createdAt: 'desc' },
+        });
+        if (pendingSubPayment) {
+            pendingBatchId = pendingSubPayment.batchId;
+            if (!subscription) {
+                userId = pendingSubPayment.userId;
+                planType = pendingSubPayment.planType;
+                planKey = pendingSubPayment.planKey;
             }
         }
 
@@ -217,6 +219,7 @@ export async function POST(request: Request) {
                         subscriptionId: subEntity.id,
                         renewalDate,
                         region,
+                        ...(pendingBatchId ? { batchId: pendingBatchId } : {}),
                         ...(payEntity ? { amount: payEntity.amount / 100, currency: payEntity.currency } : {}),
                     });
                 } catch (err) {

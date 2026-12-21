@@ -6,6 +6,13 @@ import Script from "next/script";
 import { useAuth } from "@/context/AuthContext";
 import { getPlan, formatPrice, priceFor, regionFor } from "@/lib/pricing";
 import { stashReturnIntent } from "@/lib/nav";
+import {
+    inferTimeZoneFromIana,
+    isTimeZoneKey,
+    type EverydayBatch,
+    type TimeZoneKey,
+} from "@/lib/batch-schedule";
+import BatchSelectionCard from "@/components/checkout/BatchSelectionCard";
 import Link from "next/link";
 
 type PendingPayment = {
@@ -24,6 +31,8 @@ function CheckoutContent() {
     const router = useRouter();
     const { user, isLoading, refreshUser } = useAuth();
     const planType = searchParams.get("plan") || "everyday";
+    const batchParam = searchParams.get("batch")?.trim() || "";
+    const tzParam = searchParams.get("tz");
     // ?region= wins; otherwise the sy_region cookie set by middleware (GeoIP) / the ₹-$ toggle.
     const cookieRegion = typeof document !== "undefined"
         ? document.cookie.match(/(?:^|;\s*)sy_region=(INTL|IN)(?=\s*(?:;|$))/)?.[1]
@@ -31,6 +40,23 @@ function CheckoutContent() {
     const region = regionFor(searchParams.get("region") ?? cookieRegion);
     const codePlan = getPlan(planType);
     const isFree = codePlan.interval === "trial";
+
+    const [selectedTz, setSelectedTz] = useState<TimeZoneKey>(
+        isTimeZoneKey(tzParam) ? tzParam : "IST",
+    );
+    const [batchState, setBatchState] = useState<{
+        loading: boolean;
+        supportsBatchSelection: boolean;
+        selectedBatch: EverydayBatch | null;
+        batchError: string | null;
+        batches: EverydayBatch[];
+    }>({
+        loading: Boolean(batchParam),
+        supportsBatchSelection: false,
+        selectedBatch: null,
+        batchError: null,
+        batches: [],
+    });
 
     const [isProcessing, setIsProcessing] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -88,13 +114,74 @@ function CheckoutContent() {
         };
     }, [region, planType]);
 
+    // Keep batch/timezone aligned with URL params (or infer local timezone when absent).
+    useEffect(() => {
+        if (isTimeZoneKey(tzParam)) {
+            setSelectedTz(tzParam);
+            return;
+        }
+        try {
+            const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            setSelectedTz(inferTimeZoneFromIana(browserTz));
+        } catch {}
+    }, [tzParam]);
+
+    useEffect(() => {
+        let cancelled = false;
+        setBatchState((prev) => ({ ...prev, loading: true }));
+        const qs = new URLSearchParams({ plan: planType });
+        if (batchParam) qs.set("batch", batchParam);
+        fetch(`/api/batches?${qs.toString()}`)
+            .then((r) => r.json())
+            .then((d) => {
+                if (cancelled) return;
+                setBatchState({
+                    loading: false,
+                    supportsBatchSelection: Boolean(d?.supportsBatchSelection),
+                    selectedBatch: d?.selectedBatch ?? null,
+                    batchError: d?.batchError ?? null,
+                    batches: Array.isArray(d?.batches) ? d.batches : [],
+                });
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setBatchState((prev) => ({ ...prev, loading: false }));
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [planType, batchParam]);
+
+    const buildCheckoutPath = (overrides?: { region?: "IN" | "INTL"; batch?: string; tz?: TimeZoneKey }) => {
+        const params = new URLSearchParams(searchParams.toString());
+        params.set("plan", planType);
+        params.set("region", overrides?.region ?? region);
+        const nextBatch = overrides?.batch !== undefined ? overrides.batch : batchParam;
+        if (nextBatch) params.set("batch", nextBatch);
+        else params.delete("batch");
+        const nextTz = overrides?.tz ?? (isTimeZoneKey(tzParam) ? tzParam : selectedTz);
+        if (nextBatch || isTimeZoneKey(tzParam) || overrides?.tz) params.set("tz", nextTz);
+        return `/checkout?${params.toString()}`;
+    };
+
+    const handleBatchSelect = (nextBatchId: string) => {
+        router.replace(buildCheckoutPath({ batch: nextBatchId }));
+    };
+
+    const handleTzChange = (nextTz: TimeZoneKey) => {
+        setSelectedTz(nextTz);
+        router.replace(buildCheckoutPath({ tz: nextTz }));
+    };
+
     // A signed-out visitor who came to pay and then signs in from the nav bar
-    // (no ?from=) should still land back on this plan, not the dashboard.
+    // (no ?from=) should still land back on this plan and selected batch, not the dashboard.
     useEffect(() => {
         if (!isLoading && !user) {
-            stashReturnIntent(`/checkout?plan=${encodeURIComponent(planType)}&region=${region}`);
+            stashReturnIntent(buildCheckoutPath());
         }
-    }, [isLoading, user, planType, region]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isLoading, user, planType, region, batchParam, selectedTz]);
 
     // Ask the server (never the browser) whether a payment for this account already
     // went through. Covers the tab-closed-mid-payment case: a captured charge is
@@ -124,16 +211,29 @@ function CheckoutContent() {
     }, [user?.id, planType]);
 
     if (!isLoading && !user) {
+        const returnPath = buildCheckoutPath();
         return (
             <main className="min-h-screen flex items-center justify-center bg-accent/30 py-20 px-4">
                 <div className="max-w-md w-full bg-white p-8 rounded-lg shadow-xl text-center">
-                    <h1 className="font-serif text-3xl text-primary mb-4">Create Account</h1>
-                    <p className="text-text/70 mb-8">Please log in or sign up to complete your subscription.</p>
+                    <h1 className="font-serif text-3xl text-primary mb-2">Create Account</h1>
+                    <p className="text-text/70 mb-6">
+                        Please log in or sign up to complete your {codePlan.name} subscription.
+                    </p>
+                    <BatchSelectionCard
+                        selectedBatch={batchState.selectedBatch}
+                        batches={batchState.batches}
+                        batchError={batchState.batchError}
+                        supportsBatchSelection={batchState.supportsBatchSelection}
+                        loading={batchState.loading}
+                        selectedTz={selectedTz}
+                        onTimeZoneChange={handleTzChange}
+                        onSelectBatch={handleBatchSelect}
+                    />
                     <div className="space-y-4">
-                        <Link href={`/signup?from=${encodeURIComponent(`/checkout?plan=${planType}`)}`} className="block w-full py-3 bg-secondary text-white font-bold uppercase tracking-widest rounded hover:bg-primary transition-colors">
+                        <Link href={`/signup?from=${encodeURIComponent(returnPath)}`} className="block w-full py-3 bg-secondary text-white font-bold uppercase tracking-widest rounded hover:bg-primary transition-colors">
                             Create Account
                         </Link>
-                        <Link href={`/login?from=${encodeURIComponent(`/checkout?plan=${planType}`)}`} className="block w-full py-3 border border-primary text-primary font-bold uppercase tracking-widest rounded hover:bg-primary/5 transition-colors">
+                        <Link href={`/login?from=${encodeURIComponent(returnPath)}`} className="block w-full py-3 border border-primary text-primary font-bold uppercase tracking-widest rounded hover:bg-primary/5 transition-colors">
                             Log In
                         </Link>
                     </div>
@@ -222,6 +322,10 @@ function CheckoutContent() {
     // gets the same order/subscription, not a fresh one.
     const startPayment = async () => {
         setError(null);
+        if (batchState.batchError) {
+            setError(batchState.batchError);
+            return;
+        }
         setIsProcessing(true);
 
         try {
@@ -231,6 +335,7 @@ function CheckoutContent() {
                 body: JSON.stringify({
                     planKey: planType,
                     region,
+                    ...(batchState.selectedBatch ? { batchId: batchState.selectedBatch.id } : batchParam ? { batchId: batchParam } : {}),
                     // Only the code. The discount it produces is computed server-side
                     // at order time; nothing here tells the server what to charge.
                     ...(promo ? { promoCode: promo.code } : {}),
@@ -244,6 +349,13 @@ function CheckoutContent() {
                 return;
             }
             if (!res.ok) {
+                if (data.batchInvalid) {
+                    setBatchState((prev) => ({
+                        ...prev,
+                        selectedBatch: null,
+                        batchError: data.error || "Selected batch is no longer available.",
+                    }));
+                }
                 throw new Error(data.error || "Checkout failed");
             }
 
@@ -380,6 +492,17 @@ function CheckoutContent() {
                             </li>
                         ))}
                     </ul>
+
+                    <BatchSelectionCard
+                        selectedBatch={batchState.selectedBatch}
+                        batches={batchState.batches}
+                        batchError={batchState.batchError}
+                        supportsBatchSelection={batchState.supportsBatchSelection}
+                        loading={batchState.loading}
+                        selectedTz={selectedTz}
+                        onTimeZoneChange={handleTzChange}
+                        onSelectBatch={handleBatchSelect}
+                    />
 
                     {!isFree && (
                         <div className="mb-6 pt-4 border-t border-gray-100">
@@ -551,7 +674,7 @@ function CheckoutContent() {
 
                         <button
                             type="submit"
-                            disabled={isProcessing}
+                            disabled={isProcessing || Boolean(batchState.batchError)}
                             className="w-full py-4 bg-primary text-white font-bold uppercase tracking-widest rounded hover:bg-secondary transition-colors disabled:opacity-70 flex justify-center items-center gap-2"
                         >
                             {isProcessing

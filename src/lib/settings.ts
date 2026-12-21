@@ -6,7 +6,7 @@ const DEFAULTS = {
     referral_referrer_reward: '500', // ₹ credited to the referrer on a qualifying payment
     referral_referee_discount: '250', // ₹ off the referee's first qualifying payment
     referral_validity_days: '90', // referral lapses (no reward) if unconverted after this many days
-    social_instagram_url: '',
+    social_instagram_url: 'https://www.instagram.com/shaktiyogaofficial/',
     social_youtube_url: '',
     social_facebook_url: '',
     social_whatsapp_url: 'https://wa.me/917760222478', // matches the site's previous hardcoded link

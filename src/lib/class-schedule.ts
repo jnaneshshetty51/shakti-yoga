@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { istParts, istToUtc, parseTimeSlot } from '@/lib/batch-schedule';
 import type { ClassBatch, ClassInstance } from '@/generated/prisma/client';
 
 /**
@@ -9,80 +10,9 @@ import type { ClassBatch, ClassInstance } from '@/generated/prisma/client';
  * always stores the class *start* as a UTC instant.
  */
 
-const IST_OFFSET_MIN = 5 * 60 + 30; // +05:30
+export { istParts, istToUtc, parseTimeSlot };
+
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
-
-/**
- * Parse a "06:30 AM" / "6:00 PM" / "18:30" / "6 PM" time-slot string into { hour, minute } (24h in IST).
- * Robust to:
- * - Time ranges: "06:00 AM - 07:00 AM" (extracts start time)
- * - 24-hour military time: "18:30", "06:00"
- * - Compact times without minutes: "6 PM", "6am"
- * - Trailing timezone labels (e.g. "06:00 AM IST")
- */
-export function parseTimeSlot(slot: string): { hour: number; minute: number } {
-    if (!slot || typeof slot !== 'string') {
-        throw new Error('Time slot must be a non-empty string');
-    }
-    // If range like "06:00 AM - 07:00 AM" or "6:30 - 7:30 PM", take the start part
-    const parts = slot.trim().split(/[-–—]/);
-    let trimmed = parts[0].trim();
-    const endPart = parts[1]?.trim() || '';
-
-    // If start part lacks AM/PM but end part has AM/PM, inherit it
-    if (!/(AM|PM)/i.test(trimmed) && /(AM|PM)/i.test(endPart)) {
-        const ampmMatch = endPart.match(/(AM|PM)/i);
-        if (ampmMatch) {
-            trimmed = `${trimmed} ${ampmMatch[1]}`;
-        }
-    }
-
-    // 1. Try HH:MM [AM/PM]
-    const m1 = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?(?:\s+[A-Za-z]{2,4})?$/i);
-    if (m1) {
-        let hour = parseInt(m1[1], 10);
-        const minute = parseInt(m1[2], 10);
-        const ampm = m1[3]?.toUpperCase();
-
-        if (ampm === 'PM' && hour !== 12) hour += 12;
-        if (ampm === 'AM' && hour === 12) hour = 0;
-
-        if (hour >= 0 && hour < 24 && minute >= 0 && minute < 60) {
-            return { hour, minute };
-        }
-    }
-
-    // 2. Try H [AM/PM] (e.g. "6 PM", "6am")
-    const m2 = trimmed.match(/^(\d{1,2})\s*(AM|PM)(?:\s+[A-Za-z]{2,4})?$/i);
-    if (m2) {
-        let hour = parseInt(m2[1], 10);
-        const ampm = m2[2].toUpperCase();
-        if (ampm === 'PM' && hour !== 12) hour += 12;
-        if (ampm === 'AM' && hour === 12) hour = 0;
-
-        if (hour >= 0 && hour < 24) {
-            return { hour, minute: 0 };
-        }
-    }
-
-    throw new Error(`Unrecognised time slot: "${slot}"`);
-}
-
-/** The UTC instant for a given IST wall-clock date + time. */
-export function istToUtc(year: number, month1: number, day: number, hour: number, minute: number): Date {
-    return new Date(Date.UTC(year, month1 - 1, day, hour, minute) - IST_OFFSET_MIN * 60_000);
-}
-
-/** IST calendar parts (year, month 1-indexed, day, weekday short name) for a UTC instant. */
-export function istParts(instant: Date) {
-    const shifted = new Date(instant.getTime() + IST_OFFSET_MIN * 60_000);
-    return {
-        year: shifted.getUTCFullYear(),
-        month1: shifted.getUTCMonth() + 1,
-        day: shifted.getUTCDate(),
-        weekday: DAY_NAMES[shifted.getUTCDay()],
-    };
-}
 
 /** Resolve the Google Meet URL for an instance: per-instance override, else batch default. */
 export function resolveMeetingLink(

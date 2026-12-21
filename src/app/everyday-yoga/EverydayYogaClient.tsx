@@ -4,25 +4,14 @@ import { useState } from "react";
 import PageHeader from "@/components/PageHeader";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
+import {
+    TIMEZONE_LABELS,
+    checkoutHrefForBatch,
+    type EverydayBatch,
+    type TimeZoneKey,
+} from "@/lib/batch-schedule";
 
-export type TimeZoneKey = "IST" | "EST" | "PST" | "GMT" | "AEST";
-
-export interface EverydayBatch {
-    id: string;
-    name: string;
-    planType: string;
-    durationMin: number;
-    teacherName: string | null;
-    schedule: Record<TimeZoneKey, { time: string; daysLabel: string }>;
-}
-
-const TIMEZONE_LABELS: Record<TimeZoneKey, { name: string; region: string }> = {
-    IST: { name: "India (IST)", region: "India Standard Time (UTC+5:30)" },
-    EST: { name: "US East (EST/EDT)", region: "New York, Toronto, Atlanta" },
-    PST: { name: "US West (PST/PDT)", region: "California, Vancouver, Seattle" },
-    GMT: { name: "UK & Europe (GMT/BST)", region: "London, Dublin, Western Europe" },
-    AEST: { name: "Australia (AEST/AEDT)", region: "Sydney, Melbourne, Brisbane" },
-};
+export type { EverydayBatch, TimeZoneKey };
 
 const PLAN_BADGE: Record<string, { label: string; className: string }> = {
     EVERYDAY_YOGA: { label: "Everyday Yoga", className: "bg-emerald-100 text-emerald-800" },
@@ -179,7 +168,7 @@ export default function EverydayYogaClient({
                                                 </Link>
                                             ) : (
                                                 <Link
-                                                    href="/checkout?plan=everyday"
+                                                    href={checkoutHrefForBatch(slot.id, slot.planType, selectedTz)}
                                                     className="inline-block px-4 py-2 bg-secondary text-white text-xs font-bold uppercase tracking-wider rounded-lg hover:bg-primary transition-colors text-center"
                                                 >
                                                     Join This Batch →

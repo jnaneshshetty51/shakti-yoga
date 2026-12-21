@@ -446,6 +446,7 @@ model Payment {
   user                   User          @relation(fields: [userId], references: [id])
   planType               PlanType
   planKey                String? // exact ladder rung (lib/pricing) — distinguishes monthly vs annual
+  batchId                String? // selected ClassBatch to assign on activation
   amount                 Float // major currency units (e.g. rupees)
   currency               String        @default("INR")
   status                 PaymentStatus @default(CREATED)

@@ -22,7 +22,10 @@ async function recentConfirmation(userId: string) {
             where: { userId, status: "PAID", createdAt: { gt: since } },
             orderBy: { createdAt: "desc" },
         }),
-        prisma.subscription.findUnique({ where: { userId } }),
+        prisma.subscription.findUnique({
+            where: { userId },
+            include: { currentBatch: { include: { teacher: { select: { name: true } } } } },
+        }),
     ]);
     return { payment, subscription };
 }
@@ -75,6 +78,15 @@ export default async function WelcomePage() {
                                 </dt>
                                 <dd className="mt-1 font-semibold text-gray-800">{renewal ?? "One-time payment"}</dd>
                             </div>
+                            {subscription?.currentBatch && (
+                                <div className="bg-white p-4 sm:col-span-2">
+                                    <dt className="text-xs uppercase tracking-widest text-gray-400">Assigned batch</dt>
+                                    <dd className="mt-1 font-semibold text-gray-800">
+                                        {subscription.currentBatch.name} · {subscription.currentBatch.timeSlot} IST
+                                        {subscription.currentBatch.teacher?.name ? ` · Guided by ${subscription.currentBatch.teacher.name}` : ""}
+                                    </dd>
+                                </div>
+                            )}
                         </dl>
                         <div className="mb-10 flex flex-col gap-3 sm:flex-row sm:justify-center">
                             <Link href={`/dashboard/billing/invoice/${payment.id}`} className="px-6 py-3 border-2 border-primary text-primary font-bold uppercase tracking-widest text-xs rounded hover:bg-primary hover:text-white transition-colors">

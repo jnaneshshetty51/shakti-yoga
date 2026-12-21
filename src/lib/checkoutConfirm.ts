@@ -99,6 +99,7 @@ export async function confirmAndActivate(params: {
         activation = await activatePlan(userId, plan, {
             recurring, subscriptionId, region, skipCookie,
             amount: paymentRecord.amount, currency: paymentRecord.currency,
+            batchId: paymentRecord.batchId ?? undefined,
         });
     } catch (err) {
         if (err instanceof SubscriptionProviderConflictError) {
