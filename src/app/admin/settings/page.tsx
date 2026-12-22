@@ -22,13 +22,15 @@ interface Settings {
     social_youtube_url: string;
     social_facebook_url: string;
     social_whatsapp_url: string;
+    social_whatsapp_channel_url: string;
 }
 
 const SOCIAL_META: { key: keyof Settings; label: string; placeholder: string }[] = [
     { key: "social_instagram_url", label: "Instagram", placeholder: "https://instagram.com/shaktiyogakendra" },
     { key: "social_youtube_url", label: "YouTube", placeholder: "https://youtube.com/@shaktiyogakendra" },
     { key: "social_facebook_url", label: "Facebook", placeholder: "https://facebook.com/shaktiyogakendra" },
-    { key: "social_whatsapp_url", label: "WhatsApp", placeholder: "https://wa.me/91XXXXXXXXXX" },
+    { key: "social_whatsapp_url", label: "WhatsApp Chat (Classes & Fees)", placeholder: "https://wa.me/91XXXXXXXXXX" },
+    { key: "social_whatsapp_channel_url", label: "Arogyamayam WhatsApp Channel", placeholder: "https://whatsapp.com/channel/..." },
 ];
 
 const FLAG_META: { key: keyof Settings; label: string; hint: string; type: "bool" | "num" }[] = [
@@ -88,7 +90,7 @@ function SettingsInner({ embedded = false }: { embedded?: boolean } = {}) {
         flag_iapEnabled: "true", flag_annualDefault: "true", flag_showStarter: "true",
         flag_showFamily: "true", flag_trialPaywallDay: "6",
         social_instagram_url: "", social_youtube_url: "", social_facebook_url: "",
-        social_whatsapp_url: "https://wa.me/917760222478",
+        social_whatsapp_url: "https://wa.me/917760222478", social_whatsapp_channel_url: "",
     });
     const [integrations, setIntegrations] = useState<Integrations>({ razorpay: false, minio: false });
     const [loading, setLoading] = useState(true);
@@ -277,7 +279,7 @@ function SettingsInner({ embedded = false }: { embedded?: boolean } = {}) {
                         <div className="pt-5 border-t border-gray-100 space-y-3">
                             <h3 className="font-bold text-gray-800">Integrations</h3>
                             {integrationRow("Razorpay Payments", integrations.razorpay, "set RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET")}
-                            {integrationRow("MinIO Storage", integrations.minio, "set MINIO_ENDPOINT / MINIO_ACCESS_KEY")}
+                            {integrationRow("R2 Storage", integrations.minio, "add the MEDIA R2 binding in wrangler.jsonc")}
                         </div>
 
                         <button

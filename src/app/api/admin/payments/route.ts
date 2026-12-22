@@ -3,11 +3,11 @@ import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-auth';
 import { auditAs } from '@/lib/audit';
 import { issueInvoiceForPayment } from '@/lib/invoice';
-import { activatePlan } from '@/lib/subscription';
+import { activatePlan, SubscriptionProviderConflictError } from '@/lib/subscription';
 import { getPlan, isPlanKey } from '@/lib/pricing';
 import { markLeadConverted } from '@/lib/leads';
 import { markReferralConverted } from '@/lib/referral';
-import { PaymentStatus, PlanType, Prisma } from '@prisma/client';
+import { PaymentStatus, PlanType, Prisma } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,8 +48,8 @@ export async function GET(request: Request) {
                 ? {
                       user: {
                           OR: [
-                              { name: { contains: q, mode: 'insensitive' } },
-                              { email: { contains: q, mode: 'insensitive' } },
+                              { name: { contains: q } },
+                              { email: { contains: q } },
                           ],
                       },
                   }
@@ -141,27 +141,42 @@ export async function POST(request: Request) {
             },
         });
 
+        let activated = false;
+        let warning: string | null = null;
         if (renew && plan) {
-            await activatePlan(userId, plan, {
-                provider: 'manual',
-                recurring: false,
-                skipCookie: true,
-                amount,
-                currency,
-            });
-            void markLeadConverted(userId, planType).catch(() => {});
-            void markReferralConverted(userId, planType).catch(() => {});
+            try {
+                await activatePlan(userId, plan, {
+                    provider: 'manual',
+                    recurring: false,
+                    skipCookie: true,
+                    amount,
+                    currency,
+                });
+                activated = true;
+                void markLeadConverted(userId, planType).catch(() => {});
+                void markReferralConverted(userId, planType).catch(() => {});
+            } catch (error) {
+                console.error('Manual payment stored; plan activation failed:', error);
+                warning = error instanceof SubscriptionProviderConflictError
+                    ? 'Payment recorded, but an existing billing provider is blocking activation. Check Subscriptions. Do not record the payment again.'
+                    : 'Payment recorded, but plan activation could not be verified. Check Subscriptions. Do not record the payment again.';
+            }
         }
 
-        await auditAs({ id: admin.id, email: admin.email }, request)({
-            action: 'payment.manual.create',
-            entity: 'Payment',
-            entityId: payment.id,
-            after: { userId, amount, currency, planType, planKey, method, renewed: renew, note },
-        });
+        try {
+            await auditAs({ id: admin.id, email: admin.email }, request)({
+                action: 'payment.manual.create',
+                entity: 'Payment',
+                entityId: payment.id,
+                after: { userId, amount, currency, planType, planKey, method, renewed: activated, note },
+            });
+        } catch (error) {
+            console.error('Manual payment stored; audit write failed:', error);
+            warning ??= 'Payment recorded, but the audit log could not be updated. Do not record the payment again.';
+        }
         void issueInvoiceForPayment(payment.id).catch(() => {});
 
-        return NextResponse.json({ id: payment.id });
+        return NextResponse.json({ id: payment.id, activated, warning });
     } catch (error) {
         console.error('Admin payments POST error:', error);
         return NextResponse.json({ error: 'Could not record the payment.' }, { status: 500 });

@@ -1,5 +1,6 @@
-import { prisma } from '@/lib/prisma';
-import { Role } from '@prisma/client';
+import { getDb, prisma } from '@/lib/prisma';
+import { usesAssignedBillingAt } from '@/lib/assigned-batch-credits';
+import { Role } from '@/generated/prisma/client';
 import { PLANS } from '@/lib/pricing';
 import { getSessionBalance, type SessionBalance } from '@/lib/sessionCredits';
 import { hasLiveAccess, LIVE_ACCESS_STATUSES } from '@/lib/subscription';
@@ -102,24 +103,20 @@ export async function canJoinGroupClass(userId: string, excludeInstanceId?: stri
     // Uncapped plans (annual, trial) return null here and fall through.
     const sessionBalance = await getSessionBalance(userId);
     if (sessionBalance) {
-        // getSessionBalance only counts teacher-confirmed attendance — a
-        // self-joined-but-not-yet-confirmed class doesn't debit the ledger
-        // until the teacher marks it Present. Without also counting those
-        // pending check-ins here, a member could join classes faster than a
-        // teacher confirms them and end the cycle over the cap. This only
-        // tightens the join gate; the real deduction still happens on
-        // confirmation, so nothing here writes to the credit ledger.
-        // Exclude the instance being (re-)joined right now — a member
-        // re-opening a class they already checked into shouldn't be penalized
-        // twice for the same one.
-        const pendingCheckIns = sub?.currentCycleStart
-            ? await prisma.classAttendance.count({
-                  where: {
-                      userId, status: 'CHECKED_IN', joinedAt: { gte: sub.currentCycleStart },
-                      ...(excludeInstanceId ? { classInstanceId: { not: excludeInstanceId } } : {}),
-                  },
-              })
-            : 0;
+        // Only attendance-based check-ins reserve a credit here. Assigned
+        // sessions settle separately, regardless of whether students check in.
+        const pending = sub?.currentCycleStart
+            ? await getDb().prepare(`
+                SELECT COUNT(*) AS count FROM ClassAttendance a
+                JOIN ClassInstance c ON c.id = a.classInstanceId
+                WHERE a.userId = ?1 AND a.status = 'CHECKED_IN'
+                  AND julianday(a.joinedAt) >= julianday(?2)
+                  AND (?3 IS NULL OR a.classInstanceId <> ?3)
+                  AND NOT ${usesAssignedBillingAt('a.userId', 'c.date')}
+            `).bind(userId, sub.currentCycleStart.toISOString(), excludeInstanceId ?? null)
+                .first<{ count: number }>()
+            : null;
+        const pendingCheckIns = pending?.count ?? 0;
         const effectiveRemaining = sessionBalance.remaining - pendingCheckIns;
         if (effectiveRemaining <= 0) {
             if (user.role === Role.TRIAL) {

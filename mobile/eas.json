@@ -8,6 +8,7 @@
       "developmentClient": true,
       "distribution": "internal",
       "environment": "development",
+      "env": { "EXPO_PUBLIC_API_URL": "https://shaktiyoga.in", "SENTRY_DISABLE_AUTO_UPLOAD": "true" },
       "ios": { "simulator": true }
     },
     "preview": {

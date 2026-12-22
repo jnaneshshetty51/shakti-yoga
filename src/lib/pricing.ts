@@ -1,4 +1,4 @@
-import type { PlanType, Role, SubscriptionStatus } from '@prisma/client';
+import type { PlanType, Role, SubscriptionStatus } from '@/generated/prisma/client';
 
 /**
  * Single source of truth for the plan ladder: prices (INR + USD), billing
@@ -30,7 +30,7 @@ export interface PlanConfig {
     credits: number;
     /**
      * Group-class sessions granted per billing cycle, consumed on
-     * teacher-confirmed attendance (see lib/sessionCredits). `null` = uncapped —
+     * assigned classes or confirmed attendance when unassigned (see lib/sessionCredits). `null` = uncapped —
      * no ledger, no "N/20 remaining" (annual plans, Starter, Therapy).
      */
     sessionsPerCycle: number | null;
@@ -116,7 +116,7 @@ export const PLANS = {
         sessionsPerCycle: null, // annual = uncapped live classes (per product decision 2026-09-10)
         weeklyClassLimit: null,
         extraSeats: 0,
-        features: ['Unlimited live classes', 'Two months free', 'Locked-in price for a year'],
+        features: ['Unlimited live classes', 'All content & practices', 'Locked-in price for a year'],
         rcProductId: 'sy_everyday_annual',
         recommended: true,
     },
@@ -171,7 +171,7 @@ export const PLANS = {
         sessionsPerCycle: 20, // per member seat
         weeklyClassLimit: null,
         extraSeats: 1,
-        features: ['Two members', '20 live classes / cycle each', 'All content & community'],
+        features: ['Two members', '20 live classes / cycle per person', 'All content & community'],
         rcProductId: 'sy_family_monthly',
     },
     family_annual: {

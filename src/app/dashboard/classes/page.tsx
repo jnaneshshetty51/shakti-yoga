@@ -5,27 +5,12 @@ import Link from "next/link";
 import { useToast } from "@/components/admin/Toast";
 import { PageHeader, PageLoading, ErrorState, Card, Badge } from "@/components/ui";
 import type { ClassView, ClassesResponse, ClassAccessInfo } from "@/types/class";
-
-function fmtTime(iso: string) {
-    return new Date(iso).toLocaleTimeString("en-IN", {
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-        timeZone: "Asia/Kolkata",
-    });
-}
-
-function fmtDay(iso: string) {
-    return new Date(iso).toLocaleDateString("en-IN", {
-        weekday: "long",
-        day: "numeric",
-        month: "short",
-        timeZone: "Asia/Kolkata",
-    });
-}
+import { formatDashboardClassTime, isDashboardClassOpen, splitDashboardClasses } from "@/lib/class-dashboard";
+import { useClassDashboardClock } from "@/lib/use-class-dashboard-clock";
 
 export default function ClassesPage() {
     const { showToast } = useToast();
+    const { now, timeZone } = useClassDashboardClock();
     const [data, setData] = useState<ClassesResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -64,12 +49,14 @@ export default function ClassesPage() {
         }
     };
 
-    if (loading) return <PageLoading title="My Classes" />;
+    if (loading || !now) return <PageLoading title="My Classes" />;
     if (loadError && !data) return <ErrorState message={loadError} onRetry={load} />;
+
+    const { today, upcoming } = data ? splitDashboardClasses(data, now, timeZone) : { today: [], upcoming: [] };
 
     return (
         <div>
-            <PageHeader title="My Classes" subtitle="Your live group-class schedule, in IST." />
+            <PageHeader title="My Classes" subtitle="Your live group-class schedule, in your device’s time zone." />
 
             {!data ? null : !data.access.ok ? (
                 <AccessNotice access={data.access} />
@@ -108,50 +95,54 @@ export default function ClassesPage() {
                     )}
 
                     <section className="mb-8">
-                        <h2 className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-3">Today</h2>
-                        {data.today.length === 0 ? (
+                        <h2 className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-3">Today or open now</h2>
+                        {today.length === 0 ? (
                             <Card padded className="text-sm text-gray-500">No class scheduled for today.</Card>
                         ) : (
                             <div className="space-y-3">
-                                {data.today.map((cls) => (
-                                    <Card key={cls.id} padded className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                        <div>
-                                            <div className="flex items-center gap-2 flex-wrap">
-                                                <span className="font-bold text-gray-800">{cls.batchName}</span>
-                                                {cls.joinable && <Badge tone="green">Open now</Badge>}
-                                                {cls.isSubstitute && <Badge tone="amber">Substitute: {cls.teacher}</Badge>}
-                                                {cls.attended && <Badge tone="blue">Checked in</Badge>}
+                                {today.map((cls) => {
+                                    const joinable = isDashboardClassOpen(cls, now);
+                                    return (
+                                        <Card key={cls.id} padded className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                            <div>
+                                                <div className="flex items-center gap-2 flex-wrap">
+                                                    <span className="font-bold text-gray-800">{cls.batchName}</span>
+                                                    {joinable && <Badge tone="green">Open now</Badge>}
+                                                    {cls.isSubstitute && <Badge tone="amber">Substitute: {cls.teacher}</Badge>}
+                                                    {cls.attended && <Badge tone="blue">Checked in</Badge>}
+                                                </div>
+                                                <div className="text-sm text-gray-500 mt-0.5">
+                                                    {formatDashboardClassTime(cls.startsAt, timeZone)} · {cls.teacher}
+                                                    {timeZone !== "Asia/Kolkata" && <div>{formatDashboardClassTime(cls.startsAt, "Asia/Kolkata")}</div>}
+                                                </div>
                                             </div>
-                                            <div className="text-sm text-gray-500 mt-0.5">
-                                                {fmtTime(cls.startsAt)} – {fmtTime(cls.endsAt)} IST · {cls.teacher}
-                                            </div>
-                                        </div>
-                                        <button
-                                            onClick={() => join(cls)}
-                                            disabled={!cls.joinable || joiningId === cls.id}
-                                            className={`px-5 py-2.5 rounded-full text-sm font-semibold transition-colors whitespace-nowrap ${
-                                                cls.joinable ? "bg-primary text-white hover:bg-primary/90" : "bg-gray-100 text-gray-400 cursor-not-allowed"
-                                            }`}
-                                        >
-                                            {joiningId === cls.id ? "Opening…" : cls.attended ? "Re-join Class" : cls.joinable ? "Join Google Meet" : "Opens near start time"}
-                                        </button>
-                                    </Card>
-                                ))}
+                                            <button
+                                                onClick={() => join(cls)}
+                                                disabled={!joinable || joiningId === cls.id}
+                                                className={`px-5 py-2.5 rounded-full text-sm font-semibold transition-colors whitespace-nowrap ${
+                                                    joinable ? "bg-primary text-white hover:bg-primary/90" : "bg-gray-100 text-gray-400 cursor-not-allowed"
+                                                }`}
+                                            >
+                                                {joiningId === cls.id ? "Opening…" : joinable ? (cls.attended ? "Re-join Class" : "Join Google Meet") : now < Date.parse(cls.joinOpensAt) ? "Opens near start time" : "Not open"}
+                                            </button>
+                                        </Card>
+                                    );
+                                })}
                             </div>
                         )}
                     </section>
 
                     <section>
                         <h2 className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-3">Upcoming</h2>
-                        {data.upcoming.length === 0 ? (
+                        {upcoming.length === 0 ? (
                             <Card padded className="text-sm text-gray-500">Nothing scheduled in the next week yet.</Card>
                         ) : (
                             <Card className="divide-y divide-gray-50">
-                                {data.upcoming.map((cls) => (
+                                {upcoming.map((cls) => (
                                     <div key={cls.id} className="px-5 py-3.5 flex justify-between items-center gap-4">
                                         <div className="text-sm">
-                                            <span className="font-semibold text-gray-700">{fmtDay(cls.startsAt)}</span>
-                                            <span className="text-gray-400"> · {fmtTime(cls.startsAt)} IST</span>
+                                            <span className="font-semibold text-gray-700">{formatDashboardClassTime(cls.startsAt, timeZone)}</span>
+                                            {timeZone !== "Asia/Kolkata" && <div className="text-gray-500">{formatDashboardClassTime(cls.startsAt, "Asia/Kolkata")}</div>}
                                         </div>
                                         <div className="text-sm text-gray-500">{cls.batchName}</div>
                                     </div>
@@ -189,7 +180,7 @@ function AccessNotice({ access }: { access: Extract<ClassAccessInfo, { ok: false
             </h2>
             <p className="text-gray-500 mb-6 max-w-md mx-auto">{access.reason}</p>
             <Link
-                href={access.paywall ? "/programs" : "/dashboard/therapy/book"}
+                href={access.paywall ? "/programs" : "/dashboard/therapy/schedule"}
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-secondary text-white text-sm font-semibold hover:bg-primary transition-colors"
             >
                 {access.paywall ? "View plans" : "Book a session"}

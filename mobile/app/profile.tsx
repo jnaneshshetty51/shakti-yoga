@@ -6,8 +6,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { Screen, Heading, BodyText, Card, Button, LoadingView } from "@/components/ui";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useAuth } from "@/context/AuthContext";
-import { api, ApiError, API_URL, getToken } from "@/lib/api";
+import { api, ApiError, appendImageFile } from "@/lib/api";
 import { useResource } from "@/lib/useResource";
+import { mediaUri } from "@/lib/media";
 import { colors, spacing, radius } from "@/theme";
 
 interface ProfileResponse {
@@ -74,21 +75,16 @@ export default function ProfileScreen() {
     if (res.canceled || !res.assets[0]) return;
     const asset = res.assets[0];
     const fd = new FormData();
-    // @ts-expect-error React Native FormData file shape
-    fd.append("file", { uri: asset.uri, name: asset.fileName ?? "avatar.jpg", type: asset.mimeType ?? "image/jpeg" });
+    await appendImageFile(fd, "file", asset.uri, asset.mimeType, asset.fileName ?? "avatar.jpg");
     try {
-      const token = await getToken();
-      const r = await fetch(`${API_URL}/api/profile/avatar`, {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        body: fd,
-      });
-      const body = await r.json();
-      if (!r.ok) throw new Error(body?.error || "Upload failed");
+      const body = await api.upload<{ avatarUrl: string }>("/api/profile/avatar", fd);
       setAvatar(body.avatarUrl);
       await refreshUser();
     } catch (e) {
-      Alert.alert("Upload failed", e instanceof Error ? e.message : "Please try again.");
+      Alert.alert(
+        "Couldn't update your photo",
+        e instanceof ApiError ? e.message : "Please check your connection and try again.",
+      );
     }
   };
 
@@ -139,7 +135,7 @@ export default function ProfileScreen() {
   if (isVisitor) {
     return (
       <Screen>
-        <ScreenHeader title="Profile" />
+        <ScreenHeader title="Profile" subtitle="Update the details you share with Shakti." />
         <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
           <Card style={{ alignItems: "center", paddingVertical: spacing.xl, paddingHorizontal: spacing.lg }}>
             <View style={[styles.avatar, styles.avatarEmpty, { marginBottom: spacing.md }]}>
@@ -163,18 +159,22 @@ export default function ProfileScreen() {
     );
   }
 
-  if (loading) return <Screen><ScreenHeader title="Profile" /><LoadingView /></Screen>;
+  if (loading) return <Screen><ScreenHeader title="Profile" subtitle="Update the details you share with Shakti." /><LoadingView /></Screen>;
 
   return (
     <Screen>
-      <ScreenHeader title="Profile" />
+      <ScreenHeader title="Profile" subtitle="Update the details you share with Shakti." />
       <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
         <View style={{ alignItems: "center", marginBottom: spacing.lg }}>
-          <Pressable onPress={pickAvatar}>
+          <Pressable
+            onPress={pickAvatar}
+            accessibilityRole="button"
+            accessibilityLabel="Change profile photo"
+          >
             {avatar ? (
               <Image
                 accessibilityLabel="Profile photo"
-                source={{ uri: avatar.startsWith("http") ? avatar : `${API_URL}${avatar}` }}
+                source={{ uri: mediaUri(avatar)! }}
                 style={styles.avatar}
               />
             ) : (
@@ -208,8 +208,8 @@ export default function ProfileScreen() {
         )}
 
         <Card style={{ padding: 0, overflow: "hidden", marginBottom: spacing.md }}>
-          <LinkRow icon="shield-checkmark-outline" label="Account security" onPress={() => router.push("/account-security")} />
-          <LinkRow icon="options-outline" label="Consent & permissions" onPress={() => router.push("/consent")} />
+          <LinkRow icon="shield-checkmark-outline" label="Account Security" onPress={() => router.push("/account-security")} />
+          <LinkRow icon="options-outline" label="Consent & Permissions" onPress={() => router.push("/consent")} />
         </Card>
 
         <Button variant="outline" onPress={() => Alert.alert("Log out?", undefined, [{ text: "Cancel", style: "cancel" }, { text: "Log out", style: "destructive", onPress: logout }])} style={{ marginBottom: spacing.sm }}>

@@ -4,7 +4,7 @@ import { requireTeacher } from '@/lib/admin-auth';
 import { recordAudit } from '@/lib/audit';
 import { getClientIp } from '@/lib/rate-limit';
 import { sendPush } from '@/lib/push';
-import { BookingStatus } from '@prisma/client';
+import { BookingStatus } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
 

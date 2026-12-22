@@ -3,7 +3,7 @@ import { View, StyleSheet, Pressable } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Card, Heading, BodyText, Button, Badge } from "@/components/ui";
-import { timeUntil, formatClassTime } from "@/lib/format";
+import { timeUntil, formatClassTime, formatDay } from "@/lib/format";
 import { colors, spacing, radius, shadows } from "@/theme";
 import type { ClassView, HomeTherapyNext } from "@/lib/types";
 
@@ -15,6 +15,15 @@ interface HeroClassCardProps {
   onJoinClass?: (id: string) => void;
   onJoinTherapy?: (id: string) => void;
   restTodayCount?: number;
+}
+
+function nextDateLabel(when: string) {
+  const day = new Date(when);
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (day.toDateString() === new Date().toDateString()) return "Today";
+  if (day.toDateString() === tomorrow.toDateString()) return "Tomorrow";
+  return formatDay(when);
 }
 
 export function HeroClassCard({
@@ -60,7 +69,7 @@ export function HeroClassCard({
           <View style={styles.metaDivider} />
           <View style={styles.metaItem}>
             <Ionicons name="time-outline" size={15} color={colors.secondary} />
-            <BodyText style={styles.metaText}>{formatClassTime(nextTherapy.date)}</BodyText>
+            <BodyText style={styles.metaText}>{nextDateLabel(nextTherapy.date)} · {formatClassTime(nextTherapy.date)}</BodyText>
           </View>
         </View>
 
@@ -70,7 +79,7 @@ export function HeroClassCard({
             loading={joiningId === nextTherapy.id}
             onPress={() => (isJoinable ? onJoinTherapy?.(nextTherapy.id) : router.push("/therapy"))}
           >
-            {isJoinable ? "Join Therapy Room" : "View Session"}
+            {isJoinable ? "Join Therapy Room" : nextTherapy.hasMeetingLink ? "View Session" : "View session details"}
           </Button>
           <Pressable
             onPress={() => router.push("/therapy")}
@@ -123,7 +132,7 @@ export function HeroClassCard({
           <View style={styles.metaDivider} />
           <View style={styles.metaItem}>
             <Ionicons name="time-outline" size={15} color={colors.secondary} />
-            <BodyText style={styles.metaText}>{formatClassTime(nextClass.startsAt)}</BodyText>
+            <BodyText style={styles.metaText}>{nextDateLabel(nextClass.startsAt)} · {formatClassTime(nextClass.startsAt)}</BodyText>
           </View>
         </View>
 

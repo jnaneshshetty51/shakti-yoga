@@ -1,4 +1,4 @@
-import type { Content, ContentCategory, ContentDifficulty, ContentAccess } from '@prisma/client';
+import type { Content, ContentCategory, ContentDifficulty, ContentAccess } from '@/generated/prisma/client';
 
 export const CONTENT_ACCESS_LEVELS: ContentAccess[] = ['PUBLIC', 'ACCOUNT_REQUIRED', 'MEMBERSHIP_REQUIRED', 'THERAPY_ONLY'];
 

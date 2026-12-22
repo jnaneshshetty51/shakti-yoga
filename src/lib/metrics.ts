@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
-import { Prisma, type Role } from '@prisma/client';
-import { sumAsInr, convertToInr, getUsdToInrRate } from '@/lib/fx';
+import { Prisma, type Role } from '@/generated/prisma/client';
+import { sumAsInr, sumCurrencyGroupsAsInr, convertToInr, getUsdToInrRate } from '@/lib/fx';
 
 /**
  * Single source of truth for the numbers shown on the admin dashboard and the
@@ -64,6 +64,13 @@ export async function headlineStats(now = new Date()): Promise<HeadlineStats> {
     const ago60 = new Date(now.getTime() - 60 * DAY);
     const lapsedStatuses: Prisma.SubscriptionWhereInput['status'] = { in: ['CANCELLED', 'EXPIRED'] };
 
+    // Keep the Prisma result inference separate from the transaction tuple.
+    const activeRevenueQuery = prisma.subscription.groupBy({
+        by: ['currency'],
+        where: { status: 'ACTIVE', renewalDate: { gt: now } },
+        _sum: { amount: true },
+    });
+
     const [
         everydayMembers,
         therapyMembers,
@@ -78,12 +85,7 @@ export async function headlineStats(now = new Date()): Promise<HeadlineStats> {
         prisma.user.count({ where: { role: 'MEMBER_EVERYDAY', subscription: live } }),
         prisma.user.count({ where: { role: 'MEMBER_THERAPY', subscription: live } }),
         prisma.user.count({ where: { role: 'TRIAL' } }),
-        // MRR = paid subs that are actually current (ACTIVE and not past their
-        // renewal date). A sub that's ACTIVE but lapsed on renewal is dead revenue.
-        prisma.subscription.findMany({
-            where: { status: 'ACTIVE', renewalDate: { gt: now } },
-            select: { amount: true, currency: true },
-        }),
+        activeRevenueQuery,
         prisma.user.count({ where: { role: { in: MEMBER_ROLES }, createdAt: { gte: ago30 } } }),
         prisma.user.count({ where: { role: { in: MEMBER_ROLES }, createdAt: { gte: ago60, lt: ago30 } } }),
         // No createdAt/updatedAt on Subscription — use renewalDate as the "lapsed on" proxy.
@@ -97,7 +99,7 @@ export async function headlineStats(now = new Date()): Promise<HeadlineStats> {
         everydayMembers,
         therapyMembers,
         trialUsers,
-        mrr: Math.round(await sumAsInr(activeSubs)),
+        mrr: Math.round(await sumCurrencyGroupsAsInr(activeSubs)),
         newMembers,
         newMembersPrev,
         newMembersDelta: pctDelta(newMembers, newMembersPrev),

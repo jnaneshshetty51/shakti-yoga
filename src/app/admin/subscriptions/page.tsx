@@ -109,7 +109,10 @@ export function AdminSubscriptionsContent({ embedded = false }: { embedded?: boo
             status: values.status,
             planType: values.planType,
             amount: values.amount,
-            renewalDate: values.renewalDate || undefined,
+            currency: values.currency || undefined,
+            // A currency-only edit must retain the exact renewal timestamp.
+            renewalDate: values.renewalDate && values.renewalDate !== editing?.renewalDate.slice(0, 10)
+                ? values.renewalDate : undefined,
             extendDays: values.extendDays ? Number(values.extendDays) : undefined,
             reason: values.reason || undefined,
         });
@@ -121,7 +124,7 @@ export function AdminSubscriptionsContent({ embedded = false }: { embedded?: boo
         const res = await fetch("/api/admin/subscriptions", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email: values.email, planKey: values.planKey, amount: values.amount || undefined }),
+            body: JSON.stringify({ email: values.email, planKey: values.planKey, amount: values.amount || undefined, currency: values.currency || undefined }),
         });
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Could not activate");
         setCreating(false);

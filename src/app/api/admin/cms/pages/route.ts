@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { requireDepartment } from '@/lib/admin-auth';
 import { auditAs } from '@/lib/audit';
 import {
@@ -64,6 +65,15 @@ export async function POST(request: Request) {
     }
 
     await saveCmsValues(page, clean);
+
+    try {
+        revalidatePath('/', 'page');
+        revalidatePath('/about', 'page');
+        revalidatePath('/corporate', 'page');
+        revalidatePath('/everyday-yoga', 'page');
+    } catch {
+        // Safe no-op outside Next runtime
+    }
 
     const audit = auditAs({ id: admin.id, email: admin.email }, request);
     await audit({

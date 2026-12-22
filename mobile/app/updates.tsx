@@ -26,18 +26,18 @@ export default function UpdatesScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="News & updates" />
+      <ScreenHeader title="News & Updates" subtitle="Notices and news from the studio." />
       {loading && !data ? (
         <LoadingView />
       ) : error && !data ? (
-        <EmptyState title="Couldn't load updates" subtitle={error} />
+        <EmptyState title="Couldn't load updates" subtitle={error} onRetry={reload} />
       ) : (
         <FlatList
           data={data?.updates ?? []}
           keyExtractor={(u) => u.id}
           contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}
           refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={colors.primary} />}
-          ListEmptyComponent={<EmptyState title="No updates yet" subtitle="News from the Kendra will appear here." />}
+          ListEmptyComponent={<EmptyState title="No updates yet" subtitle="Class changes and studio notices will appear here." />}
           renderItem={({ item }) => {
             const img = mediaUri(item.imageUrl);
             return (
@@ -52,7 +52,7 @@ export default function UpdatesScreen() {
                     {item.publishedAt ? (
                       <BodyText muted style={styles.date}>
                         {new Date(item.publishedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-                        {item.hasVideo ? "  ·  Video" : ""}
+                        {item.hasVideo ? " · Video" : ""}
                       </BodyText>
                     ) : null}
                     <BodyText style={styles.title}>{item.title}</BodyText>

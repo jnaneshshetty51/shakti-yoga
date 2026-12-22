@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Screen, Heading, BodyText, Card, Badge, LoadingView, EmptyState } from "@/components/ui";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { api } from "@/lib/api";
+import { formatPrice } from "@/lib/format";
 import { useResource } from "@/lib/useResource";
 import { colors, spacing, radius, shadows } from "@/theme";
 
@@ -18,6 +19,7 @@ interface Retreat {
   endDate: string;
   price: number | null;
   currency: string;
+  converted?: { amount: number; currency: "INR" | "USD" } | null;
 }
 
 const KIND_LABEL: Record<Kind, string> = { RETREAT: "Retreat", WORKSHOP: "Workshop", EVENT: "Event" };
@@ -57,7 +59,7 @@ function daysUntil(dateStr: string): string {
 }
 
 export default function EventsScreen() {
-  const { data, loading, error } = useResource(
+  const { data, loading, error, reload } = useResource(
     () => api.get<{ retreats: Retreat[] }>("/api/retreats"),
     [],
   );
@@ -73,11 +75,11 @@ export default function EventsScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Workshops & Retreats" />
+      <ScreenHeader title="Workshops & Retreats" subtitle="Browse upcoming studio events." />
       {loading ? (
         <LoadingView />
       ) : error ? (
-        <EmptyState title="Couldn't load events" subtitle={error} />
+        <EmptyState title="Couldn't load events" subtitle={error}  onRetry={reload} />
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent}>
           {/* Filter chips */}
@@ -85,6 +87,7 @@ export default function EventsScreen() {
             {FILTERS.map((f) => (
               <Pressable
                 key={f.value}
+                accessibilityRole="button" accessibilityState={{ selected: filter === f.value }}
                 onPress={() => setFilter(f.value)}
                 style={[styles.chip, filter === f.value && styles.chipActive]}
               >
@@ -102,7 +105,7 @@ export default function EventsScreen() {
           </View>
 
           {rows.length === 0 ? (
-            <EmptyState title="Nothing scheduled" subtitle="Check back soon for upcoming events." />
+            <EmptyState title={filter === "all" ? "Nothing scheduled yet" : "No events match this filter"} subtitle={filter === "all" ? "Upcoming workshops and retreats will appear here." : "See all events to check what’s coming up."} retryLabel="See all events" onRetry={filter === "all" ? undefined : () => setFilter("all")} />
           ) : (
             <>
               {/* Upcoming */}
@@ -181,8 +184,8 @@ function EventCard({ event, isPast }: { event: Retreat; isPast?: boolean }) {
           {event.price != null && (
             <View style={[styles.priceBadge, { borderColor: kindColor + "40", backgroundColor: kindColor + "0D" }]}>
               <BodyText style={[styles.priceText, { color: kindColor }]}>
-                {event.currency === "USD" ? "$" : "₹"}
-                {event.price.toLocaleString("en-IN")}
+                {formatPrice(event.price, event.currency)}
+                {event.converted ? ` ≈ ${formatPrice(event.converted.amount, event.converted.currency)}` : ""}
               </BodyText>
             </View>
           )}

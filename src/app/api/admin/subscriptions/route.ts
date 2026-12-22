@@ -6,7 +6,7 @@ import { getClientIp } from '@/lib/rate-limit';
 import { PLANS, isPlanKey } from '@/lib/pricing';
 import { resolvedPlan } from '@/lib/plans';
 import { activatePlan, SubscriptionProviderConflictError } from '@/lib/subscription';
-import { SubscriptionStatus, PlanType, Role, Prisma } from '@prisma/client';
+import { SubscriptionStatus, PlanType, Role, Prisma } from '@/generated/prisma/client';
 
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
@@ -38,8 +38,8 @@ export async function GET(request: Request) {
                 : {}),
             ...(q
                 ? { user: { OR: [
-                    { name: { contains: q, mode: 'insensitive' } },
-                    { email: { contains: q, mode: 'insensitive' } },
+                    { name: { contains: q } },
+                    { email: { contains: q } },
                 ] } }
                 : {}),
         };
@@ -99,6 +99,7 @@ export async function POST(request: Request) {
 
         const { user: updated } = await activatePlan(user.id, await resolvedPlan(planKey), {
             provider: 'manual',
+            region: currency === 'USD' ? 'INTL' : 'IN',
             recurring: false,
             skipCookie: true,
             ...(amount != null && Number.isFinite(amount) ? { amount } : {}),

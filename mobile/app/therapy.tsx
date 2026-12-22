@@ -7,7 +7,7 @@ import { TherapyScheduleView } from "@/components/TherapyScheduleView";
 export default function TherapyScheduleScreen() {
   return (
     <Screen>
-      <ScreenHeader title="My Therapy" />
+      <ScreenHeader title="My Therapy" subtitle="Find upcoming sessions, progress and therapist updates." />
       <TherapyScheduleView />
     </Screen>
   );

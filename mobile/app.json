@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Shakti Yoga Kendra",
-    "slug": "shakti-yoga",
+    "slug": "shakti-yoga-kendra",
     "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -184,15 +184,15 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "31c0b7b9-3129-42a2-b05b-9c97ce9b338e"
+        "projectId": "bc089c32-22ef-4f2c-9296-a3ac6103177a"
       }
     },
-    "owner": "shaktiyogas-team",
+    "owner": "jnaneshshettydevs-team",
     "runtimeVersion": {
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://u.expo.dev/31c0b7b9-3129-42a2-b05b-9c97ce9b338e",
+      "url": "https://u.expo.dev/bc089c32-22ef-4f2c-9296-a3ac6103177a",
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
     }

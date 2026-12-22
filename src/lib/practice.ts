@@ -1,4 +1,4 @@
-import type { Content, ContentType } from '@prisma/client';
+import type { Content, ContentType } from '@/generated/prisma/client';
 import { DIFFICULTY_LABEL, toContentDifficulty } from '@/lib/content';
 
 /**

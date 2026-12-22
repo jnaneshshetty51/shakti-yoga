@@ -24,7 +24,7 @@ interface ReferralStats {
   referrals: ReferralRow[];
 }
 
-const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+const inr = (n: number) => Number.isFinite(n) ? `₹${Math.round(n).toLocaleString("en-IN")}` : "—";
 const STATUS_LABEL: Record<ReferralRow["status"], string> = {
   PENDING: "Pending",
   SUCCESSFUL: "Successful",
@@ -45,7 +45,7 @@ export default function ReferScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Refer & Earn" />
+      <ScreenHeader title="Refer & Earn" subtitle="Share your code and track referral credit." />
       {loading ? (
         <LoadingView />
       ) : error || !data ? (
@@ -55,18 +55,20 @@ export default function ReferScreen() {
           <Card style={{ marginBottom: spacing.md }}>
             <BodyText muted>Your Shakti credit</BodyText>
             <BodyText style={styles.balance}>{inr(data.creditBalance)}</BodyText>
-            <BodyText muted style={{ fontSize: 12 }}>Applied automatically at your next membership payment.</BodyText>
+            <BodyText muted style={{ fontSize: 12 }}>Referral credit applies to eligible memberships billed by Shakti Yoga.</BodyText>
           </Card>
 
           <Card style={{ marginBottom: spacing.md }}>
             <BodyText muted>Your referral code</BodyText>
             <BodyText style={styles.code}>{data.code}</BodyText>
             <BodyText muted style={{ fontSize: 12 }}>
-              They get {inr(data.refereeDiscount)} off their first membership · you get {inr(data.referrerReward)} credit.
+              {Number.isFinite(data.refereeDiscount) && Number.isFinite(data.referrerReward)
+                ? `They get ${inr(data.refereeDiscount)} off their first eligible membership. You get ${inr(data.referrerReward)} credit after a qualifying purchase.`
+                : "Offer amounts will appear here when available."}
             </BodyText>
             <View style={styles.actions}>
-              <Button variant="outline" onPress={copy} style={{ flex: 1 }}>{copied ? "Copied" : "Copy Link"}</Button>
-              <Button onPress={() => Share.share({ message: data.message })} style={{ flex: 1 }}>Share</Button>
+              <Button variant="outline" onPress={copy} disabled={!data.link} style={{ flex: 1 }}>{copied ? "Copied" : "Copy Link"}</Button>
+              <Button disabled={!data.message} onPress={() => Share.share({ message: data.message })} style={{ flex: 1 }}>Share</Button>
             </View>
           </Card>
 

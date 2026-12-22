@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
-import TrialLink from './TrialLink';
 
 export default function FreeTrial() {
     const { user } = useAuth();
@@ -23,7 +22,7 @@ export default function FreeTrial() {
                 </h2>
                 <p className="font-sans text-base sm:text-lg md:text-xl opacity-90 mb-8 sm:mb-10 font-light">
                     {isMember
-                        ? "Your active membership gives you unlimited access to daily live batches and recorded sessions."
+                        ? "Your active membership gives you access to daily live batches and recorded sessions."
                         : "Experience 1 FREE live Everyday Yoga group class to see if our daily practice is the right fit for you."}
                 </p>
 
@@ -35,12 +34,12 @@ export default function FreeTrial() {
                         {user.role === "admin" ? "Go to Admin Panel" : "Go to My Dashboard"}
                     </Link>
                 ) : (
-                    <TrialLink
+                    <Link
                         href="/trial"
                         className="inline-block w-full sm:w-auto px-6 sm:px-10 py-3.5 sm:py-4 bg-white text-primary font-sans font-bold uppercase tracking-widest text-sm sm:text-base rounded hover:bg-secondary hover:text-white transition-all transform hover:-translate-y-0.5 shadow-lg"
                     >
                         Get Your Free Trial Class
-                    </TrialLink>
+                    </Link>
                 )}
 
                 <p className="mt-6 text-xs opacity-70 uppercase tracking-wider">

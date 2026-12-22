@@ -59,6 +59,7 @@ async function sendToTokens(tokens: string[], msg: PushMessage): Promise<string[
         try {
             res = await fetch(EXPO_SEND_URL, {
                 method: 'POST',
+                signal: AbortSignal.timeout(10_000),
                 headers: authHeaders(),
                 body: JSON.stringify(payload),
             });

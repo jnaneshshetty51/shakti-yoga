@@ -1,15 +1,11 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { getDb, prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { sendEmail, emailLayout } from '@/lib/email';
 import { readJson, str, optStr, ValidationError, handleValidationError } from '@/lib/validation';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { recordEvent } from '@/lib/analytics';
 import { bookingInstant, availableSlots } from '@/lib/booking';
-import { getIntake } from '@/lib/therapy-intake';
-import { Prisma } from '@prisma/client';
-
-const INTAKE_ELIGIBLE = new Set(['RECOMMENDED', 'RECOMMENDED_WITH_CONDITIONS']);
 
 export async function GET() {
     const session = await getSession();
@@ -72,7 +68,7 @@ export async function POST(request: Request) {
             });
             if (existingConsultation) {
                 return NextResponse.json(
-                    { error: 'You have already booked your free consultation. Check your upcoming sessions on the dashboard.' },
+                    { error: 'You have already booked your free consultation. Your upcoming sessions are under My Therapy.' },
                     { status: 409 },
                 );
             }
@@ -81,7 +77,7 @@ export async function POST(request: Request) {
             // Free trial is strictly 1 Everyday Yoga group class, not a therapy session.
             if (user.role === 'MEMBER_EVERYDAY') {
                 return NextResponse.json(
-                    { error: 'Your plan is the daily group class — just tap Join on your dashboard, no booking needed.' },
+                    { error: 'Your plan is the daily group class — just tap Join on the class, no booking needed.' },
                     { status: 400 },
                 );
             }
@@ -101,27 +97,15 @@ export async function POST(request: Request) {
                 );
             }
 
-            // A therapist's recommendation is what a Yoga Therapy plan is actually
-            // gated on — credits alone don't mean the member has been cleared for
-            // 1:1 sessions yet (or was cleared "with conditions" that still apply).
-            const intake = await getIntake(user.id);
-            if (!intake || !INTAKE_ELIGIBLE.has(intake.status)) {
-                return NextResponse.json(
-                    {
-                        error: intake && intake.status === 'NOT_RECOMMENDED'
-                            ? 'Your therapist has not recommended 1:1 sessions at this time. Please reach out to discuss next steps.'
-                            : 'Complete your therapy intake and wait for your therapist’s recommendation before booking a session.',
-                    },
-                    { status: 403 },
-                );
-            }
-
-            if (user.credits <= 0) {
-                return NextResponse.json(
-                    { error: 'You have no 1:1 session credits left. Renew your Yoga Therapy plan to add more.' },
-                    { status: 403 },
-                );
-            }
+            // 1:1 therapy sessions are allocated by the Shakti team on a TherapyPlan
+            // (therapist + recurring schedule) — members never pick a slot themselves.
+            return NextResponse.json(
+                {
+                    error: 'Your therapist and session schedule are assigned by the Shakti team — you don\'t book 1:1 slots yourself. Enrol or check My Therapy to see your schedule.',
+                    awaitingAssignment: true,
+                },
+                { status: 403 },
+            );
         }
 
         let when: Date;
@@ -137,7 +121,7 @@ export async function POST(request: Request) {
         const isTherapy = !isConsultation;
 
         // Resolve the teacher whose availability covers this slot (fall back to any teacher).
-        const teachers = await prisma.user.findMany({ where: { role: 'TEACHER' }, select: { id: true } });
+        const teachers = await prisma.user.findMany({ where: { role: 'TEACHER', active: true }, select: { id: true } });
         if (teachers.length === 0) {
             return NextResponse.json({ error: 'No teacher is available right now. Please contact us.' }, { status: 503 });
         }
@@ -152,39 +136,46 @@ export async function POST(request: Request) {
             }
         }
         // If no availability rules exist yet, allow the booking (soft launch) but
-        // still block a slot that's already taken (the unique index does that).
-        const anyRules = await prisma.teacherAvailability.count({ where: { active: true } });
+        // still block a slot that's already taken — the INSERT below carries that
+        // guard itself, so it holds regardless of what this read saw.
+        const anyRules = await prisma.teacherAvailability.count({ where: { active: true, teacherId: { in: teachers.map(({ id }) => id) } } });
         if (anyRules > 0 && !slotOk) {
             return NextResponse.json({ error: 'That slot is no longer available. Please pick another.' }, { status: 409 });
         }
 
-        let booking;
-        try {
-            booking = await prisma.$transaction(async (tx) => {
-                if (isTherapy) {
-                    const debit = await tx.user.updateMany({
-                        where: { id: user.id, credits: { gt: 0 } },
-                        data: { credits: { decrement: 1 } },
-                    });
-                    if (debit.count === 0) throw new ValidationError('You have no session credits left.');
-                }
-                return tx.booking.create({
-                    data: {
-                        userId: user.id,
-                        teacherId,
-                        type: isTherapy ? 'THERAPY_SESSION' : 'CONSULTATION',
-                        status: 'CONFIRMED',
-                        date: when,
-                        notes: notes ?? null,
-                    },
-                });
-            });
-        } catch (e) {
-            if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
-                return NextResponse.json({ error: 'That slot was just taken. Please pick another.' }, { status: 409 });
-            }
-            throw e;
+        const bookingId = crypto.randomUUID();
+        const type = isTherapy ? 'THERAPY_SESSION' : 'CONSULTATION';
+        const db = getDb();
+        const insert = db.prepare(`
+            INSERT INTO Booking (id, userId, teacherId, type, status, date, notes)
+            SELECT ?, ?, ?, ?, 'CONFIRMED', ?, ?
+            WHERE EXISTS (SELECT 1 FROM User WHERE id = ? AND active = 1 AND (? = 0 OR credits > 0))
+              AND NOT EXISTS (SELECT 1 FROM Booking WHERE teacherId = ? AND date = ? AND status <> 'CANCELLED')
+              AND (? = 1 OR NOT EXISTS (
+                  SELECT 1 FROM Booking WHERE userId = ? AND type = 'CONSULTATION' AND status <> 'CANCELLED'
+              ))
+        `).bind(
+            bookingId, user.id, teacherId, type, when.toISOString(), notes ?? null,
+            user.id, Number(isTherapy), teacherId, when.toISOString(), Number(isTherapy), user.id,
+        );
+        const statements = [insert];
+        if (isTherapy) {
+            statements.push(db.prepare(`
+                UPDATE User SET credits = credits - 1, updatedAt = ?
+                WHERE id = ? AND EXISTS (SELECT 1 FROM Booking WHERE id = ?)
+            `).bind(new Date().toISOString(), user.id, bookingId));
         }
+        const [result] = await db.batch(statements);
+        if (result.meta.changes === 0) {
+            return NextResponse.json({ error: 'Booking availability changed. Refresh the schedule and try again.' }, { status: 409 });
+        }
+        const booking = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
+        // Read the balance back rather than arithmetic on `user.credits`: that row was
+        // fetched before the debit above, so a second booking in this same window (or a
+        // pre-existing zero) would print a credits number that isn't true.
+        const creditsAfter = isTherapy
+            ? (await prisma.user.findUnique({ where: { id: user.id }, select: { credits: true } }))?.credits ?? 0
+            : user.credits;
 
         recordEvent('BOOKING', {
             userId: user.id,
@@ -201,7 +192,7 @@ export async function POST(request: Request) {
             html: emailLayout(
                 `<p>Hi ${user.name.split(' ')[0] || 'there'},</p>
                  <p>Your ${isTherapy ? '1:1 therapy session' : 'consultation'} is confirmed for <strong>${whenLabel} IST</strong>.</p>
-                 <p>The Google Meet link will appear on your dashboard shortly before the session. ${isTherapy ? `Credits remaining: <strong>${user.credits - 1}</strong>.` : ''}</p>`,
+                 <p>The Google Meet link will appear on your dashboard shortly before the session. ${isTherapy ? `Credits remaining: <strong>${creditsAfter}</strong>.` : ''}</p>`,
             ),
         }).catch(() => { });
 

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { prisma } from '@/lib/prisma';
-import { LeadSource, LeadStatus } from '@prisma/client';
+import { LeadSource, LeadStatus } from '@/generated/prisma/client';
 import { auditAs } from '@/lib/audit';
 
 type ImportLeadItem = {
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
         const existingLeadEmails = new Set(
             (
                 await prisma.lead.findMany({
-                    where: { email: { in: emailsToCheck, mode: 'insensitive' } },
+                    where: { email: { in: emailsToCheck } },
                     select: { email: true },
                 })
             ).map((l) => l.email.toLowerCase())

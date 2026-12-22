@@ -9,7 +9,7 @@ import { readJson, str, optStr, email as parseEmail, ValidationError, handleVali
 import { sendEmail, emailLayout } from '@/lib/email';
 import { deleteFile, toStorageKey } from '@/lib/storage';
 import { SITE_URL } from '@/lib/site';
-import { Role, AdminDepartment } from '@prisma/client';
+import { Role, AdminDepartment } from '@/generated/prisma/client';
 
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 

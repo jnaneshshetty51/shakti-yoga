@@ -4,7 +4,7 @@ import { getSession } from '@/lib/auth';
 import { serializePractice, PRACTICE_TYPES, toPracticeLevel } from '@/lib/practice';
 import { toContentCategory } from '@/lib/content';
 import { audienceWhere } from '@/lib/content-audience';
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
 

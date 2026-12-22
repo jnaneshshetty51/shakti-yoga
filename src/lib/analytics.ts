@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import type { PlanType } from '@prisma/client';
+import type { PlanType } from '@/generated/prisma/client';
 import { posthogCapture } from '@/lib/posthog';
 
 /** Server-side events. Legacy SCREAMING_CASE + the growth-funnel snake_case set. */

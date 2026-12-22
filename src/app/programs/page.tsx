@@ -8,12 +8,10 @@ import CurrencyToggle from "@/components/CurrencyToggle";
 
 export const dynamic = "force-dynamic";
 
-import TrialLink from "@/components/TrialLink";
-
 export const metadata: Metadata = {
     title: "Programs & Pricing",
     description:
-        "Everyday Yoga (unlimited live classes), Family and 1:1 Yoga Therapy. Monthly or annual, priced in ₹ for India and $ for everyone else. First session free.",
+        "Compare Everyday Yoga, Family and 1:1 Yoga Therapy. Monthly or annual, priced in ₹ for India and $ for everyone else. First session free.",
     alternates: { canonical: "/programs" },
 };
 
@@ -24,9 +22,12 @@ const CHECK = (
     </svg>
 );
 
+// The primary button always goes to paid checkout: buying a membership has never
+// required a trial, and routing the purchase through /trial made the direct path
+// unreachable. "First class free" stays as a secondary link under the button.
 const TIERS: { key: PlanKey; annualKey?: PlanKey; blurb: string; cta: string; href: string }[] = [
-    { key: "everyday", annualKey: "everyday_annual", blurb: "Unlimited daily classes and the full library.", cta: "First session free", href: "/trial" },
-    { key: "family", annualKey: "family_annual", blurb: "Two members, unlimited classes each.", cta: "First session free", href: "/trial" },
+    { key: "everyday", annualKey: "everyday_annual", blurb: "20 live classes per cycle and access to the full library.", cta: "Start Everyday Yoga", href: "/checkout?plan=everyday" },
+    { key: "family", annualKey: "family_annual", blurb: "Two members, 20 live classes per cycle per person, with separate accounts.", cta: "Start Family Plan", href: "/checkout?plan=family" },
     { key: "therapy", annualKey: "therapy_annual", blurb: "Private 1:1 sessions for specific health goals.", cta: "Book a consultation", href: "/yoga-therapy/start" },
 ];
 
@@ -57,7 +58,7 @@ export default async function ProgramsPage() {
                         {TIERS.map(({ key, annualKey, blurb, cta, href }) => {
                             const plan = PLANS[key];
                             const featured = key === "everyday";
-                            const isTrialHref = href === "/trial";
+                            const isTherapy = key === "therapy";
                             const btnClassName = `mt-6 block rounded-full py-3 text-center font-sans text-xs font-bold uppercase tracking-widest transition-colors ${
                                 featured
                                     ? "bg-primary text-white hover:bg-primary/90"
@@ -78,13 +79,17 @@ export default async function ProgramsPage() {
                                     )}
                                     <h3 className="font-serif text-xl text-text">{plan.name}</h3>
                                     <p className="mt-1 min-h-[40px] font-sans text-sm text-text/60">{blurb}</p>
-                                    <p className="mt-4 font-serif text-3xl text-primary">
+                                    <p className="mt-4 font-sans text-xs font-semibold text-text/80">Monthly</p>
+                                    <p className="mt-1 font-serif text-3xl text-primary">
                                         {price(key)}
-                                        <span className="font-sans text-sm text-text/45"> / mo</span>
+                                        <span className="font-sans text-sm text-text/45"> per month</span>
                                     </p>
                                     {annualKey && (
-                                        <p className="mt-1 font-sans text-xs text-text/50">
-                                            or {price(annualKey)}/yr — 2 months free
+                                        <p className="mt-2 font-sans text-sm text-text/80">
+                                            <span className="font-semibold">Annual:</span>{" "}
+                                            <Link href={`/checkout?plan=${annualKey}`} className="font-semibold text-secondary underline-offset-2 hover:underline">
+                                                {price(annualKey)} per year
+                                            </Link>
                                         </p>
                                     )}
                                     <ul className="mt-5 flex-1 space-y-2.5 font-sans text-sm text-text/80">
@@ -92,15 +97,21 @@ export default async function ProgramsPage() {
                                             <li key={f} className="flex gap-2.5">{CHECK}<span>{f}</span></li>
                                         ))}
                                     </ul>
-                                    {isTrialHref ? (
-                                        <TrialLink href={href} className={btnClassName}>
-                                            {cta}
-                                        </TrialLink>
-                                    ) : (
-                                        <Link href={href} className={btnClassName}>
-                                            {cta}
-                                        </Link>
-                                    )}
+                                    <Link href={href} className={btnClassName}>
+                                        {cta}
+                                    </Link>
+                                    <p className="mt-3 text-center font-sans text-xs text-text/50">
+                                        {isTherapy ? (
+                                            "Assessment first — a therapist reviews it before your first session."
+                                        ) : (
+                                            <>
+                                                Not sure yet?{" "}
+                                                <Link href="/trial" className="font-semibold text-secondary underline-offset-2 hover:underline">
+                                                    Book your first class free
+                                                </Link>
+                                            </>
+                                        )}
+                                    </p>
                                 </div>
                             );
                         })}

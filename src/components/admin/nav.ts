@@ -61,6 +61,7 @@ export const NAV: NavGroup[] = [
             { name: "Classes & Schedule", description: "Recurring batches & the daily operational calendar", href: "/admin/classes", icon: LuCalendarDays, departments: ["TRAINER"] },
             { name: "Attendance", description: "Today's check-ins & attendance corrections", href: "/admin/attendance", icon: LuClipboardList, departments: ["TRAINER"] },
             { name: "Yoga Therapy", description: "Intake assessments & 1:1 session bookings", href: "/admin/therapy", icon: LuClipboardList, departments: ["THERAPIST"] },
+            { name: "Therapy schedules", description: "Assign therapists and manage recurring sessions", href: "/admin/therapy/plans", icon: LuClipboardList, departments: ["THERAPIST"] },
             { name: "Staff", description: "Accounts, roles & RBAC", href: "/admin/staff", icon: LuGraduationCap },
             { name: "Availability", description: "Your teaching / session availability windows", href: "/admin/staff?tab=availability", icon: LuClock, departments: ["TRAINER", "THERAPIST"], deepLinkOnly: true },
         ],

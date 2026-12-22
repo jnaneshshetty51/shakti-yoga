@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Screen, Heading, BodyText, Card, Button, LoadingView, EmptyState } from "@/components/ui";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { AchievementModal } from "@/components/AchievementModal";
+import { HealthConsentModal } from "@/components/HealthConsentModal";
 import { api } from "@/lib/api";
 import { useResource } from "@/lib/useResource";
 import {
@@ -32,10 +33,10 @@ function ProgressBar({ value, goal }: { value: number; goal: number }) {
 function Stepper({ onMinus, onPlus, disabled }: { onMinus: () => void; onPlus: () => void; disabled?: boolean }) {
   return (
     <View style={styles.stepper}>
-      <Pressable onPress={onMinus} disabled={disabled} style={styles.stepBtn} accessibilityLabel="Decrease" hitSlop={6}>
+      <Pressable accessibilityRole="button" onPress={onMinus} disabled={disabled} style={styles.stepBtn} accessibilityLabel="Decrease habit count" hitSlop={6}>
         <Ionicons name="remove" size={20} color={colors.primary} />
       </Pressable>
-      <Pressable onPress={onPlus} disabled={disabled} style={[styles.stepBtn, styles.stepBtnPrimary]} accessibilityLabel="Increase" hitSlop={6}>
+      <Pressable accessibilityRole="button" onPress={onPlus} disabled={disabled} style={[styles.stepBtn, styles.stepBtnPrimary]} accessibilityLabel="Increase habit count" hitSlop={6}>
         <Ionicons name="add" size={20} color={colors.white} />
       </Pressable>
     </View>
@@ -50,6 +51,7 @@ export default function HabitsScreen() {
   const [healthOn, setHealthOn] = useState(false);
   const [stepsDraft, setStepsDraft] = useState("");
   const [celebrate, setCelebrate] = useState<HabitBadge[]>([]);
+  const [healthConsent, setHealthConsent] = useState(false);
 
   useEffect(() => {
     if (initial) setData(initial);
@@ -61,8 +63,10 @@ export default function HabitsScreen() {
       const res = await api.post<HabitsResponse>("/api/me/habits", { kind, value, source });
       setData(res);
       if (res.newBadges && res.newBadges.length) setCelebrate(res.newBadges);
+      return true;
     } catch (e) {
       Alert.alert("Couldn't save", e instanceof Error ? e.message : "Please try again.");
+      return false;
     } finally {
       setBusy(null);
     }
@@ -87,6 +91,7 @@ export default function HabitsScreen() {
   }, [syncSteps]);
 
   const connect = async () => {
+    setHealthConsent(false);
     const ok = await connectHealth();
     if (!ok) {
       Alert.alert(`${healthAppName} not connected`, `Allow Shakti Yoga to read your steps in ${healthAppName} settings, or log steps manually below.`);
@@ -96,13 +101,12 @@ export default function HabitsScreen() {
     await syncSteps();
   };
 
-  if (loading && !data) return <Screen><ScreenHeader title="Daily habits" /><LoadingView /></Screen>;
+  if (loading && !data) return <Screen><ScreenHeader title="Daily Habits" subtitle="Small steps you can track at your own pace." /><LoadingView /></Screen>;
   if (error && !data) {
     return (
       <Screen>
-        <ScreenHeader title="Daily habits" />
-        <EmptyState title="Couldn't load your habits" subtitle={error} />
-        <Button variant="outline" onPress={reload} style={{ margin: spacing.lg }}>Try again</Button>
+        <ScreenHeader title="Daily Habits" subtitle="Small steps you can track at your own pace." />
+        <EmptyState title="Couldn't load your habits" subtitle={error} onRetry={reload} />
       </Screen>
     );
   }
@@ -112,11 +116,15 @@ export default function HabitsScreen() {
   const water = byKind("water");
   const steps = byKind("steps");
   const mindful = byKind("mindful");
+  if (!water || !steps || !mindful) return <Screen>
+    <ScreenHeader title="Daily Habits" subtitle="Small steps you can track at your own pace." />
+    <EmptyState title="Your habit goals aren’t available yet" subtitle="Refresh to check for your goals." onRetry={reload} />
+  </Screen>;
   const doneCount = data.habits.filter((h) => h.done).length;
 
   return (
     <Screen>
-      <ScreenHeader title="Daily habits" />
+      <ScreenHeader title="Daily Habits" subtitle="Small steps you can track at your own pace." />
       <ScrollView
         contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xl * 2 }}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={async () => { await reload(); if (healthOn) syncSteps(); }} tintColor={colors.primary} />}
@@ -198,7 +206,7 @@ export default function HabitsScreen() {
               <BodyText muted style={{ fontSize: 13 }}>{`Disconnect ${healthAppName}`}</BodyText>
             </Pressable>
           ) : canHealth ? (
-            <Button variant="outline" onPress={connect} style={{ marginTop: spacing.md }}>
+            <Button variant="outline" onPress={() => setHealthConsent(true)} style={{ marginTop: spacing.md }}>
               {`Connect ${healthAppName}`}
             </Button>
           ) : null}
@@ -216,10 +224,10 @@ export default function HabitsScreen() {
               />
               <Button
                 variant="secondary"
-                onPress={() => {
-                  if (!stepsDraft) return;
-                  save("steps", Number(stepsDraft));
-                  setStepsDraft("");
+                loading={busy === "steps"}
+                disabled={!stepsDraft}
+                onPress={async () => {
+                  if (stepsDraft && await save("steps", Number(stepsDraft))) setStepsDraft("");
                 }}
               >
                 Save
@@ -253,7 +261,7 @@ export default function HabitsScreen() {
         {/* Badges + rewards */}
         <Heading size="sm" style={{ marginTop: spacing.md, marginBottom: spacing.sm }}>Badges & rewards</Heading>
         <BodyText muted style={{ fontSize: 13, marginBottom: spacing.md }}>
-          Earn up to ₹{data.maxRewardInr} in wallet rewards. They are applied automatically to memberships billed by Shakti Yoga Kendra
+          Earn up to ₹{data.maxRewardInr} in wallet rewards. They apply to memberships billed directly by Shakti Yoga Kendra, not to App Store or Play Store subscriptions
           {data.walletInr > 0 ? ` — your wallet holds ₹${data.walletInr}.` : "."}
         </BodyText>
         <View style={styles.badgeGrid}>
@@ -272,6 +280,13 @@ export default function HabitsScreen() {
           })}
         </View>
       </ScrollView>
+
+      <HealthConsentModal
+        visible={healthConsent}
+        appName={healthAppName}
+        onConfirm={connect}
+        onCancel={() => setHealthConsent(false)}
+      />
 
       <AchievementModal
         visible={celebrate.length > 0}

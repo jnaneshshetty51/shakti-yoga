@@ -27,7 +27,10 @@ client instead: `npx expo run:ios` / `npx expo run:android`, or an EAS
 development build (`eas build --profile development`).
 
 Set `EXPO_PUBLIC_API_URL` in a `.env` file (or `app.json` `extra`) if testing against
-`next dev` locally instead of `https://shaktiyoga.in`.
+`next dev` locally instead of `https://shaktiyoga.in`. Website links the app opens
+(legal pages, blog articles, certificate verification) follow
+`EXPO_PUBLIC_SITE_URL`, which falls back to `EXPO_PUBLIC_API_URL` — set it only when the
+site lives somewhere other than the API host.
 
 **Replace the placeholder assets** in `assets/` (`icon.png`, `splash.png`,
 `adaptive-icon.png`, `favicon.png`, `notification-icon.png`) — they're 1×1 pixel

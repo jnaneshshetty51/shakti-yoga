@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireDepartment } from '@/lib/admin-auth';
 import { recordAudit } from '@/lib/audit';
+import { findSessionConflicts } from '@/lib/therapy';
 import { getClientIp } from '@/lib/rate-limit';
 import { cancelBooking, bookingInstant } from '@/lib/booking';
 import { sendPush } from '@/lib/push';
-import { BookingStatus, BookingType, Prisma } from '@prisma/client';
+import { BookingStatus, BookingType, Prisma } from '@/generated/prisma/client';
 
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
@@ -40,10 +41,10 @@ export async function GET(request: Request) {
             ...(q
                 ? {
                       OR: [
-                          { user: { name: { contains: q, mode: 'insensitive' } } },
-                          { user: { email: { contains: q, mode: 'insensitive' } } },
-                          { teacher: { name: { contains: q, mode: 'insensitive' } } },
-                          { notes: { contains: q, mode: 'insensitive' } },
+                          { user: { name: { contains: q } } },
+                          { user: { email: { contains: q } } },
+                          { teacher: { name: { contains: q } } },
+                          { notes: { contains: q } },
                       ],
                   }
                 : {}),
@@ -111,15 +112,35 @@ export async function POST(request: Request) {
         const teacher = await prisma.user.findFirst({ where: { id: teacherId, role: 'TEACHER' }, select: { id: true } });
         if (!teacher) return NextResponse.json({ error: 'Pick a teacher.' }, { status: 400 });
         if (!when) return NextResponse.json({ error: 'Pick a valid date and time.' }, { status: 400 });
+        // Conflict guard: refuse to double-book the therapist or the member.
+        const clashes = await findSessionConflicts({
+            teacherId,
+            userId: user.id,
+            when,
+            ignoreBookingId: undefined,
+        });
+        if (clashes.length > 0) {
+            const who = clashes.some((c) => c.who === 'therapist') && clashes.some((c) => c.who === 'student')
+                ? 'therapist and member'
+                : clashes.some((c) => c.who === 'therapist') ? 'therapist' : 'member';
+            return NextResponse.json({ error: `That slot clashes with an existing session for the ${who}. Pick another time.` }, { status: 409 });
+        }
 
+        const charged = chargeCredit && type === BookingType.THERAPY_SESSION;
         const booking = await prisma.$transaction(async (tx) => {
-            if (chargeCredit && type === BookingType.THERAPY_SESSION) {
+            if (charged) {
                 const debit = await tx.user.updateMany({ where: { id: user.id, credits: { gt: 0 } }, data: { credits: { decrement: 1 } } });
                 if (debit.count === 0) throw new Error('Member has no 1:1 credits — untick "charge a credit" or top up first.');
             }
-            return tx.booking.create({
-                data: { userId: user.id, teacherId, type, status: BookingStatus.CONFIRMED, date: when, notes: body.notes ? String(body.notes).slice(0, 1000) : null },
-            });
+            try {
+                return await tx.booking.create({
+                    data: { userId: user.id, teacherId, type, status: BookingStatus.CONFIRMED, date: when, notes: body.notes ? String(body.notes).slice(0, 1000) : null },
+                });
+            } catch (e) {
+                // D1 has no rollback: hand the credit back if the create failed.
+                if (charged) await tx.user.update({ where: { id: user.id }, data: { credits: { increment: 1 } } });
+                throw e;
+            }
         });
 
         await recordAudit({
@@ -130,7 +151,7 @@ export async function POST(request: Request) {
         sendPush(user.id, {
             title: 'A session was scheduled for you',
             body: `${when.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })} IST`,
-            url: '/dashboard/therapy/book', channelId: 'sessions',
+            url: '/dashboard/therapy/schedule', channelId: 'sessions',
         }).catch(() => {});
 
         return NextResponse.json({ id: booking.id });
@@ -192,7 +213,7 @@ export async function PATCH(request: Request) {
                 body: rescheduled
                     ? `Now ${booking.date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })} IST`
                     : 'Open the app for the updated details.',
-                url: '/dashboard/therapy/book', channelId: 'sessions',
+                url: '/dashboard/therapy/schedule', channelId: 'sessions',
             }).catch(() => {});
         }
 

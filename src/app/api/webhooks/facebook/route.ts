@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { constantTimeEqual } from '@/lib/constant-time';
 import { verifyMetaSignature, saveMetaLead } from '@/lib/meta';
 
 const VERIFY_TOKEN = process.env.META_WEBHOOK_VERIFY_TOKEN;
@@ -19,9 +20,9 @@ export async function GET(request: Request) {
         return new Response('Webhook not configured', { status: 503 });
     }
 
-    if (mode === 'subscribe' && token === VERIFY_TOKEN) {
+    if (mode === 'subscribe' && token !== null && constantTimeEqual(token, VERIFY_TOKEN)) {
         console.log('[facebook-webhook] Verification handshake successful');
-        return new Response(challenge, { status: 200 });
+        return new Response(challenge, { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     }
 
     console.warn('[facebook-webhook] Verification failed.');

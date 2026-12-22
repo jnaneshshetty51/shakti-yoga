@@ -281,8 +281,8 @@ export default function ClassAttendancePage({
                 </Button>
             </div>
             <p className="text-xs text-gray-400 mt-3">
-                Finalising marks anyone still unmarked as Present. Only Present attendance uses a member&rsquo;s
-                session credit; Absent never charges.
+                Finalising marks unconfirmed check-ins as Present. For members billed by assigned batch,
+                credits are deducted when their assigned class ends, regardless of attendance.
             </p>
         </div>
     );

@@ -48,7 +48,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ key: string[] }
             status: obj.partial ? 206 : 200,
             headers: {
                 'Content-Type': obj.contentType ?? 'application/octet-stream',
-                'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
+                'Cache-Control': !PUBLIC_MEDIA_PREFIXES.has(prefix) ? 'private, no-store' : 'public, max-age=86400, stale-while-revalidate=604800',
                 'Accept-Ranges': 'bytes',
                 ...(obj.contentLength ? { 'Content-Length': String(obj.contentLength) } : {}),
                 ...(obj.contentRange ? { 'Content-Range': obj.contentRange } : {}),

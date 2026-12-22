@@ -1,4 +1,6 @@
-import { prisma } from '@/lib/prisma';
+import { cache } from 'react';
+import { unstable_cache } from 'next/cache';
+import { getDb, prisma } from '@/lib/prisma';
 
 const DEFAULTS = {
     referral_referrer_reward: '500', // ₹ credited to the referrer on a qualifying payment
@@ -8,14 +10,15 @@ const DEFAULTS = {
     social_youtube_url: '',
     social_facebook_url: '',
     social_whatsapp_url: 'https://wa.me/917760222478', // matches the site's previous hardcoded link
+    social_whatsapp_channel_url: '', // verified Arogyamayam WhatsApp channel invite URL (https://whatsapp.com/channel/...)
     min_supported_mobile_version: '1.0.0', // /api/version — app.json's "version"; bump to force-upgrade older installs
 } as const;
 
 export type SettingKey = keyof typeof DEFAULTS;
 
 export async function getSetting(key: SettingKey): Promise<string> {
-    const row = await prisma.setting.findUnique({ where: { key } });
-    return row?.value ?? DEFAULTS[key];
+    const value = await getDb().prepare('SELECT value FROM Setting WHERE key = ?').bind(key).first<string>('value');
+    return value ?? DEFAULTS[key];
 }
 
 export async function getSettingNumber(key: SettingKey): Promise<number> {
@@ -47,14 +50,36 @@ export interface SocialLinks {
     youtube: string;
     facebook: string;
     whatsapp: string;
+    whatsappChannel: string;
 }
 
-export async function getSocialLinks(): Promise<SocialLinks> {
-    const [instagram, youtube, facebook, whatsapp] = await Promise.all([
-        getSetting('social_instagram_url'),
-        getSetting('social_youtube_url'),
-        getSetting('social_facebook_url'),
-        getSetting('social_whatsapp_url'),
-    ]);
-    return { instagram, youtube, facebook, whatsapp };
+const WHATSAPP_CHANNEL_RE = /^https:\/\/(?:www\.)?whatsapp\.com\/channel\/[A-Za-z0-9_-]{8,}/i;
+
+/** Only a genuine whatsapp.com/channel invite may label itself as the Arogyamayam channel. */
+export function isVerifiedWhatsAppChannelUrl(url: string | null | undefined): boolean {
+    return typeof url === 'string' && WHATSAPP_CHANNEL_RE.test(url.trim());
 }
+
+async function loadSocialLinks(): Promise<SocialLinks> {
+    const keys = [
+        'social_instagram_url',
+        'social_youtube_url',
+        'social_facebook_url',
+        'social_whatsapp_url',
+        'social_whatsapp_channel_url',
+    ] as const;
+    const { results } = await getDb().prepare('SELECT key, value FROM Setting WHERE key IN (?, ?, ?, ?, ?)')
+        .bind(...keys).all<{ key: string; value: string }>();
+    const values = new Map(results.map(row => [row.key, row.value]));
+    const [instagram, youtube, facebook, whatsapp, whatsappChannel] = keys.map(key => values.get(key) ?? DEFAULTS[key]);
+    return { instagram, youtube, facebook, whatsapp, whatsappChannel };
+}
+
+/**
+ * The footer renders on every page, so this read is cached across requests for
+ * five minutes (and tagged, so saving admin settings drops it immediately)
+ * instead of hitting D1 on every render.
+ */
+const cachedSocialLinks = unstable_cache(loadSocialLinks, ['social-links'], { revalidate: 300, tags: ['settings'] });
+
+export const getSocialLinks = cache(async (): Promise<SocialLinks> => cachedSocialLinks());

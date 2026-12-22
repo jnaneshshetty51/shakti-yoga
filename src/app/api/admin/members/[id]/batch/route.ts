@@ -54,13 +54,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         select: { id: true, subscription: { select: { id: true } } },
     });
     if (!member) return NextResponse.json({ error: 'Member not found' }, { status: 404 });
+    if (!member.subscription) {
+        return NextResponse.json({ error: 'Set up the member’s plan before assigning a batch.' }, { status: 409 });
+    }
 
     const targetBatch = await prisma.classBatch.findUnique({
         where: { id: body.batchId },
         include: { teacher: { select: { name: true } } },
     });
-    if (!targetBatch) {
-        return NextResponse.json({ error: 'Batch not found' }, { status: 404 });
+    if (!targetBatch || !targetBatch.active || targetBatch.oneTime) {
+        return NextResponse.json({ error: 'Active recurring batch not found' }, { status: 404 });
     }
 
     // Find previous batch from latest switch audit
@@ -87,16 +90,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
                 },
             },
         }),
-        // The audit log is a history trail; this is the real, queryable assignment that
-        // the member drill-down and roster/capacity reporting should actually rely on.
-        ...(member.subscription
-            ? [
-                  prisma.subscription.update({
-                      where: { id: member.subscription.id },
-                      data: { currentBatchId: targetBatch.id },
-                  }),
-              ]
-            : []),
+        prisma.subscription.update({
+            where: { id: member.subscription.id },
+            data: { currentBatchId: targetBatch.id },
+        }),
     ]);
 
     return NextResponse.json({

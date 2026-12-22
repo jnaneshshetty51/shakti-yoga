@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireDepartment } from '@/lib/admin-auth';
 import { auditAs } from '@/lib/audit';
-import { ContentStatus } from '@prisma/client';
+import { ContentStatus } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
 

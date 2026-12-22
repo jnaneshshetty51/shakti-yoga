@@ -3,9 +3,36 @@
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { stashReturnIntent } from "@/lib/nav";
 import Link from "next/link";
 
 const GOALS = ["Stress Relief", "Flexibility", "Strength", "Weight Loss", "Mental Peace", "Therapy / Healing"];
+
+function TrialEntry({ pending = false }: { pending?: boolean }) {
+    return (
+        <main className="min-h-screen flex items-center justify-center bg-accent/30 py-20 px-4">
+            <div className="max-w-md w-full bg-white p-8 rounded-lg shadow-xl text-center border-t-4 border-secondary">
+                <h1 className="font-serif text-3xl text-primary mb-4">Start Your Free Trial</h1>
+                <p className="text-text/70 mb-8">Try one live Everyday Yoga group class. No card or payment required.</p>
+                {pending ? (
+                    <p role="status" className="text-sm text-text/70">Checking your sign-in status…</p>
+                ) : (
+                    <div className="space-y-4">
+                        <Link href="/signup?from=%2Ftrial" className="block w-full py-3.5 bg-secondary text-white font-bold uppercase tracking-widest rounded hover:bg-primary transition-colors">
+                            Create Account
+                        </Link>
+                        <Link href="/login?from=%2Ftrial" className="block w-full py-3.5 border border-primary text-primary font-bold uppercase tracking-widest rounded hover:bg-primary/5 transition-colors">
+                            Log In
+                        </Link>
+                    </div>
+                )}
+                <p className="mt-6 text-sm text-text/70">
+                    Need help finding a class time? <Link href="/contact" className="font-semibold text-primary underline">Contact us</Link>.
+                </p>
+            </div>
+        </main>
+    );
+}
 
 function TrialContent() {
     const { user, isLoading, refreshUser } = useAuth();
@@ -55,9 +82,9 @@ function TrialContent() {
         }
     }, [isConsult, router]);
 
-    if (isLoading) {
-        return <div className="p-20 text-center text-text/60">Loading…</div>;
-    }
+    useEffect(() => {
+        if (!isLoading && !user && !isConsult) stashReturnIntent("/trial");
+    }, [isLoading, user, isConsult]);
 
     if (isConsult) {
         return (
@@ -75,25 +102,8 @@ function TrialContent() {
         );
     }
 
-    if (!user) {
-        const back = "/trial";
-        return (
-            <main className="min-h-screen flex items-center justify-center bg-accent/30 py-20 px-4">
-                <div className="max-w-md w-full bg-white p-8 rounded-lg shadow-xl text-center border-t-4 border-secondary">
-                    <h1 className="font-serif text-3xl text-primary mb-4">Start Your Free Trial</h1>
-                    <p className="text-text/70 mb-8">Create an account or log in to book your free trial class (first session free).</p>
-                    <div className="space-y-4">
-                        <Link href={`/signup?from=${encodeURIComponent(back)}`} className="block w-full py-3.5 bg-secondary text-white font-bold uppercase tracking-widest rounded hover:bg-primary transition-colors">
-                            Create Account
-                        </Link>
-                        <Link href={`/login?from=${encodeURIComponent(back)}`} className="block w-full py-3.5 border border-primary text-primary font-bold uppercase tracking-widest rounded hover:bg-primary/5 transition-colors">
-                            Log In
-                        </Link>
-                    </div>
-                </div>
-            </main>
-        );
-    }
+    if (isLoading) return <TrialEntry pending />;
+    if (!user) return <TrialEntry />;
 
     const isAppAdmin = user.role === "admin";
     const isTeacher = user.role === "teacher";
@@ -137,11 +147,19 @@ function TrialContent() {
                                     {isAppAdmin ? "Go to Admin Panel" : isTeacher ? "Go to Teacher Portal" : "Go to My Dashboard"}
                                 </Link>
                                 <Link
-                                    href={isAppAdmin ? "/admin/schedule" : "/schedule"}
+                                    href={isAppAdmin ? "/admin/schedule" : isTeacher ? "/teacher/classes" : "/dashboard/classes"}
                                     className="w-full inline-block py-3 border border-primary/20 bg-primary/5 text-primary font-bold uppercase tracking-widest text-xs rounded-xl hover:bg-primary/10 transition-colors"
                                 >
                                     View Class Schedule
                                 </Link>
+                                {!isAppAdmin && !isTeacher && (
+                                    <Link
+                                        href="/programs"
+                                        className="w-full inline-block py-3 border border-primary/20 bg-primary/5 text-primary font-bold uppercase tracking-widest text-xs rounded-xl hover:bg-primary/10 transition-colors"
+                                    >
+                                        Change Plan
+                                    </Link>
+                                )}
                             </div>
                         </div>
                     ) : (
@@ -178,6 +196,18 @@ function TrialContent() {
                             <p className="text-xs text-center text-gray-400 mt-4">
                                 Your free trial includes 1 live Everyday Yoga group class. We&apos;ll remind you before it ends — no automatic charge.
                             </p>
+                            <div className="mt-6 border-t border-gray-100 pt-5 text-center">
+                                <p className="text-xs uppercase tracking-widest text-gray-400 mb-3">Already decided?</p>
+                                <Link
+                                    href="/checkout?plan=everyday"
+                                    className="inline-block w-full py-3 border-2 border-primary text-primary font-bold uppercase tracking-widest text-xs rounded hover:bg-primary hover:text-white transition-colors"
+                                >
+                                    Skip the trial — choose a plan
+                                </Link>
+                                <p className="text-xs text-gray-400 mt-3">
+                                    A trial was never required. Paying activates your membership straight away.
+                                </p>
+                            </div>
                         </>
                     )}
                 </div>
@@ -188,7 +218,7 @@ function TrialContent() {
 
 export default function TrialPage() {
     return (
-        <Suspense fallback={<div className="p-20 text-center text-text/60">Loading…</div>}>
+        <Suspense fallback={<TrialEntry pending />}>
             <TrialContent />
         </Suspense>
     );

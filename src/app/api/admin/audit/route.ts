@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireSuperAdmin } from '@/lib/admin-auth';
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '@/generated/prisma/client';
 
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
@@ -17,7 +17,7 @@ function buildWhere(url: URL): Prisma.AuditLogWhereInput {
     return {
         ...(entity ? { entity } : {}),
         ...(action ? { action: { startsWith: action } } : {}),
-        ...(actor ? { actorEmail: { contains: actor, mode: 'insensitive' } } : {}),
+        ...(actor ? { actorEmail: { contains: actor } } : {}),
         ...(from || to ? { createdAt } : {}),
     };
 }

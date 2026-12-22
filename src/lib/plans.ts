@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/prisma';
+import { getDb, prisma } from '@/lib/prisma';
 import { PLANS, type PlanConfig, type PlanKey } from '@/lib/pricing';
 
 /**
@@ -21,9 +21,9 @@ export type PlanOverrides = Partial<Record<PlanKey, PlanOverride>>;
 
 export async function getPlanOverrides(): Promise<PlanOverrides> {
     try {
-        const row = await prisma.setting.findUnique({ where: { key: KEY } });
-        if (!row) return {};
-        const parsed = JSON.parse(row.value);
+        const value = await getDb().prepare('SELECT value FROM Setting WHERE key = ?').bind(KEY).first<string>('value');
+        if (!value) return {};
+        const parsed = JSON.parse(value);
         return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     } catch {
         return {};

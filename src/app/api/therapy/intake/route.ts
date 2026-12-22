@@ -6,7 +6,7 @@ import { readJson, handleValidationError } from '@/lib/validation';
 export const dynamic = 'force-dynamic';
 
 function serialize(intake: NonNullable<Awaited<ReturnType<typeof getIntake>>>) {
-    return { ...intake, status: applicantFacingStatus(intake.status) };
+    return { ...intake, reviewNotes: intake.status === 'NOT_RECOMMENDED' ? null : intake.reviewNotes, status: applicantFacingStatus(intake.status) };
 }
 
 /** GET /api/therapy/intake — the caller's assessment (or null if not started). */

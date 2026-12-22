@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
-export const revalidate = 300;
+export const dynamic = "force-dynamic"; // D1 is request-only
 
 export async function GET() {
     try {
@@ -21,6 +21,7 @@ export async function GET() {
                 content: s.content || '',
                 rating: s.rating,
                 imageUrl: s.imageUrl || null,
+                videoUrl: s.videoUrl || null,
             })),
         });
     } catch (error) {

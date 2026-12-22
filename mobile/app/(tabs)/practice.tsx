@@ -25,7 +25,7 @@ type FilterValue = (typeof FILTERS)[number]["value"];
 
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={[styles.chip, on && styles.chipOn]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[styles.chip, on && styles.chipOn]}>
       <BodyText style={{ color: on ? colors.white : colors.muted, fontSize: 13 }}>{label}</BodyText>
     </Pressable>
   );
@@ -170,12 +170,12 @@ export default function ExploreScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <Heading size="lg">Explore</Heading>
+        <View style={{ flex: 1 }}><Heading size="lg">Practice</Heading><BodyText muted style={{ marginTop: 2 }}>Guided sessions, audio and articles.</BodyText></View>
         <View style={{ flexDirection: "row", gap: spacing.md }}>
-          <Pressable accessibilityLabel="Practices" accessibilityRole="button" onPress={() => router.push("/practices")} hitSlop={10}>
+          <Pressable accessibilityLabel="Open the practice library" accessibilityRole="button" onPress={() => router.push("/practices")} hitSlop={10}>
             <Ionicons name="leaf-outline" size={22} color={colors.primary} />
           </Pressable>
-          <Pressable accessibilityLabel="Saved" accessibilityRole="button" onPress={() => router.push("/saved")} hitSlop={10}>
+          <Pressable accessibilityLabel="Open saved items and downloads" accessibilityRole="button" onPress={() => router.push("/saved")} hitSlop={10}>
             <Ionicons name="bookmark-outline" size={22} color={colors.primary} />
           </Pressable>
         </View>
@@ -219,11 +219,10 @@ export default function ExploreScreen() {
             <LoadingView />
           ) : error ? (
             <View style={{ padding: spacing.lg }}>
-              <EmptyState title="Couldn't load" subtitle={error} />
-              <Button variant="outline" onPress={onRefresh} style={{ marginTop: spacing.md }}>Try again</Button>
+              <EmptyState title="Couldn't load practice content" subtitle={error} onRetry={onRefresh} />
             </View>
           ) : (
-            <EmptyState title="Nothing here yet" subtitle="New content is added regularly." />
+            <EmptyState title={type !== "all" || category ? "No matches" : "No new practice content yet"} subtitle="Browse the guided practice library or try another filter." onRetry={() => { if (category || type !== "all") { setType("all"); setCategory(null); } else { router.push("/practices"); } }} retryLabel={category || type !== "all" ? "Clear filters" : "Open practice library"} />
           )
         }
         ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.primary} style={{ marginVertical: spacing.lg }} /> : null}

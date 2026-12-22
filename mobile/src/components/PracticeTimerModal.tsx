@@ -169,6 +169,8 @@ export function PracticeTimerModal({
   const holdProgress = targetSeconds > 0 ? (targetSeconds - holdRemaining) / targetSeconds : 0;
   const strokeDashoffset = circumference - holdProgress * circumference;
 
+  const isRunning = mode === "hold" ? isHoldRunning : mode === "breath" ? isBreathRunning : isStopwatchRunning;
+
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={styles.container}>
@@ -344,6 +346,8 @@ export function PracticeTimerModal({
                 setIsStopwatchRunning(!isStopwatchRunning);
               }
             }}
+            accessibilityRole="button"
+            accessibilityLabel={isRunning ? "Pause timer" : "Start timer"}
             style={styles.mainToggleBtn}
           >
             <Ionicons
