@@ -104,16 +104,21 @@ export function AdminScheduleContent({ embedded = false }: { embedded?: boolean 
     };
 
     const addOneTimeClass = async (values: EntityValues) => {
+        const rawDate = String(values.date || "").trim();
+        const istDate = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?$/.test(rawDate)
+            ? `${rawDate.replace(" ", "T")}+05:30`
+            : rawDate;
         const res = await fetch('/api/admin/schedule/one-time', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(values),
+            body: JSON.stringify({ ...values, date: istDate }),
         });
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-            const data = await res.json().catch(() => ({}));
-            throw new Error(data.error || 'Could not create the class');
+            throw new Error(data.error || 'Could not create the one-time class. Check the fields and try again.');
         }
         setCreatingOneTime(false);
+        showToast('success', data.deduplicated ? 'One-time class already scheduled.' : 'One-time class created.');
         fetchSchedule();
     };
 
@@ -570,7 +575,7 @@ export function AdminScheduleContent({ embedded = false }: { embedded?: boolean 
                             name: "batchId", label: "Batch", type: "select", required: true,
                             options: batches.map(b => ({ label: `${b.name} (${b.timeSlot})`, value: b.id })),
                         },
-                        { name: "date", label: "Date & Time", type: "datetime-local", required: true },
+                        { name: "date", label: "Date & Time (IST)", type: "datetime-local", required: true },
                     ]}
                 />
             )}
@@ -587,7 +592,7 @@ export function AdminScheduleContent({ embedded = false }: { embedded?: boolean 
                             name: "teacherId", label: "Teacher", type: "select", required: true,
                             options: (scheduleData?.teachers ?? []).map(t => ({ label: t.name, value: t.id })),
                         },
-                        { name: "date", label: "Date & Time", type: "datetime-local", required: true },
+                        { name: "date", label: "Date & Time (IST)", type: "datetime-local", required: true },
                         { name: "durationMin", label: "Duration (minutes)", type: "number", placeholder: "60" },
                         { name: "capacity", label: "Capacity (blank = unlimited)", type: "number" },
                         { name: "meetingLink", label: "Google Meet link", placeholder: "https://meet.google.com/…" },
