@@ -6,6 +6,7 @@ import Script from "next/script";
 import { useAuth } from "@/context/AuthContext";
 import { getPlan, formatPrice, priceFor, regionFor } from "@/lib/pricing";
 import { stashReturnIntent } from "@/lib/nav";
+import { MEMBERSHIP_POLICY_RULES } from "@/lib/membership-terms";
 import {
     inferTimeZoneFromIana,
     normalizeTimeZoneKey,
@@ -660,15 +661,22 @@ function CheckoutContent() {
                         {!isFree && (
                             <p className="text-sm text-gray-600">
                                 You&apos;ll complete your payment securely through Razorpay (UPI, cards,
-                                net banking and wallets). Your membership activates as soon as the
+                                net banking and wallets where supported) in {region === "IN" ? "INR (₹)" : "USD ($)"}. Your membership activates as soon as the
                                 payment succeeds.
+                            </p>
+                        )}
+
+                        {!isFree && (
+                            <p className="text-xs text-gray-600 bg-accent/20 border border-primary/15 rounded-lg p-3 leading-relaxed">
+                                {MEMBERSHIP_POLICY_RULES.checkoutSummary}
                             </p>
                         )}
 
                         <div className="flex items-start gap-3">
                             <input type="checkbox" id="terms" required className="mt-1" />
                             <label htmlFor="terms" className="text-xs text-gray-600">
-                                I agree to the <Link href="/terms" className="underline">Terms of Service</Link> and{" "}
+                                I agree to the <Link href="/terms" className="underline">Terms of Service</Link>,{" "}
+                                <Link href="/refund-policy" className="underline">Cancellation &amp; Refund Policy</Link>, and{" "}
                                 <Link href="/privacy" className="underline">Privacy Policy</Link>.
                                 {!isFree && ` I authorise Shakti Yoga to charge ${payableLabel} for this subscription.`}
                             </label>
