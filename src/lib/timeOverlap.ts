@@ -1,7 +1,9 @@
-/** Parse an "HH:MM" (24h) string to minutes since midnight. */
+import { parseTimeSlot } from '@/lib/batch-schedule';
+
+/** Parse "HH:MM", "08:30 PM", or "06:00 AM" to minutes since midnight. */
 export function toMinutes(hm: string): number {
-    const [h, m] = hm.split(':').map(Number);
-    return h * 60 + m;
+    const { hour, minute } = parseTimeSlot(hm);
+    return hour * 60 + minute;
 }
 
 /** Whether [aStart, aEnd) and [bStart, bEnd) (minutes since midnight) overlap. */

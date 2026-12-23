@@ -94,6 +94,11 @@ export function parseTimeSlot(slot: string): { hour: number; minute: number } {
     throw new Error(`Unrecognised time slot: "${slot}"`);
 }
 
+/** Format a Date cleanly to match Prisma's `@prisma/adapter-d1` ISO `+00:00` representation. */
+export function toD1DateString(date: Date): string {
+    return date.toISOString().replace(/Z$/, '+00:00');
+}
+
 /** The UTC instant for a given IST wall-clock date + time. */
 export function istToUtc(year: number, month1: number, day: number, hour: number, minute: number): Date {
     return new Date(Date.UTC(year, month1 - 1, day, hour, minute) - IST_OFFSET_MIN * 60_000);
@@ -124,6 +129,49 @@ function localDayStamp(at: Date, zone: string): number {
 function shiftWeekday(token: string, shift: number): string {
     const idx = DAY_NAMES.findIndex((d) => d.toLowerCase() === token.trim().slice(0, 3).toLowerCase());
     return idx < 0 ? token : DAY_NAMES[(idx + shift + 7) % 7];
+}
+
+/**
+ * Expand weekday tokens & ranges ("Mon-Fri", "Mon–Fri", "Mon,Wed,Fri", "Monday")
+ * into canonical 3-letter IST weekday names (`Sun`..`Sat`).
+ */
+export function expandWeekdayTokens(raw: string | string[]): string[] {
+    const parts = Array.isArray(raw)
+        ? raw.flatMap((entry) => String(entry ?? '').split(/[,;\n]/))
+        : String(raw ?? '').split(/[,;\n]/);
+
+    const out: string[] = [];
+    const pushDay = (d: string) => {
+        if (!out.includes(d)) out.push(d);
+    };
+
+    for (const part of parts) {
+        const trimmed = part.trim();
+        if (!trimmed) continue;
+
+        const range = trimmed.match(/^([A-Za-z]+)\s*[-–—]\s*([A-Za-z]+)$/);
+        if (range) {
+            const startIdx = DAY_NAMES.findIndex((d) => d.toLowerCase() === range[1].slice(0, 3).toLowerCase());
+            const endIdx = DAY_NAMES.findIndex((d) => d.toLowerCase() === range[2].slice(0, 3).toLowerCase());
+            if (startIdx >= 0 && endIdx >= 0) {
+                let idx = startIdx;
+                for (let steps = 0; steps < 7; steps++) {
+                    pushDay(DAY_NAMES[idx]);
+                    if (idx === endIdx) break;
+                    idx = (idx + 1) % 7;
+                }
+                continue;
+            }
+        }
+
+        const singleIdx = DAY_NAMES.findIndex((d) => d.toLowerCase() === trimmed.slice(0, 3).toLowerCase());
+        if (singleIdx >= 0) {
+            pushDay(DAY_NAMES[singleIdx]);
+        } else {
+            pushDay(trimmed);
+        }
+    }
+    return out;
 }
 
 export function localWeekdays(days: string[], dayShift: number): string {

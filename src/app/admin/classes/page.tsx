@@ -22,6 +22,16 @@ export type ClassBatch = {
     meetingLink: string;
     capacity?: number | string;
     active: boolean;
+    generatedCount?: number;
+    expectedCount?: number;
+    generationStatus?: "generated" | "pending" | "inactive";
+};
+
+type GenerationBanner = {
+    batchId: string;
+    batchName: string;
+    status: "generated" | "pending" | "failed" | "skipped";
+    message: string;
 };
 
 type Teacher = { id: string; name: string };
@@ -43,6 +53,8 @@ export function AdminClassesContent({ embedded = false }: { embedded?: boolean }
     const [editing, setEditing] = useState<ClassBatch | null>(null);
     const [creating, setCreating] = useState(false);
     const [selectedDay, setSelectedDay] = useState<string | null>(null);
+    const [generationBanner, setGenerationBanner] = useState<GenerationBanner | null>(null);
+    const [retryingBatchId, setRetryingBatchId] = useState<string | null>(null);
 
     const fetchBatches = useCallback(async () => {
         try {
@@ -106,7 +118,15 @@ export function AdminClassesContent({ embedded = false }: { embedded?: boolean }
         {
             header: "Status",
             accessor: (batch: ClassBatch) => (
-                <Badge tone={batch.active ? "green" : "gray"}>{batch.active ? "Active" : "Inactive"}</Badge>
+                <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge tone={batch.active ? "green" : "gray"}>{batch.active ? "Active" : "Inactive"}</Badge>
+                    {batch.generationStatus === "generated" && (
+                        <Badge tone="green">Schedule ready ({batch.generatedCount}/{batch.expectedCount})</Badge>
+                    )}
+                    {batch.generationStatus === "pending" && (
+                        <Badge tone="amber">Schedule pending ({batch.generatedCount}/{batch.expectedCount})</Badge>
+                    )}
+                </div>
             )
         },
     ];
@@ -115,7 +135,7 @@ export function AdminClassesContent({ embedded = false }: { embedded?: boolean }
         { name: "name", label: "Batch Name", required: true },
         { name: "timeSlot", label: "Time Slot (IST)", required: true, placeholder: "06:00 AM" },
         { name: "durationMin", label: "Duration (minutes)", type: "number", placeholder: "60" },
-        { name: "daysOfWeek", label: "Days (comma separated)", required: true, placeholder: "Mon,Wed,Fri" },
+        { name: "daysOfWeek", label: "Days (comma separated or range)", required: true, placeholder: "Mon-Fri or Mon,Wed,Fri" },
         { name: "planType", label: "Plan", type: "select", required: true, options: PLAN_OPTIONS },
         {
             name: "teacherId", label: "Teacher", type: "select", required: true,
@@ -126,18 +146,66 @@ export function AdminClassesContent({ embedded = false }: { embedded?: boolean }
         { name: "active", label: "Active", type: "checkbox" },
     ];
 
+    const retryGeneration = async (batchId: string, batchName: string) => {
+        setRetryingBatchId(batchId);
+        try {
+            const res = await fetch(`/api/admin/classes/${batchId}/generate`, { method: 'POST' });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.generation?.status === 'failed') {
+                const msg = data.error || data.generation?.error || 'Could not generate class occurrences.';
+                setGenerationBanner({ batchId, batchName, status: 'failed', message: msg });
+                showToast('error', msg);
+            } else {
+                const g = data.generation;
+                const msg = g?.status === 'skipped'
+                    ? g.reason || 'Batch is inactive.'
+                    : `Generated ${g?.created ?? 0} missing class(es) (${g?.totalInWindow ?? 0} scheduled in next 7 days).`;
+                setGenerationBanner({ batchId, batchName, status: g?.status || 'generated', message: msg });
+                showToast('success', msg);
+                fetchBatches();
+            }
+        } catch {
+            const msg = 'Network error while retrying class generation. Batch settings remain saved.';
+            setGenerationBanner({ batchId, batchName, status: 'failed', message: msg });
+            showToast('error', msg);
+        } finally {
+            setRetryingBatchId(null);
+        }
+    };
+
     const save = async (values: EntityValues, id?: string) => {
         const res = await fetch('/api/admin/classes', {
             method: id ? 'PATCH' : 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ ...values, id }),
         });
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-            const data = await res.json().catch(() => ({}));
             throw new Error(data.error || 'Save failed');
         }
+        const batchId = data.batch?.id || id || '';
+        const batchName = String(values.name || 'Batch');
+        const gen = data.generation as { status?: string; created?: number; totalInWindow?: number; error?: string } | undefined;
+
         setEditing(null);
         setCreating(false);
+
+        if (gen?.status === 'failed') {
+            const msg = gen.error || 'Batch saved, but upcoming class generation failed.';
+            setGenerationBanner({ batchId, batchName, status: 'failed', message: msg });
+            showToast('error', msg);
+        } else if (gen?.status === 'generated') {
+            const msg = `Batch saved and ${gen.created ?? 0} new occurrence(s) generated (${gen.totalInWindow ?? 0} total in window).`;
+            setGenerationBanner({ batchId, batchName, status: 'generated', message: msg });
+            showToast('success', msg);
+        } else if (gen?.status === 'skipped') {
+            const msg = 'Batch saved as inactive (no classes generated).';
+            setGenerationBanner({ batchId, batchName, status: 'skipped', message: msg });
+            showToast('success', msg);
+        } else {
+            showToast('success', 'Batch saved.');
+        }
+
         fetchBatches();
     };
 
@@ -176,6 +244,41 @@ export function AdminClassesContent({ embedded = false }: { embedded?: boolean }
             )}
 
             {/* Day filter pills */}
+            {generationBanner && (
+                <div
+                    role={generationBanner.status === "failed" ? "alert" : "status"}
+                    className={`mb-4 p-4 rounded-control border flex flex-wrap items-center justify-between gap-3 text-sm ${
+                        generationBanner.status === "failed"
+                            ? "bg-red-50 border-red-200 text-red-800"
+                            : generationBanner.status === "pending"
+                              ? "bg-amber-50 border-amber-200 text-amber-800"
+                              : "bg-emerald-50 border-emerald-200 text-emerald-800"
+                    }`}
+                >
+                    <div>
+                        <span className="font-semibold">{generationBanner.batchName}:</span>{" "}
+                        {generationBanner.message}
+                    </div>
+                    <div className="flex items-center gap-2">
+                        {(generationBanner.status === "failed" || generationBanner.status === "pending") && generationBanner.batchId && (
+                            <ActionButton
+                                onClick={() => retryGeneration(generationBanner.batchId, generationBanner.batchName)}
+                                disabled={retryingBatchId === generationBanner.batchId}
+                            >
+                                {retryingBatchId === generationBanner.batchId ? "Retrying…" : "Retry generation"}
+                            </ActionButton>
+                        )}
+                        <button
+                            type="button"
+                            onClick={() => setGenerationBanner(null)}
+                            className="text-xs underline opacity-70 hover:opacity-100"
+                        >
+                            Dismiss
+                        </button>
+                    </div>
+                </div>
+            )}
+
             <div className="flex flex-wrap items-center gap-2 mb-4">
                 <span className="text-xs font-bold uppercase tracking-wider text-ink-subtle mr-1">Filter by Day:</span>
                 <button
@@ -217,6 +320,14 @@ export function AdminClassesContent({ embedded = false }: { embedded?: boolean }
                 onCreate={() => setCreating(true)}
                 actions={(batch) => (
                     <TableActions>
+                        {batch.generationStatus === "pending" && (
+                            <ActionButton
+                                onClick={() => retryGeneration(batch.id, batch.name)}
+                                disabled={retryingBatchId === batch.id}
+                            >
+                                {retryingBatchId === batch.id ? "Generating…" : "Generate classes"}
+                            </ActionButton>
+                        )}
                         <ActionButton onClick={() => setEditing(batch)}>Edit</ActionButton>
                         <ActionButton tone="danger" onClick={() => handleDelete(batch)}>Delete</ActionButton>
                     </TableActions>

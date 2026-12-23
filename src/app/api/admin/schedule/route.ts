@@ -4,7 +4,7 @@ import { requireDepartment } from '@/lib/admin-auth';
 import { recordAudit } from '@/lib/audit';
 import { getClientIp } from '@/lib/rate-limit';
 import { eligibleEverydayMembers } from '@/lib/class-access';
-import { assertNoInstanceConflict } from '@/lib/class-schedule';
+import { assertNoInstanceConflict, istToUtc } from '@/lib/class-schedule';
 import { sendEmail, emailLayout } from '@/lib/email';
 import { sendPush } from '@/lib/push';
 import { pushTemplates } from '@/lib/push-templates';
@@ -22,9 +22,16 @@ export async function GET(request: Request) {
         // so the page can page backward/forward instead of only ever showing
         // "the next 7 days from right now."
         const startParam = new URL(request.url).searchParams.get('start');
-        const startDate = startParam && !Number.isNaN(Date.parse(startParam)) ? new Date(startParam) : new Date();
-        const endDate = new Date(startDate);
-        endDate.setDate(endDate.getDate() + 7);
+        let startDate: Date;
+        let endDate: Date;
+        const ymd = startParam?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (ymd) {
+            startDate = istToUtc(Number(ymd[1]), Number(ymd[2]), Number(ymd[3]), 0, 0);
+            endDate = new Date(startDate.getTime() + 7 * 86_400_000 - 1);
+        } else {
+            startDate = startParam && !Number.isNaN(Date.parse(startParam)) ? new Date(startParam) : new Date();
+            endDate = new Date(startDate.getTime() + 7 * 86_400_000 - 1);
+        }
 
         const instances = await prisma.classInstance.findMany({
             where: {

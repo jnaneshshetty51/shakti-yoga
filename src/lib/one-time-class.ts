@@ -1,4 +1,4 @@
-import { istParts, istToUtc } from '@/lib/batch-schedule';
+import { istParts, istToUtc, toD1DateString } from '@/lib/batch-schedule';
 
 type D1Db = CloudflareEnv['DB'];
 type D1Stmt = ReturnType<D1Db['prepare']>;
@@ -88,7 +88,7 @@ export async function createOneTimeClassAtomic(
     const batchId = options?.batchId ?? `otb_${crypto.randomUUID().replace(/-/g, '')}`;
     const instanceId = options?.instanceId ?? `oti_${crypto.randomUUID().replace(/-/g, '')}`;
     const { weekday, timeSlot } = formatIstBatchTimeSlot(params.date);
-    const dateIso = params.date.toISOString();
+    const dateIso = toD1DateString(params.date);
 
     const batchStmt = db
         .prepare(

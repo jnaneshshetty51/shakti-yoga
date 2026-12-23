@@ -4,16 +4,25 @@ import { prisma } from '@/lib/prisma';
 import { requireDepartment } from '@/lib/admin-auth';
 import { recordAudit } from '@/lib/audit';
 import { getClientIp } from '@/lib/rate-limit';
-import { toMinutes, rangesOverlap } from '@/lib/timeOverlap';
-import { ensureInstances } from '@/lib/class-schedule';
-import { PlanType } from '@/generated/prisma/client';
+import { expandWeekdayTokens, istParts, istToUtc, parseTimeSlot } from '@/lib/batch-schedule';
+import {
+    assertNoTeacherConflict,
+    ensureInstancesDetailed,
+    plannedDatesForBatch,
+} from '@/lib/class-schedule';
+import { PlanType, Role } from '@/generated/prisma/client';
 
 const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
 export async function GET() {
     if (!(await requireDepartment(['TRAINER']))) return forbidden();
     try {
-        const [batches, teachers] = await Promise.all([
+        const now = new Date();
+        const today = istParts(now);
+        const windowStart = istToUtc(today.year, today.month1, today.day, 0, 0);
+        const windowEnd = new Date(windowStart.getTime() + 7 * 86_400_000 - 1);
+
+        const [batches, teachers, windowInstances] = await Promise.all([
             prisma.classBatch.findMany({
                 // One-time classes (api/admin/schedule/one-time) are a
                 // throwaway batch shape purely to attach a single instance to
@@ -28,23 +37,63 @@ export async function GET() {
                 select: { id: true, name: true },
                 orderBy: { name: 'asc' },
             }),
+            prisma.classInstance.findMany({
+                where: {
+                    date: { gte: windowStart, lte: windowEnd },
+                    batch: { oneTime: false },
+                },
+                select: { batchId: true, date: true },
+            }),
         ]);
 
-        const formattedBatches = batches.map(batch => ({
-            id: batch.id,
-            name: batch.name,
-            time: `${batch.timeSlot} IST`,
-            timeSlot: batch.timeSlot,
-            durationMin: batch.durationMin,
-            days: batch.daysOfWeek,
-            daysOfWeek: batch.daysOfWeek.join(','),
-            planType: batch.planType,
-            teacher: batch.teacher.name,
-            teacherId: batch.teacherId,
-            meetingLink: batch.meetingLink ?? '',
-            capacity: batch.capacity ?? '',
-            active: batch.active,
-        }));
+        const countsByBatch = new Map<string, Set<number>>();
+        for (const inst of windowInstances) {
+            let set = countsByBatch.get(inst.batchId);
+            if (!set) {
+                set = new Set<number>();
+                countsByBatch.set(inst.batchId, set);
+            }
+            set.add(inst.date.getTime());
+        }
+
+        const formattedBatches = batches.map((batch) => {
+            const normalizedDays = expandWeekdayTokens(batch.daysOfWeek);
+            const planned = batch.active
+                ? plannedDatesForBatch({
+                      daysOfWeek: normalizedDays,
+                      timeSlot: batch.timeSlot,
+                      daysAhead: 6,
+                      now,
+                  })
+                : [];
+            const seenDates = countsByBatch.get(batch.id);
+            const generatedCount = planned.filter((d) => seenDates?.has(d.getTime())).length;
+            const expectedCount = planned.length;
+            const generationStatus: 'inactive' | 'generated' | 'pending' = !batch.active
+                ? 'inactive'
+                : generatedCount >= expectedCount
+                  ? 'generated'
+                  : 'pending';
+
+            return {
+                id: batch.id,
+                name: batch.name,
+                time: `${batch.timeSlot} IST`,
+                timeSlot: batch.timeSlot,
+                durationMin: batch.durationMin,
+                days: normalizedDays,
+                daysOfWeek: normalizedDays.join(','),
+                planType: batch.planType,
+                teacher: batch.teacher.name,
+                teacherId: batch.teacherId,
+                meetingLink: batch.meetingLink ?? '',
+                capacity: batch.capacity ?? '',
+                active: batch.active,
+                generatedCount,
+                expectedCount,
+                generationStatus,
+            };
+        });
 
         return NextResponse.json({ batches: formattedBatches, teachers });
     } catch (error) {
@@ -79,55 +128,26 @@ function parseDuration(v: number | string): number {
     return n;
 }
 
-/**
- * Refuses a batch that would double-book a teacher: another active batch for
- * the same teacher, sharing at least one weekday, whose time window overlaps.
- * Returns a human-readable conflict message, or null if it's clear.
- */
-async function assertNoTeacherConflict(params: {
-    teacherId: string;
-    timeSlot: string;
-    durationMin: number;
-    daysOfWeek: string[];
-    excludeId?: string;
-}): Promise<string | null> {
-    const { teacherId, timeSlot, durationMin, daysOfWeek, excludeId } = params;
-    if (!daysOfWeek.length) return null;
-    const start = toMinutes(timeSlot);
-    const end = start + durationMin;
-
-    const others = await prisma.classBatch.findMany({
-        where: { teacherId, active: true, ...(excludeId ? { id: { not: excludeId } } : {}) },
-        select: { name: true, timeSlot: true, durationMin: true, daysOfWeek: true },
-    });
-    for (const other of others) {
-        if (!other.daysOfWeek.some((d) => daysOfWeek.includes(d))) continue;
-        const otherStart = toMinutes(other.timeSlot);
-        const otherEnd = otherStart + other.durationMin;
-        if (rangesOverlap(start, end, otherStart, otherEnd)) {
-            return `This teacher already has "${other.name}" at ${other.timeSlot} (${other.durationMin}min) on an overlapping day.`;
-        }
-    }
-    return null;
+function assertValidTimeSlot(slot: string): string {
+    const trimmed = slot.trim();
+    parseTimeSlot(trimmed);
+    return trimmed;
 }
 
 function toData(body: BatchInput) {
     const data: Record<string, unknown> = {};
     if (body.name !== undefined) data.name = String(body.name).trim();
-    if (body.timeSlot !== undefined) data.timeSlot = String(body.timeSlot).trim();
+    if (body.timeSlot !== undefined) data.timeSlot = assertValidTimeSlot(String(body.timeSlot));
     if (body.durationMin !== undefined) data.durationMin = parseDuration(body.durationMin);
     if (body.daysOfWeek !== undefined) {
-        data.daysOfWeek = String(body.daysOfWeek)
-            .split(',')
-            .map(d => d.trim())
-            .filter(Boolean);
+        data.daysOfWeek = expandWeekdayTokens(String(body.daysOfWeek));
     }
     if (body.planType !== undefined) {
         assertGroupPlan(body.planType);
         data.planType = body.planType;
     }
     if (body.teacherId !== undefined) data.teacherId = body.teacherId;
-    if (body.meetingLink !== undefined) data.meetingLink = body.meetingLink || null;
+    if (body.meetingLink !== undefined) data.meetingLink = String(body.meetingLink).trim() || null;
     if (body.capacity !== undefined) {
         const c = Math.trunc(Number(body.capacity));
         data.capacity = Number.isFinite(c) && c > 0 ? c : null;
@@ -145,6 +165,25 @@ function revalidateClassesPages() {
     }
 }
 
+async function runGenerationForBatch(batchId: string, active: boolean) {
+    if (!active) {
+        return { status: 'skipped' as const, created: 0, totalInWindow: 0, skippedExisting: 0 };
+    }
+    try {
+        const res = await ensureInstancesDetailed({ daysAhead: 7, batchId });
+        return { status: 'generated' as const, ...res };
+    } catch (err) {
+        console.error('[admin] ensureInstances failed for batch', batchId, err);
+        return {
+            status: 'failed' as const,
+            created: 0,
+            totalInWindow: 0,
+            skippedExisting: 0,
+            error: 'Batch was saved, but generating upcoming schedule occurrences failed. Click Retry Generation to populate the calendar.',
+        };
+    }
+}
+
 export async function POST(request: Request) {
     const admin = await requireDepartment(['TRAINER']);
     if (!admin) return forbidden();
@@ -158,25 +197,59 @@ export async function POST(request: Request) {
         } catch (e) {
             return NextResponse.json({ error: e instanceof Error ? e.message : 'Invalid plan type' }, { status: 400 });
         }
-        const timeSlot = String(body.timeSlot).trim();
-        const durationMin = body.durationMin === undefined ? 60 : parseDuration(body.durationMin);
-        const daysOfWeek = String(body.daysOfWeek ?? '').split(',').map((d: string) => d.trim()).filter(Boolean);
-        const teacherId = String(body.teacherId);
 
-        const conflict = await assertNoTeacherConflict({ teacherId, timeSlot, durationMin, daysOfWeek });
-        if (conflict) return NextResponse.json({ error: conflict }, { status: 409 });
+        let timeSlot: string;
+        try {
+            timeSlot = assertValidTimeSlot(String(body.timeSlot));
+        } catch {
+            return NextResponse.json({ error: 'Time slot must be valid IST time (e.g. 08:30 PM or 06:00 AM).' }, { status: 400 });
+        }
+
+        const name = String(body.name).trim();
+        const durationMin = body.durationMin === undefined || body.durationMin === '' ? 60 : parseDuration(body.durationMin);
+        const daysOfWeek = expandWeekdayTokens(String(body.daysOfWeek ?? ''));
+        if (daysOfWeek.length === 0) {
+            return NextResponse.json({ error: 'Select at least one weekday (e.g. Mon-Fri or Mon,Wed,Fri).' }, { status: 400 });
+        }
+        const teacherId = String(body.teacherId).trim();
+        const teacher = await prisma.user.findUnique({ where: { id: teacherId }, select: { role: true } });
+        if (!teacher || teacher.role !== Role.TEACHER) {
+            return NextResponse.json({ error: 'Selected user is not an active teacher.' }, { status: 400 });
+        }
+
+        const active = body.active === undefined ? true : body.active === true || body.active === 'true';
+
+        // Safe retry: if an identical recurring batch already exists, ensure its
+        // schedule rather than inserting a duplicate batch row.
+        const matchingExisting = await prisma.classBatch.findMany({
+            where: { name, timeSlot, durationMin, planType: body.planType, teacherId, oneTime: false },
+            select: { id: true, daysOfWeek: true, active: true },
+        });
+        const duplicate = matchingExisting.find(
+            (b) => JSON.stringify(expandWeekdayTokens(b.daysOfWeek)) === JSON.stringify(daysOfWeek),
+        );
+        if (duplicate) {
+            const generation = await runGenerationForBatch(duplicate.id, duplicate.active);
+            revalidateClassesPages();
+            return NextResponse.json({ batch: { id: duplicate.id }, deduplicated: true, generation });
+        }
+
+        if (active) {
+            const conflict = await assertNoTeacherConflict({ teacherId, timeSlot, durationMin, daysOfWeek });
+            if (conflict) return NextResponse.json({ error: conflict }, { status: 409 });
+        }
 
         const batch = await prisma.classBatch.create({
             data: {
-                name: String(body.name).trim(),
+                name,
                 timeSlot,
                 durationMin,
                 planType: body.planType,
                 teacherId,
-                meetingLink: body.meetingLink || null,
+                meetingLink: typeof body.meetingLink === 'string' && body.meetingLink.trim() ? body.meetingLink.trim() : null,
                 capacity: body.capacity && Number(body.capacity) > 0 ? Math.trunc(Number(body.capacity)) : null,
                 daysOfWeek,
-                active: body.active === undefined ? true : body.active === true || body.active === 'true',
+                active,
             },
         });
         await recordAudit({
@@ -184,11 +257,10 @@ export async function POST(request: Request) {
             action: 'class.batch.create', entity: 'ClassBatch', entityId: batch.id,
             after: { name: batch.name, timeSlot, durationMin, teacherId, daysOfWeek },
         });
-        if (batch.active) {
-            void ensureInstances(7).catch((e) => console.error('[admin] ensureInstances on create failed', e));
-        }
+
+        const generation = await runGenerationForBatch(batch.id, batch.active);
         revalidateClassesPages();
-        return NextResponse.json({ batch: { id: batch.id } });
+        return NextResponse.json({ batch: { id: batch.id }, generation });
     } catch (error) {
         console.error('Admin classes POST error:', error);
         return NextResponse.json({ error: error instanceof Error ? error.message : 'Could not create class' }, { status: 500 });
@@ -226,11 +298,10 @@ export async function PATCH(request: Request) {
             action: 'class.batch.update', entity: 'ClassBatch', entityId: body.id,
             before, after: { name: batch.name, meetingLink: batch.meetingLink, timeSlot: batch.timeSlot, teacherId: batch.teacherId, active: batch.active },
         });
-        if (batch.active) {
-            void ensureInstances(7).catch((e) => console.error('[admin] ensureInstances on update failed', e));
-        }
+
+        const generation = await runGenerationForBatch(batch.id, batch.active);
         revalidateClassesPages();
-        return NextResponse.json({ batch: { id: batch.id } });
+        return NextResponse.json({ batch: { id: batch.id }, generation });
     } catch (error) {
         console.error('Admin classes PATCH error:', error);
         return NextResponse.json({ error: error instanceof Error ? error.message : 'Could not update class' }, { status: 500 });

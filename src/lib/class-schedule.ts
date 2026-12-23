@@ -1,5 +1,6 @@
-import { prisma } from '@/lib/prisma';
-import { istParts, istToUtc, parseTimeSlot } from '@/lib/batch-schedule';
+import { getDb, prisma } from '@/lib/prisma';
+import { expandWeekdayTokens, istParts, istToUtc, parseTimeSlot, toD1DateString } from '@/lib/batch-schedule';
+import { toMinutes, rangesOverlap } from '@/lib/timeOverlap';
 import type { ClassBatch, ClassInstance } from '@/generated/prisma/client';
 
 /**
@@ -51,10 +52,10 @@ export function isJoinable(
     return now >= opensAt && now <= closesAt;
 }
 
-/** Helper to match a weekday against day strings of various formats ("Mon", "Monday", "mon"). */
-function matchesDayOfWeek(days: string[], weekday: string): boolean {
+/** Helper to match a weekday against day strings/ranges ("Mon", "Mon-Fri", "Monday"). */
+export function matchesDayOfWeek(days: string[] | string, weekday: string): boolean {
     const target = weekday.toLowerCase().slice(0, 3);
-    return days.some((d) => d.trim().toLowerCase().slice(0, 3) === target);
+    return expandWeekdayTokens(days).some((d) => d.toLowerCase().slice(0, 3) === target);
 }
 
 /**
@@ -132,65 +133,164 @@ export async function assertNoInstanceConflict(params: {
 }
 
 /**
- * Materialise `ClassInstance` rows for every active batch across the next
- * `daysAhead` days (inclusive of today). Idempotent — safe to call on every
- * request and from cron. Returns the number of instances created.
+ * Compute all eligible UTC occurrence instants for a recurring batch across
+ * `[0 .. daysAhead]` IST days starting from `now`. Returns `[]` if the time
+ * slot cannot be parsed or no weekdays match.
  */
-export async function ensureInstances(daysAhead = 7): Promise<number> {
-    // Only group classes are materialised — Yoga Therapy is strictly 1:1 (Booking).
-    // A `oneTime` batch already got its single explicit instance at creation
-    // time (see api/admin/schedule/one-time) and must never have another one
-    // generated for it just because its weekday/timeSlot happens to recur.
-    const batches = await prisma.classBatch.findMany({
-        where: { active: true, planType: { in: ['EVERYDAY_YOGA', 'TRIAL'] }, oneTime: false },
-    });
-    if (batches.length === 0) return 0;
+export function plannedDatesForBatch(params: {
+    daysOfWeek: string[] | string;
+    timeSlot: string;
+    daysAhead?: number;
+    now?: Date;
+}): Date[] {
+    const daysAhead = params.daysAhead ?? 6;
+    let time: { hour: number; minute: number };
+    try {
+        time = parseTimeSlot(params.timeSlot);
+    } catch {
+        return [];
+    }
 
-    const today = istParts(new Date());
-    // Anchor at IST midday so day-offset arithmetic never lands us on the wrong date.
+    const today = istParts(params.now ?? new Date());
     const anchor = istToUtc(today.year, today.month1, today.day, 12, 0);
+    const out: Date[] = [];
 
-    const wanted: { batchId: string; date: Date }[] = [];
     for (let offset = 0; offset <= daysAhead; offset++) {
         const { year, month1, day, weekday } = istParts(new Date(anchor.getTime() + offset * 86_400_000));
-        for (const batch of batches) {
-            const batchDays = Array.isArray(batch.daysOfWeek)
-                ? batch.daysOfWeek
-                : String(batch.daysOfWeek || '').split(',');
-            if (!matchesDayOfWeek(batchDays, weekday)) continue;
+        if (!matchesDayOfWeek(params.daysOfWeek, weekday)) continue;
+        out.push(istToUtc(year, month1, day, time.hour, time.minute));
+    }
+    return out;
+}
 
-            let time: { hour: number; minute: number };
-            try {
-                time = parseTimeSlot(batch.timeSlot);
-            } catch {
-                continue; // skip a batch with an unparseable slot rather than fail the whole run
-            }
-            wanted.push({ batchId: batch.id, date: istToUtc(year, month1, day, time.hour, time.minute) });
+export interface EnsureInstancesResult {
+    created: number;
+    totalInWindow: number;
+    skippedExisting: number;
+}
+
+/**
+ * Materialise `ClassInstance` rows for active recurring batches across the next
+ * `daysAhead` days (inclusive of today). Uses a single D1 batch with
+ * `ON CONFLICT(batchId, date) DO NOTHING`, so retries never duplicate manual,
+ * existing, or cancelled classes.
+ */
+export async function ensureInstancesDetailed(options?: {
+    daysAhead?: number;
+    batchId?: string;
+    now?: Date;
+}): Promise<EnsureInstancesResult> {
+    const daysAhead = options?.daysAhead ?? 7;
+    const now = options?.now ?? new Date();
+
+    const batches = await prisma.classBatch.findMany({
+        where: {
+            active: true,
+            planType: { in: ['EVERYDAY_YOGA', 'TRIAL'] },
+            oneTime: false,
+            ...(options?.batchId ? { id: options.batchId } : {}),
+        },
+    });
+    if (batches.length === 0) return { created: 0, totalInWindow: 0, skippedExisting: 0 };
+
+    const wanted: { batchId: string; date: Date }[] = [];
+    for (const batch of batches) {
+        const dates = plannedDatesForBatch({
+            daysOfWeek: batch.daysOfWeek,
+            timeSlot: batch.timeSlot,
+            daysAhead,
+            now,
+        });
+        for (const date of dates) {
+            wanted.push({ batchId: batch.id, date });
         }
     }
-    if (wanted.length === 0) return 0;
+    if (wanted.length === 0) return { created: 0, totalInWindow: 0, skippedExisting: 0 };
 
     const latest = wanted.reduce((max, w) => (w.date > max ? w.date : max), wanted[0].date);
     const earliest = wanted.reduce((min, w) => (w.date < min ? w.date : min), wanted[0].date);
     const existing = await prisma.classInstance.findMany({
-        where: { date: { gte: earliest, lte: latest }, batchId: { in: batches.map((b) => b.id) } },
+        where: {
+            date: { gte: new Date(earliest.getTime() - 1000), lte: new Date(latest.getTime() + 1000) },
+            batchId: { in: batches.map((b) => b.id) },
+        },
         select: { batchId: true, date: true },
     });
     const seen = new Set(existing.map((e) => `${e.batchId}|${e.date.getTime()}`));
 
     const toCreate = wanted.filter((w) => !seen.has(`${w.batchId}|${w.date.getTime()}`));
-    if (toCreate.length === 0) return 0;
+    const skippedExisting = wanted.length - toCreate.length;
+    if (toCreate.length === 0) {
+        return { created: 0, totalInWindow: wanted.length, skippedExisting };
+    }
 
-    // SQLite has no skipDuplicates: insert one by one and skip rows a
-    // concurrent run already created (unique batchId+date).
-    let count = 0;
-    for (const w of toCreate) {
-        try {
-            await prisma.classInstance.create({ data: { batchId: w.batchId, date: w.date, status: 'Scheduled' } });
-            count++;
-        } catch (e) {
-            if ((e as { code?: string }).code !== 'P2002') throw e;
+    const db = getDb();
+    const stmt = db.prepare(
+        `INSERT INTO "ClassInstance" ("id", "batchId", "date", "status")
+         VALUES (?1, ?2, ?3, 'Scheduled')
+         ON CONFLICT("batchId", "date") DO NOTHING`,
+    );
+
+    const CHUNK = 50;
+    let created = 0;
+    for (let i = 0; i < toCreate.length; i += CHUNK) {
+        const slice = toCreate.slice(i, i + CHUNK);
+        const results = await db.batch(
+            slice.map((w) =>
+                stmt.bind(`ci_${crypto.randomUUID().replace(/-/g, '')}`, w.batchId, toD1DateString(w.date)),
+            ),
+        );
+        for (const r of results) {
+            created += r.meta?.changes ?? 0;
         }
     }
-    return count;
+
+    return { created, totalInWindow: wanted.length, skippedExisting };
+}
+
+export async function ensureInstances(daysAhead = 7): Promise<number> {
+    const res = await ensureInstancesDetailed({ daysAhead });
+    return res.created;
+}
+
+/**
+ * Refuse a recurring batch that would double-book a teacher on an overlapping
+ * IST weekday and time window against another active recurring batch.
+ */
+export async function assertNoTeacherConflict(params: {
+    teacherId: string;
+    timeSlot: string;
+    durationMin: number;
+    daysOfWeek: string[] | string;
+    excludeId?: string;
+}): Promise<string | null> {
+    const days = expandWeekdayTokens(params.daysOfWeek);
+    if (!days.length) return null;
+    const start = toMinutes(params.timeSlot);
+    const end = start + params.durationMin;
+
+    const others = await prisma.classBatch.findMany({
+        where: {
+            teacherId: params.teacherId,
+            active: true,
+            oneTime: false,
+            ...(params.excludeId ? { id: { not: params.excludeId } } : {}),
+        },
+        select: { name: true, timeSlot: true, durationMin: true, daysOfWeek: true },
+    });
+    for (const other of others) {
+        const otherDays = expandWeekdayTokens(other.daysOfWeek);
+        if (!otherDays.some((d) => days.includes(d))) continue;
+        let otherStart: number;
+        try {
+            otherStart = toMinutes(other.timeSlot);
+        } catch {
+            continue;
+        }
+        const otherEnd = otherStart + other.durationMin;
+        if (rangesOverlap(start, end, otherStart, otherEnd)) {
+            return `This teacher already has "${other.name}" at ${other.timeSlot} (${other.durationMin}min) on an overlapping day.`;
+        }
+    }
+    return null;
 }
