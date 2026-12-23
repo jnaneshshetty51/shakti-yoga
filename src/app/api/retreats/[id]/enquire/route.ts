@@ -3,12 +3,13 @@ import { prisma } from '@/lib/prisma';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { notifyAdmin, emailLayout } from '@/lib/email';
 import { sendSubmitterConfirmation } from '@/lib/form-notify';
+import { isConfirmedFutureCohort } from '@/lib/retreats-shared';
 
 function escapeHtml(s: string) {
     return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
 
-/** POST /api/retreats/[id]/enquire — public enquiry for a published retreat/workshop/event. */
+/** POST /api/retreats/[id]/enquire — public enquiry for a published future retreat/workshop/event. */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
     const { id } = await context.params;
     const ip = getClientIp(request);
@@ -19,6 +20,12 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         const retreat = await prisma.retreat.findUnique({ where: { id } });
         if (!retreat || retreat.status !== 'PUBLISHED') {
             return NextResponse.json({ error: 'Not found' }, { status: 404 });
+        }
+        if (!isConfirmedFutureCohort({ ...retreat, status: String(retreat.status) })) {
+            return NextResponse.json(
+                { error: 'This cohort is no longer open for reservations. Next dates to be announced — please join the waitlist.' },
+                { status: 400 },
+            );
         }
 
         const body = await request.json().catch(() => ({}));

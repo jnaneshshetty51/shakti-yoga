@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import EnquiryForm from "./EnquiryForm";
+import { RETREAT_WAITLIST_COPY, formatCohortDateRange, isConfirmedFutureCohort } from "@/lib/retreats-shared";
 import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +40,12 @@ export default async function RetreatDetailPage(props: { params: Promise<{ id: s
     const retreat = await getRetreat(id);
     if (!retreat) notFound();
 
+    const isOpenForBooking = isConfirmedFutureCohort({
+        status: String(retreat.status),
+        startDate: retreat.startDate,
+        endDate: retreat.endDate,
+    });
+
     return (
         <div className="max-w-2xl mx-auto px-4 py-16">
             <Breadcrumbs items={[{ label: "Retreats & Events", href: "/retreats" }, { label: retreat.name }]} />
@@ -45,14 +53,29 @@ export default async function RetreatDetailPage(props: { params: Promise<{ id: s
             <span className="text-[11px] font-semibold uppercase tracking-wider text-secondary">{KIND_LABEL[retreat.kind]}</span>
             <h1 className="font-serif text-3xl text-gray-800 mt-1 mb-2">{retreat.name}</h1>
             <p className="text-gray-500 mb-1">
-                {new Date(retreat.startDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-                {" – "}
-                {new Date(retreat.endDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                {isOpenForBooking
+                    ? formatCohortDateRange(retreat.startDate, retreat.endDate)
+                    : RETREAT_WAITLIST_COPY}
             </p>
             {retreat.location && <p className="text-gray-500 mb-4">{retreat.location}</p>}
             {retreat.description && <p className="text-gray-600 mb-8 whitespace-pre-line">{retreat.description}</p>}
 
-            <EnquiryForm retreatId={retreat.id} />
+            {isOpenForBooking ? (
+                <EnquiryForm retreatId={retreat.id} />
+            ) : (
+                <div className="bg-white border border-primary/15 rounded-2xl p-6 space-y-4">
+                    <p className="text-sm font-semibold text-primary">{RETREAT_WAITLIST_COPY}</p>
+                    <p className="text-sm text-gray-600">
+                        This cohort is not currently open for reservations. Join the waitlist and we will notify you as soon as the next dates are confirmed.
+                    </p>
+                    <Link
+                        href="/retreats#inquiry-form"
+                        className="inline-block px-6 py-2.5 rounded-full bg-secondary text-white text-xs font-bold uppercase tracking-widest hover:bg-primary transition-colors"
+                    >
+                        Join Waitlist →
+                    </Link>
+                </div>
+            )}
         </div>
     );
 }

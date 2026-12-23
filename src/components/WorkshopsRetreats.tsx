@@ -1,10 +1,26 @@
 import Image from "next/image";
 import Link from "next/link";
+import { RETREAT_WAITLIST_COPY, type HomepageRetreatSummary } from "@/lib/retreats-shared";
+
+const DEFAULT_RETREAT_SUMMARY: HomepageRetreatSummary = {
+    hasConfirmedFuture: false,
+    state: "undated",
+    dateSummary: RETREAT_WAITLIST_COPY,
+    footerMeta: `Rishikesh & Udupi · ${RETREAT_WAITLIST_COPY}`,
+    footerCtaLabel: "Join Waitlist →",
+    primaryHref: "/retreats#inquiry-form",
+    sectionCtaLabel: "Explore Retreats & Waitlist →",
+};
 
 export default function WorkshopsRetreats({
     workshopImage = "/workshops/workshop.webp",
     retreatImage = "/workshops/retreat.webp",
-}: { workshopImage?: string; retreatImage?: string }) {
+    retreatSummary = DEFAULT_RETREAT_SUMMARY,
+}: {
+    workshopImage?: string;
+    retreatImage?: string;
+    retreatSummary?: HomepageRetreatSummary;
+}) {
     return (
         <section className="py-12 sm:py-20 px-4 sm:px-8 bg-background">
             <div className="max-w-6xl mx-auto text-center">
@@ -50,7 +66,7 @@ export default function WorkshopsRetreats({
 
                     {/* Retreats Card */}
                     <Link
-                        href="/retreats#retreat-immersions"
+                        href={retreatSummary.primaryHref}
                         className="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all border border-primary/10 flex flex-col"
                     >
                         <div className="relative aspect-video w-full overflow-hidden">
@@ -72,9 +88,9 @@ export default function WorkshopsRetreats({
                                     Step away from the noise. Join Acharya Swasthik in the sacred foothills of Rishikesh and Udupi for transformative in-person sadhana.
                                 </p>
                             </div>
-                            <div className="mt-4 pt-4 border-t border-primary/10 flex items-center justify-between text-xs text-text/60">
-                                <span>Rishikesh &amp; Udupi, India · Limited cohort</span>
-                                <span className="font-bold text-secondary uppercase tracking-wider">Learn More →</span>
+                            <div className="mt-4 pt-4 border-t border-primary/10 flex items-center justify-between gap-3 text-xs text-text/60">
+                                <span>{retreatSummary.footerMeta}</span>
+                                <span className="font-bold text-secondary uppercase tracking-wider shrink-0">{retreatSummary.footerCtaLabel}</span>
                             </div>
                         </div>
                     </Link>
@@ -84,7 +100,7 @@ export default function WorkshopsRetreats({
                     href="/retreats"
                     className="inline-block px-8 py-3.5 bg-primary text-white font-sans text-sm uppercase tracking-widest rounded hover:bg-secondary transition-colors font-bold shadow-sm"
                 >
-                    Explore Upcoming Experiences →
+                    {retreatSummary.sectionCtaLabel}
                 </Link>
             </div>
         </section>

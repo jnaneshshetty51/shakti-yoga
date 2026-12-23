@@ -28,8 +28,16 @@ import {
 } from "react-icons/lu";
 import RishikeshBookingModal from "./RishikeshBookingModal";
 import RishikeshGuideModal from "./RishikeshGuideModal";
+import RishikeshWaitlistModal from "./RishikeshWaitlistModal";
+import type { ResolvedFlagshipRetreat } from "@/lib/retreats-shared";
 
-export default function RishikeshRetreatClient({ initialCurrency = "USD" }: { initialCurrency?: "INR" | "USD" }) {
+export default function RishikeshRetreatClient({
+    initialCurrency = "USD",
+    retreat,
+}: {
+    initialCurrency?: "INR" | "USD";
+    retreat: ResolvedFlagshipRetreat;
+}) {
     const [currency, setCurrencyState] = useState<"INR" | "USD">(initialCurrency);
     // Keep the retreat's ₹/$ switch in step with the site-wide pricing region
     // (same cookie the membership pricing toggle sets).
@@ -42,13 +50,20 @@ export default function RishikeshRetreatClient({ initialCurrency = "USD" }: { in
         }).catch(() => {});
     };
     const [isBookingOpen, setIsBookingOpen] = useState(false);
+    const [isWaitlistOpen, setIsWaitlistOpen] = useState(false);
     const [selectedRoom, setSelectedRoom] = useState("Private Room");
     const [isGuideOpen, setIsGuideOpen] = useState(false);
     const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-    const openBooking = (room = "Private Room") => {
+    const canReserve = retreat.canReserve && retreat.confirmedCohorts.length > 0;
+
+    const openPrimaryAction = (room = "Private Room") => {
         setSelectedRoom(room);
-        setIsBookingOpen(true);
+        if (canReserve) {
+            setIsBookingOpen(true);
+        } else {
+            setIsWaitlistOpen(true);
+        }
     };
 
     const toggleFaq = (index: number) => {
@@ -99,10 +114,10 @@ export default function RishikeshRetreatClient({ initialCurrency = "USD" }: { in
                         </div>
 
                         <button
-                            onClick={() => openBooking("Private Room")}
+                            onClick={() => openPrimaryAction("Private Room")}
                             className="px-4 py-2 bg-secondary text-white text-xs font-bold uppercase tracking-wider rounded-full hover:bg-primary transition-colors shadow-sm"
                         >
-                            Reserve Your Place
+                            {canReserve ? "Reserve Your Place" : "Join Waitlist"}
                         </button>
                     </div>
                 </div>
@@ -123,7 +138,7 @@ export default function RishikeshRetreatClient({ initialCurrency = "USD" }: { in
 
                 <div className="relative z-10 max-w-4xl mx-auto px-4 py-20 text-center text-white space-y-6">
                     <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-[11px] font-bold uppercase tracking-widest text-[#F4D7B5] animate-fadeIn">
-                        <LuSparkles className="w-3.5 h-3.5" /> SHAKTI YOGA KENDRA PRESENTS
+                        <LuSparkles className="w-3.5 h-3.5" /> {retreat.seasonEyebrow}
                     </div>
 
                     <h1 className="font-serif text-4xl sm:text-6xl md:text-7xl font-bold tracking-tight text-white leading-[1.1] text-balance">
@@ -146,10 +161,10 @@ export default function RishikeshRetreatClient({ initialCurrency = "USD" }: { in
 
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-6">
                         <button
-                            onClick={() => openBooking("Private Room")}
+                            onClick={() => openPrimaryAction("Private Room")}
                             className="w-full sm:w-auto px-8 py-4 bg-secondary text-white font-bold uppercase tracking-widest text-xs rounded-full hover:bg-white hover:text-primary transition-all shadow-xl hover:scale-105 active:scale-95"
                         >
-                            Reserve Your Place
+                            {canReserve ? "Reserve Your Place" : "Join the Waitlist"}
                         </button>
                         <a
                             href="#journey"
@@ -176,7 +191,7 @@ export default function RishikeshRetreatClient({ initialCurrency = "USD" }: { in
 
                     <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-secondary/30 border border-secondary/40 text-xs font-bold uppercase tracking-wider text-[#F7E1C8]">
                         <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                        Limited Places Per Cohort
+                        {canReserve ? `${retreat.dateLabel} · Limited Places` : `${retreat.dateLabel} · Waitlist Open`}
                     </div>
                 </div>
             </section>
@@ -944,10 +959,10 @@ export default function RishikeshRetreatClient({ initialCurrency = "USD" }: { in
 
                         <div className="pt-8">
                             <button
-                                onClick={() => openBooking("Shared Room")}
+                                onClick={() => openPrimaryAction("Shared Room")}
                                 className="w-full py-3.5 rounded-2xl bg-primary text-white font-bold uppercase tracking-widest text-xs hover:bg-secondary transition-colors shadow-md"
                             >
-                                Reserve Shared Place
+                                {canReserve ? "Reserve Shared Place" : "Join Waitlist (Shared)"}
                             </button>
                         </div>
                     </div>
@@ -990,10 +1005,10 @@ export default function RishikeshRetreatClient({ initialCurrency = "USD" }: { in
 
                         <div className="pt-8">
                             <button
-                                onClick={() => openBooking("Private Room")}
+                                onClick={() => openPrimaryAction("Private Room")}
                                 className="w-full py-3.5 rounded-2xl bg-secondary text-white font-bold uppercase tracking-widest text-xs hover:bg-primary transition-colors shadow-lg"
                             >
-                                Reserve Private Room
+                                {canReserve ? "Reserve Private Room" : "Join Waitlist (Private)"}
                             </button>
                         </div>
                     </div>
@@ -1291,24 +1306,33 @@ export default function RishikeshRetreatClient({ initialCurrency = "USD" }: { in
                     </p>
                     <div className="pt-4">
                         <button
-                            onClick={() => openBooking("Private Room")}
+                            onClick={() => openPrimaryAction("Private Room")}
                             className="px-10 py-4 bg-secondary text-white font-bold uppercase tracking-widest text-xs rounded-full hover:bg-white hover:text-primary transition-all shadow-2xl hover:scale-105 active:scale-95"
                         >
-                            Reserve Your Place
+                            {canReserve ? "Reserve Your Place" : "Join the Waitlist"}
                         </button>
                         <div className="text-xs text-white/60 mt-3">
-                            7 Days • 6 Nights • Rishikesh, India • Limited to 14 Places
+                            7 Days • 6 Nights • Rishikesh, India • {canReserve ? `${retreat.dateLabel} • Limited to 14 Places` : retreat.dateLabel}
                         </div>
                     </div>
                 </div>
             </section>
 
             {/* Interactive Modals */}
-            <RishikeshBookingModal
-                isOpen={isBookingOpen}
-                onClose={() => setIsBookingOpen(false)}
+            {canReserve && (
+                <RishikeshBookingModal
+                    isOpen={isBookingOpen}
+                    onClose={() => setIsBookingOpen(false)}
+                    cohorts={retreat.confirmedCohorts}
+                    initialRoom={selectedRoom}
+                    currency={currency}
+                />
+            )}
+
+            <RishikeshWaitlistModal
+                isOpen={isWaitlistOpen}
+                onClose={() => setIsWaitlistOpen(false)}
                 initialRoom={selectedRoom}
-                currency={currency}
             />
 
             <RishikeshGuideModal

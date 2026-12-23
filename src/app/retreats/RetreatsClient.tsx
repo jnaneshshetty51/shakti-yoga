@@ -4,6 +4,12 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import PageHeader from "@/components/PageHeader";
+import {
+    formatCohortDateRange,
+    isConfirmedFutureCohort,
+    matchesRetreatKey,
+    type RetreatsOverview,
+} from "@/lib/retreats-shared";
 
 interface Retreat {
     id: string;
@@ -15,50 +21,11 @@ interface Retreat {
     description: string | null;
     price: number | null;
     currency: string;
+    status?: string;
     converted?: { amount: number; currency: "INR" | "USD" } | null;
 }
 
 const KIND_LABEL: Record<string, string> = { RETREAT: "Retreat", WORKSHOP: "Workshop", EVENT: "Event" };
-
-function dateRange(start: string, end: string) {
-    const s = new Date(start), e = new Date(end);
-    const opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
-    return s.toDateString() === e.toDateString()
-        ? s.toLocaleDateString("en-IN", opts)
-        : `${s.toLocaleDateString("en-IN", opts)} – ${e.toLocaleDateString("en-IN", opts)}`;
-}
-
-const FEATURED_COHORTS = [
-    {
-        tag: "In-Person Immersion",
-        title: "Rishikesh Himalayan Sadhana Retreat",
-        location: "Rishikesh, Uttarakhand, India",
-        season: "Upcoming Cohort · October 2026",
-        image: null, // The Rishikesh card uses the homepage retreat photo.
-        highlights: [
-            "Dawn meditation & Ganga Aarti reflections",
-            "Advanced Pranayama & Kriya Sadhana with Acharya Swasthik",
-            "Silent contemplative mountain walks & Ayurvedic meals",
-            "Intimate cohort limited to 14 participants",
-        ],
-        badge: "Open for Applications",
-        href: "/retreats/rishikesh-yoga-retreat",
-    },
-    {
-        tag: "Coastal Immersion",
-        title: "Udupi Prana & Spine Restoration Retreat",
-        location: "Doddangudde Sanctuary, Udupi, Karnataka",
-        season: "Upcoming Cohort · December 2026",
-        image: "/workshops/workshop.webp",
-        highlights: [
-            "1:1 structural alignment & therapeutic spine decompression",
-            "Authentic South Indian Sattvic culinary workshop",
-            "Daily Temple & coastal morning walking meditations",
-            "Personalised post-retreat recovery blueprint",
-        ],
-        badge: "Early Access Waitlist",
-    },
-];
 
 const DAILY_RHYTHM = [
     { time: "06:00 AM", title: "Brahma Muhurta Pranayama & Japa", desc: "Awaken with silent breath awareness, cleansing kriyas, and centering." },
@@ -69,24 +36,58 @@ const DAILY_RHYTHM = [
     { time: "07:30 PM", title: "Evening Satsang & Gentle Reflection", desc: "Q&A with teachers, community sharing, and mindful silence until morning." },
 ];
 
-export default function RetreatsClient({ workshopImage, retreatImage }: {
+export default function RetreatsClient({
+    workshopImage,
+    retreatImage,
+    overview,
+    initialInterest,
+}: {
     workshopImage: string;
     retreatImage: string;
+    overview: RetreatsOverview;
+    initialInterest?: string;
 }) {
+    const { rishikesh, udupi } = overview.flagships;
+    const validInterests = new Set([
+        rishikesh.waitlistInterest,
+        udupi.waitlistInterest,
+        "Online Weekend Intensives",
+        "Either / Any Upcoming Cohort",
+    ]);
+    const defaultInterest =
+        initialInterest && validInterests.has(initialInterest)
+            ? initialInterest
+            : rishikesh.waitlistInterest;
+
     const [retreats, setRetreats] = useState<Retreat[] | null>(null);
     const [waitlistStatus, setWaitlistStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
     const [formData, setFormData] = useState({
         name: "",
         email: "",
         phone: "",
-        interest: "Rishikesh Himalayan Sadhana",
+        interest: defaultInterest,
         message: "",
     });
 
     useEffect(() => {
         fetch("/api/retreats")
             .then((r) => r.json())
-            .then((d) => setRetreats(d.retreats || []))
+            .then((d) => {
+                const rows: Retreat[] = d.retreats || [];
+                // Flagship retreats render in the curated cards below with canonical date/button state;
+                // only surface additional non-flagship confirmed future retreats/workshops/events here.
+                const now = new Date();
+                const filtered = rows.filter(
+                    (r) =>
+                        isConfirmedFutureCohort(
+                            { status: r.status ?? "PUBLISHED", startDate: r.startDate, endDate: r.endDate },
+                            now,
+                        ) &&
+                        !matchesRetreatKey(r, "rishikesh") &&
+                        !matchesRetreatKey(r, "udupi"),
+                );
+                setRetreats(filtered);
+            })
             .catch(() => setRetreats([]));
     }, []);
 
@@ -131,7 +132,7 @@ export default function RetreatsClient({ workshopImage, retreatImage }: {
                             >
                                 <span className="text-xs font-bold uppercase tracking-widest text-secondary">{KIND_LABEL[r.kind]}</span>
                                 <h3 className="font-serif text-2xl text-text mt-2">{r.name}</h3>
-                                <p className="text-sm text-text/60 mt-1">{dateRange(r.startDate, r.endDate)}</p>
+                                <p className="text-sm text-text/60 mt-1">{formatCohortDateRange(r.startDate, r.endDate)}</p>
                                 {r.location && <p className="text-sm text-text/70 mt-1">📍 {r.location}</p>}
                                 {r.price != null && (
                                     <p className="text-base font-bold text-primary mt-4">
@@ -161,8 +162,8 @@ export default function RetreatsClient({ workshopImage, retreatImage }: {
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-10">
-                    {FEATURED_COHORTS.map((cohort) => (
-                        <div key={cohort.title} className="bg-white rounded-3xl overflow-hidden border border-primary/10 shadow-sm hover:shadow-md transition-all flex flex-col">
+                    {overview.flagshipList.map((cohort) => (
+                        <div key={cohort.key} className="bg-white rounded-3xl overflow-hidden border border-primary/10 shadow-sm hover:shadow-md transition-all flex flex-col">
                             <div className="relative aspect-video w-full">
                                 <Image
                                     src={cohort.image ?? retreatImage}
@@ -175,12 +176,12 @@ export default function RetreatsClient({ workshopImage, retreatImage }: {
                                     {cohort.tag}
                                 </div>
                                 <div className="absolute bottom-4 right-4 bg-black/65 backdrop-blur-sm text-white px-3 py-1 rounded-full text-xs font-medium">
-                                    {cohort.badge}
+                                    {cohort.badgeLabel}
                                 </div>
                             </div>
                             <div className="p-6 sm:p-8 flex-1 flex flex-col justify-between">
                                 <div>
-                                    <p className="text-xs font-bold text-secondary uppercase tracking-widest">{cohort.season}</p>
+                                    <p className="text-xs font-bold text-secondary uppercase tracking-widest">{cohort.seasonEyebrow}</p>
                                     <h3 className="font-serif text-2xl text-primary mt-1 mb-2">{cohort.title}</h3>
                                     <p className="text-xs text-text/60 mb-5 flex items-center gap-1.5">
                                         <span>📍</span> {cohort.location}
@@ -194,21 +195,31 @@ export default function RetreatsClient({ workshopImage, retreatImage }: {
                                         ))}
                                     </ul>
                                 </div>
-                                {cohort.href ? (
+                                {cohort.canReserve && cohort.detailHref ? (
                                     <Link
-                                        href={cohort.href}
+                                        href={cohort.detailHref}
                                         className="block w-full py-3 bg-secondary text-white text-center font-sans text-xs font-bold uppercase tracking-widest rounded-xl hover:bg-primary transition-colors shadow-sm"
                                     >
-                                        Explore 7-Day Journey &amp; Reserve →
+                                        {cohort.ctaLabel}
                                     </Link>
                                 ) : (
-                                    <a
-                                        href="#inquiry-form"
-                                        onClick={() => setFormData((prev) => ({ ...prev, interest: cohort.title }))}
-                                        className="block w-full py-3 bg-primary text-white text-center font-sans text-xs font-bold uppercase tracking-widest rounded-xl hover:bg-secondary transition-colors"
-                                    >
-                                        Apply for Next Cohort →
-                                    </a>
+                                    <div className="space-y-2.5">
+                                        <a
+                                            href="#inquiry-form"
+                                            onClick={() => setFormData((prev) => ({ ...prev, interest: cohort.waitlistInterest }))}
+                                            className="block w-full py-3 bg-primary text-white text-center font-sans text-xs font-bold uppercase tracking-widest rounded-xl hover:bg-secondary transition-colors shadow-sm"
+                                        >
+                                            {cohort.ctaLabel}
+                                        </a>
+                                        {cohort.detailHref && (
+                                            <Link
+                                                href={cohort.detailHref}
+                                                className="block w-full py-2.5 border border-primary/20 text-primary text-center font-sans text-xs font-semibold uppercase tracking-widest rounded-xl hover:bg-primary/5 transition-colors"
+                                            >
+                                                View 7-Day Itinerary →
+                                            </Link>
+                                        )}
+                                    </div>
                                 )}
                             </div>
                         </div>
@@ -364,8 +375,12 @@ export default function RetreatsClient({ workshopImage, retreatImage }: {
                                         onChange={(e) => setFormData({ ...formData, interest: e.target.value })}
                                         className="w-full px-3.5 py-2.5 rounded-xl bg-stone-800 border border-white/20 text-white text-sm focus:outline-none focus:border-secondary"
                                     >
-                                        <option value="Rishikesh Himalayan Sadhana">Rishikesh Himalayan Sadhana (October 2026)</option>
-                                        <option value="Udupi Prana & Spine Restoration">Udupi Prana &amp; Spine Restoration (December 2026)</option>
+                                        <option value={rishikesh.waitlistInterest}>
+                                            {rishikesh.waitlistInterest} ({rishikesh.dateLabel})
+                                        </option>
+                                        <option value={udupi.waitlistInterest}>
+                                            {udupi.waitlistInterest} ({udupi.dateLabel})
+                                        </option>
                                         <option value="Online Weekend Intensives">Online Weekend Intensives</option>
                                         <option value="Either / Any Upcoming Cohort">Either / Any Upcoming Cohort</option>
                                     </select>

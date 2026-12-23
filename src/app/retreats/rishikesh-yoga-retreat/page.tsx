@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import RishikeshRetreatClient from "@/components/retreats/RishikeshRetreatClient";
 import { resolveRegion } from "@/lib/region";
+import { getRetreatsOverview } from "@/lib/retreats";
 
 // Prices follow the visitor's ₹/$ region (cookie / GeoIP), so render per request.
 export const dynamic = "force-dynamic";
@@ -49,15 +50,28 @@ export const metadata: Metadata = {
 };
 
 export default async function RishikeshYogaRetreatPage() {
+    const [overview, region] = await Promise.all([
+        getRetreatsOverview(),
+        resolveRegion(),
+    ]);
+    const rishikesh = overview.flagships.rishikesh;
+    const nextCohort = rishikesh.confirmedCohorts[0];
+
     const jsonLd = {
         "@context": "https://schema.org",
         "@type": "Event",
         "name": "7-Day Rishikesh Yoga & Wellness Retreat",
         "description": "A 7-day premium yoga, meditation, and Himalayan reset experience in Rishikesh, India by Shakti Yoga Kendra.",
         "image": "https://shaktiyoga.in/retreats/rishikesh/hero.jpg",
-        "startDate": "2026-03-15T08:00:00+05:30",
-        "endDate": "2026-03-21T12:00:00+05:30",
-        "eventStatus": "https://schema.org/EventScheduled",
+        ...(nextCohort
+            ? {
+                "startDate": nextCohort.startDateIso,
+                "endDate": nextCohort.endDateIso,
+                "eventStatus": "https://schema.org/EventScheduled",
+            }
+            : {
+                "eventStatus": "https://schema.org/EventPostponed",
+            }),
         "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
         "location": {
             "@type": "Place",
@@ -79,24 +93,26 @@ export default async function RishikeshYogaRetreatPage() {
             "name": "Acharya Swasthik",
             "jobTitle": "Founder & Lead Teacher"
         },
-        "offers": [
-            {
-                "@type": "Offer",
-                "name": "Twin Sharing Room (Early Bird)",
-                "price": "75000",
-                "priceCurrency": "INR",
-                "availability": "https://schema.org/InStock",
-                "validFrom": "2026-01-01"
-            },
-            {
-                "@type": "Offer",
-                "name": "Private Deluxe Room (Early Bird)",
-                "price": "95000",
-                "priceCurrency": "INR",
-                "availability": "https://schema.org/InStock",
-                "validFrom": "2026-01-01"
+        ...(nextCohort
+            ? {
+                "offers": [
+                    {
+                        "@type": "Offer",
+                        "name": "Twin Sharing Room (Early Bird)",
+                        "price": "75000",
+                        "priceCurrency": "INR",
+                        "availability": "https://schema.org/InStock",
+                    },
+                    {
+                        "@type": "Offer",
+                        "name": "Private Deluxe Room (Early Bird)",
+                        "price": "95000",
+                        "priceCurrency": "INR",
+                        "availability": "https://schema.org/InStock",
+                    }
+                ]
             }
-        ]
+            : {}),
     };
 
     return (
@@ -105,7 +121,10 @@ export default async function RishikeshYogaRetreatPage() {
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
             />
-            <RishikeshRetreatClient initialCurrency={(await resolveRegion()) === "IN" ? "INR" : "USD"} />
+            <RishikeshRetreatClient
+                initialCurrency={region === "IN" ? "INR" : "USD"}
+                retreat={rishikesh}
+            />
         </main>
     );
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import type { ResolvedCohortOption } from "@/lib/retreats-shared";
 import { 
     LuX, 
     LuCheck, 
@@ -19,20 +20,15 @@ import {
 interface RishikeshBookingModalProps {
     isOpen: boolean;
     onClose: () => void;
+    cohorts: ResolvedCohortOption[];
     initialRoom?: string;
     currency?: "INR" | "USD";
 }
 
-const COHORT_OPTIONS = [
-    { id: "spring-1", label: "March 15 – March 21, 2026", season: "Spring Blossom", spotsLeft: 4 },
-    { id: "spring-2", label: "April 12 – April 18, 2026", season: "Spring Equinox", spotsLeft: 3 },
-    { id: "autumn-1", label: "October 11 – October 17, 2026", season: "Himalayan Autumn", spotsLeft: 6 },
-    { id: "autumn-2", label: "November 08 – November 14, 2026", season: "Deep Sadhana", spotsLeft: 5 },
-];
-
 export default function RishikeshBookingModal({
     isOpen,
     onClose,
+    cohorts,
     initialRoom = "Private Room",
     currency = "USD",
 }: RishikeshBookingModalProps) {
@@ -42,7 +38,8 @@ export default function RishikeshBookingModal({
 
     // Form state
     const [formData, setFormData] = useState({
-        cohortDate: COHORT_OPTIONS[0].label,
+        cohortId: cohorts[0]?.id ?? "",
+        cohortDate: cohorts[0]?.label ?? "",
         roomType: initialRoom,
         guestCount: 1,
         name: "",
@@ -57,7 +54,16 @@ export default function RishikeshBookingModal({
         paymentPreference: "Credit Card (International Stripe / Razorpay)",
     });
 
-    if (!isOpen) return null;
+    useEffect(() => {
+        setFormData((prev) => ({
+            ...prev,
+            roomType: initialRoom,
+            cohortId: cohorts.some((c) => c.id === prev.cohortId) ? prev.cohortId : (cohorts[0]?.id ?? ""),
+            cohortDate: cohorts.some((c) => c.id === prev.cohortId) ? prev.cohortDate : (cohorts[0]?.label ?? ""),
+        }));
+    }, [cohorts, initialRoom]);
+
+    if (!isOpen || cohorts.length === 0) return null;
 
     const priceShared = currency === "USD" ? "$899" : "₹75,000";
     const pricePrivate = currency === "USD" ? "$1,140" : "₹95,000";
@@ -157,22 +163,22 @@ export default function RishikeshBookingModal({
                                     <LuCalendar className="text-secondary" /> Select Preferred Retreat Cohort
                                 </label>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    {COHORT_OPTIONS.map((c) => (
+                                    {cohorts.map((c) => (
                                         <button
                                             key={c.id}
                                             type="button"
-                                            onClick={() => setFormData({ ...formData, cohortDate: c.label })}
+                                            onClick={() => setFormData({ ...formData, cohortId: c.id, cohortDate: c.label })}
                                             className={`p-4 rounded-2xl text-left border transition-all ${
-                                                formData.cohortDate === c.label 
+                                                formData.cohortId === c.id
                                                     ? "border-secondary bg-secondary/10 ring-2 ring-secondary/30 shadow-sm"
                                                     : "border-gray-200 hover:border-gray-300 bg-white"
                                             }`}
                                         >
-                                            <div className="text-xs font-semibold text-secondary uppercase tracking-widest">{c.season}</div>
+                                            <div className="text-xs font-semibold text-secondary uppercase tracking-widest">{c.seasonLabel}</div>
                                             <div className="font-serif font-bold text-gray-900 mt-1">{c.label}</div>
                                             <div className="text-xs text-text/60 mt-1 flex items-center gap-1">
                                                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                                                Only {c.spotsLeft} places remaining
+                                                {c.capacity ? `Small group · Up to ${c.capacity} places` : "Confirmed cohort"}
                                             </div>
                                         </button>
                                     ))}

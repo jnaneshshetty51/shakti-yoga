@@ -21,9 +21,13 @@ import ForOrganizations from "@/components/ForOrganizations";
 import FAQ from "@/components/FAQ";
 import FinalCTA from "@/components/FinalCTA";
 import { getHomePageContent } from "@/lib/cms";
+import { getRetreatsOverview } from "@/lib/retreats";
 
 export default async function Home() {
-  const homeCms = await getHomePageContent();
+  const [homeCms, retreatsOverview] = await Promise.all([
+    getHomePageContent(),
+    getRetreatsOverview(),
+  ]);
 
   return (
     <main className="flex flex-col w-full">
@@ -44,7 +48,11 @@ export default async function Home() {
       />
       <RecentUpdates />
       <AppDownload appStoreUrl={homeCms.app_store_url} playStoreUrl={homeCms.play_store_url} />
-      <WorkshopsRetreats workshopImage={homeCms.workshop_image} retreatImage={homeCms.retreat_image} />
+      <WorkshopsRetreats
+        workshopImage={homeCms.workshop_image}
+        retreatImage={homeCms.retreat_image}
+        retreatSummary={retreatsOverview.homepage}
+      />
       <ForOrganizations />
       <FAQ />
       <FinalCTA />

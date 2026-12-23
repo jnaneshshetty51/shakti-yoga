@@ -12,10 +12,8 @@ export async function GET(request: Request) {
         const retreats = await prisma.retreat.findMany({
             where: {
                 status: 'PUBLISHED',
-                // A short grace window past endDate (matches /api/challenges'
-                // own pattern) rather than an instant cutoff, so something
-                // that just wrapped up doesn't disappear mid-conversation.
-                endDate: { gte: new Date(now.getTime() - 7 * 86_400_000) },
+                startDate: { gt: now },
+                endDate: { gte: now },
                 ...(kind && kind !== 'all' ? { kind: kind.toUpperCase() as RetreatKind } : {}),
             },
             orderBy: { startDate: 'asc' },
