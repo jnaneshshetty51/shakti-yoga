@@ -1,8 +1,8 @@
 import Image from 'next/image';
-import Link from 'next/link';
 import { priceFor, formatPrice } from '@/lib/pricing';
 import { resolvedPlans } from '@/lib/plans';
 import { resolveRegion } from '@/lib/region';
+import TherapyJourneyActions from '@/components/TherapyJourneyActions';
 
 export default async function YogaTherapy({ image = "/therapy.webp" }: { image?: string }) {
     const [region, PLANS] = await Promise.all([resolveRegion(), resolvedPlans()]);
@@ -45,27 +45,20 @@ export default async function YogaTherapy({ image = "/therapy.webp" }: { image?:
                         </li>
                     </ul>
 
-                    <div className="flex flex-col sm:flex-row gap-4 w-full mb-8 sm:mb-10">
-                        <Link href="/yoga-therapy/start" className="w-full sm:w-auto px-6 py-3.5 bg-primary text-white font-sans text-sm uppercase tracking-widest rounded hover:bg-secondary transition-colors text-center font-bold">
-                            Book Therapy Plan ({priceStr})
-                        </Link>
-                        <Link href="/yoga-therapy/start" className="w-full sm:w-auto px-6 py-3.5 border border-primary text-primary font-sans text-sm uppercase tracking-widest rounded hover:bg-primary/5 transition-colors text-center font-bold">
-                            Talk to Us First
-                        </Link>
-                    </div>
+                    <TherapyJourneyActions priceStr={priceStr} />
 
-                    <div className="border-t border-primary/10 pt-6">
-                        <p className="font-sans text-xs uppercase tracking-widest text-secondary mb-3">Yoga Therapy Begins With Understanding You</p>
+                    <div className="border-t border-primary/10 pt-6 mt-8 sm:mt-10">
+                        <p className="font-sans text-xs uppercase tracking-widest text-secondary mb-3">Your 1:1 Therapy Journey</p>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-2 font-sans text-xs sm:text-sm text-text/70">
-                            <span>Assessment</span>
+                            <span>Free Account</span>
                             <span className="text-secondary">→</span>
-                            <span>Consultation</span>
+                            <span>5-Min Assessment or 15-Min Call</span>
                             <span className="text-secondary">→</span>
-                            <span>Personalized Recommendation</span>
+                            <span>Plan Recommendation</span>
+                            <span className="text-secondary">→</span>
+                            <span>60-Min Initial Consultation (on Confirmation)</span>
                             <span className="text-secondary">→</span>
                             <span>Guided Sessions</span>
-                            <span className="text-secondary">→</span>
-                            <span>Progress</span>
                         </div>
                     </div>
                 </div>

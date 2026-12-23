@@ -236,17 +236,25 @@ export default function TherapyIntakePage() {
     if (!user) {
         return (
             <main className="min-h-screen flex items-center justify-center bg-accent/30 py-20 px-4">
-                <div className="max-w-md w-full bg-white p-8 rounded-lg shadow-xl text-center">
-                    <h1 className="font-serif text-3xl text-primary mb-4">Create Account</h1>
-                    <p className="text-text/70 mb-8">Log in or sign up to begin your Yoga Therapy assessment.</p>
-                    <div className="space-y-4">
-                        <Link href={`/signup?from=${encodeURIComponent("/yoga-therapy/intake")}`} className="block w-full py-3 bg-secondary text-white font-bold uppercase tracking-widest rounded hover:bg-primary transition-colors">
-                            Create Account
+                <div className="max-w-md w-full bg-white p-8 rounded-2xl shadow-xl border-t-4 border-secondary text-center">
+                    <span className="inline-block px-3 py-1 bg-secondary/10 text-secondary text-xs font-bold uppercase tracking-widest rounded-full mb-4">
+                        Free Account Required
+                    </span>
+                    <h1 className="font-serif text-3xl text-primary mb-3">Start Your Therapy Assessment</h1>
+                    <p className="text-text/70 text-sm mb-6 leading-relaxed">
+                        Create a free account or log in to complete your confidential 5-minute health assessment. Submitting an assessment is free and does not charge your card—after review, you can choose whether to enrol (including a confirmed 60-minute initial consultation).
+                    </p>
+                    <div className="space-y-3">
+                        <Link href={`/signup?from=${encodeURIComponent("/yoga-therapy/intake")}`} className="block w-full py-3.5 bg-secondary text-white font-bold uppercase tracking-widest text-sm rounded-full hover:bg-primary transition-colors">
+                            Create Free Account
                         </Link>
-                        <Link href={`/login?from=${encodeURIComponent("/yoga-therapy/intake")}`} className="block w-full py-3 border border-primary text-primary font-bold uppercase tracking-widest rounded hover:bg-primary/5 transition-colors">
+                        <Link href={`/login?from=${encodeURIComponent("/yoga-therapy/intake")}`} className="block w-full py-3.5 border border-primary text-primary font-bold uppercase tracking-widest text-sm rounded-full hover:bg-primary/5 transition-colors">
                             Log In
                         </Link>
                     </div>
+                    <p className="mt-5 text-xs text-text/60">
+                        Yoga therapy is complementary support and does not replace care from your physician.
+                    </p>
                 </div>
             </main>
         );

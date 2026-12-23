@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { signupPhoneError } from "@/lib/signup-phone";
+import { getAuthDestinationBanner } from "@/lib/therapy-journey";
 
 function refFromUrl(): string {
     if (typeof window === "undefined") return "";
@@ -26,6 +27,7 @@ const TIMEZONES = [
 
 function SignupForm() {
     const from = useSearchParams().get("from");
+    const destinationBanner = getAuthDestinationBanner(from);
     // Keep the visitor's destination when they switch to the log-in form.
     const loginHref = from ? `/login?from=${encodeURIComponent(from)}` : "/login";
     const { register } = useAuth();
@@ -110,6 +112,13 @@ function SignupForm() {
                     </Link>
                     <h2 className="mt-3 text-lg text-gray-500">Create Account</h2>
                 </div>
+
+                {destinationBanner && (
+                    <div className="mb-4 p-3.5 bg-primary/10 border border-primary/20 text-primary rounded-xl text-sm">
+                        <div className="font-semibold">{destinationBanner.title}</div>
+                        <p className="text-xs text-primary/80 mt-0.5">{destinationBanner.detail}</p>
+                    </div>
+                )}
 
                 {error && (
                     <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 text-red-600 rounded-lg text-sm">

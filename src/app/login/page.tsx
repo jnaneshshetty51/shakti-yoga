@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { getAuthDestinationBanner } from "@/lib/therapy-journey";
 
 function LoginForm() {
     const { login } = useAuth();
@@ -12,6 +13,7 @@ function LoginForm() {
     // Carried across the signup/log-in switch so a visitor mid-funnel keeps their
     // destination (a class, a plan checkout) whichever form they end up using.
     const from = params.get("from");
+    const destinationBanner = getAuthDestinationBanner(from);
     const swapHref = from ? `/signup?from=${encodeURIComponent(from)}` : "/signup";
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -79,6 +81,13 @@ function LoginForm() {
                     </Link>
                     <h2 className="mt-3 text-lg text-gray-500">Welcome back</h2>
                 </div>
+
+                {destinationBanner && (
+                    <div className="mb-4 p-3.5 bg-primary/10 border border-primary/20 text-primary rounded-xl text-sm">
+                        <div className="font-semibold">{destinationBanner.title}</div>
+                        <p className="text-xs text-primary/80 mt-0.5">{destinationBanner.detail}</p>
+                    </div>
+                )}
 
                 {verify === "done" && (
                     <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">

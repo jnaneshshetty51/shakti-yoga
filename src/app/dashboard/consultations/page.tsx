@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { PageHeader, Card, Badge, statusTone, useConfirmDialog } from "@/components/ui";
+import { formatConsultationSlotTimes } from "@/lib/therapy-journey";
 
 interface Session {
     id: string;
@@ -17,11 +18,22 @@ interface Session {
 function istDateKey(d: Date) {
     return new Date(d.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
 }
-function fmt(iso: string) {
+function fmtIst(iso: string) {
     return new Date(iso).toLocaleString("en-IN", {
         weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
         hour12: true, timeZone: "Asia/Kolkata",
     });
+}
+function fmtLocal(iso: string, timeZone: string) {
+    if (!timeZone || timeZone === "Asia/Kolkata" || timeZone === "Asia/Calcutta") return null;
+    try {
+        return new Date(iso).toLocaleString("en-US", {
+            weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
+            hour12: true, timeZone, timeZoneName: "short",
+        });
+    } catch {
+        return null;
+    }
 }
 
 export default function ConsultationsPage() {
@@ -50,6 +62,13 @@ export default function ConsultationsPage() {
     const [rescheduleSlotsLoading, setRescheduleSlotsLoading] = useState(false);
     const [reschedulePickSlot, setReschedulePickSlot] = useState<string | null>(null);
     const renderNow = useRef(Date.now()).current;
+    const visitorTimeZone = useMemo(() => {
+        try {
+            return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
+        } catch {
+            return "Asia/Kolkata";
+        }
+    }, []);
 
     const loadSessions = useCallback(async () => {
         setLoading(true);
@@ -185,7 +204,7 @@ export default function ConsultationsPage() {
     return (
         <div className="max-w-4xl">
             {dialog}
-            <PageHeader title="Free consultation" subtitle="Book or manage your consultation with our team.">
+            <PageHeader title="Free 15-minute consultation" subtitle="Book or manage your discovery call with our team. A detailed 60-minute initial consultation follows assessment review and confirmed plan enrolment.">
                 <Link href="/dashboard/therapy/schedule" className="text-xs font-semibold text-primary hover:text-secondary">Therapy schedule →</Link>
             </PageHeader>
 
@@ -215,16 +234,24 @@ export default function ConsultationsPage() {
                     ) : slots.length === 0 ? (
                         <p className="text-sm text-gray-400">No open slots that day. Try another date.</p>
                     ) : (
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                            {slots.map((s) => (
-                                <button
-                                    key={s}
-                                    onClick={() => setPickSlot(s)}
-                                    className={`p-2.5 rounded-xl border text-sm transition-colors ${pickSlot === s ? "bg-secondary text-white border-secondary font-semibold" : "border-gray-200 hover:border-secondary/40 text-gray-600"}`}
-                                >
-                                    {s.split(" - ")[0]}
-                                </button>
-                            ))}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                            {slots.map((s) => {
+                                const { istLabel, localLabel } = formatConsultationSlotTimes(pickDate, s, visitorTimeZone);
+                                return (
+                                    <button
+                                        key={s}
+                                        onClick={() => setPickSlot(s)}
+                                        className={`p-3 rounded-xl border text-left transition-colors ${pickSlot === s ? "bg-secondary text-white border-secondary font-semibold" : "border-gray-200 hover:border-secondary/40 text-gray-700"}`}
+                                    >
+                                        <div className="text-sm font-medium">{istLabel}</div>
+                                        {localLabel && (
+                                            <div className={`text-[11px] mt-0.5 ${pickSlot === s ? "text-white/90" : "text-gray-500"}`}>
+                                                Your time: {localLabel}
+                                            </div>
+                                        )}
+                                    </button>
+                                );
+                            })}
                         </div>
                     )}
                     {!slotsLoading && slots.length > 0 && slotsSource === "default" && (
@@ -260,7 +287,12 @@ export default function ConsultationsPage() {
                             return (
                                 <Card key={s.id} padded className="flex flex-wrap items-center justify-between gap-3">
                                     <div>
-                                        <div className="font-bold text-gray-800">{fmt(s.date)} IST</div>
+                                        <div className="font-bold text-gray-800">{fmtIst(s.date)} IST</div>
+                                        {fmtLocal(s.date, visitorTimeZone) && (
+                                            <div className="text-xs text-gray-600 mt-0.5">
+                                                Your time: {fmtLocal(s.date, visitorTimeZone)}
+                                            </div>
+                                        )}
                                         <div className="text-xs text-gray-500 mt-0.5">
                                             Consultation · {s.teacher} · <span className="capitalize">{s.status.toLowerCase()}</span>
                                         </div>
@@ -295,7 +327,10 @@ export default function ConsultationsPage() {
                         {past.map((s) => (
                             <div key={s.id} className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 text-sm">
                                 <div>
-                                    <span className="font-medium text-gray-700">{fmt(s.date)}</span>
+                                    <span className="font-medium text-gray-700">{fmtIst(s.date)} IST</span>
+                                    {fmtLocal(s.date, visitorTimeZone) && (
+                                        <span className="text-xs text-gray-500 ml-2">({fmtLocal(s.date, visitorTimeZone)})</span>
+                                    )}
                                     <span className="text-xs text-gray-400 ml-2">with {s.teacher}</span>
                                 </div>
                                 <Badge tone={statusTone(s.status)}>{s.status.replace("_", " ").toLowerCase()}</Badge>
@@ -311,7 +346,7 @@ export default function ConsultationsPage() {
                     <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6">
                         <h3 className="font-serif text-xl text-gray-800 mb-1">Reschedule your session</h3>
                         <p className="text-sm text-gray-500 mb-4">
-                            Current session: <strong className="text-gray-700">{fmt(reschedulingSession.date)}</strong> with {reschedulingSession.teacher}.
+                            Current session: <strong className="text-gray-700">{fmtIst(reschedulingSession.date)} IST</strong> with {reschedulingSession.teacher}.
                         </p>
 
                         <div className="flex gap-2 overflow-x-auto pb-2 mb-4">
@@ -336,16 +371,24 @@ export default function ConsultationsPage() {
                         ) : rescheduleSlots.length === 0 ? (
                             <p className="text-sm text-gray-400">No open slots on that day. Try another date.</p>
                         ) : (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-6">
-                                {rescheduleSlots.map((s) => (
-                                    <button
-                                        key={s}
-                                        onClick={() => setReschedulePickSlot(s)}
-                                        className={`p-2.5 rounded-xl border text-sm transition-colors ${reschedulePickSlot === s ? "bg-secondary text-white border-secondary font-semibold" : "border-gray-200 hover:border-secondary/40 text-gray-600"}`}
-                                    >
-                                        {s.split(" - ")[0]}
-                                    </button>
-                                ))}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mb-6">
+                                {rescheduleSlots.map((s) => {
+                                    const { istLabel, localLabel } = formatConsultationSlotTimes(rescheduleDate, s, visitorTimeZone);
+                                    return (
+                                        <button
+                                            key={s}
+                                            onClick={() => setReschedulePickSlot(s)}
+                                            className={`p-2.5 rounded-xl border text-left transition-colors ${reschedulePickSlot === s ? "bg-secondary text-white border-secondary font-semibold" : "border-gray-200 hover:border-secondary/40 text-gray-700"}`}
+                                        >
+                                            <div className="text-sm font-medium">{istLabel}</div>
+                                            {localLabel && (
+                                                <div className={`text-[11px] mt-0.5 ${reschedulePickSlot === s ? "text-white/90" : "text-gray-500"}`}>
+                                                    Your time: {localLabel}
+                                                </div>
+                                            )}
+                                        </button>
+                                    );
+                                })}
                             </div>
                         )}
                         {!rescheduleSlotsLoading && rescheduleSlots.length > 0 && rescheduleSlotsSource === "default" && (
