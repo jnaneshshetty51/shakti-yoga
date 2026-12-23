@@ -279,6 +279,85 @@ function localeForZone(zone: string): string {
     return 'en-US';
 }
 
+const WORKERD_TZ_NAMES: Record<
+    string,
+    { stdOffset: string; stdShort: string; stdLong: string; dstOffset?: string; dstShort?: string; dstLong?: string }
+> = {
+    'Europe/London': {
+        stdOffset: 'GMT',
+        stdShort: 'GMT',
+        stdLong: 'Greenwich Mean Time',
+        dstOffset: 'GMT+1',
+        dstShort: 'BST',
+        dstLong: 'British Summer Time',
+    },
+    'Europe/Paris': {
+        stdOffset: 'GMT+1',
+        stdShort: 'CET',
+        stdLong: 'Central European Standard Time',
+        dstOffset: 'GMT+2',
+        dstShort: 'CEST',
+        dstLong: 'Central European Summer Time',
+    },
+    'Europe/Berlin': {
+        stdOffset: 'GMT+1',
+        stdShort: 'CET',
+        stdLong: 'Central European Standard Time',
+        dstOffset: 'GMT+2',
+        dstShort: 'CEST',
+        dstLong: 'Central European Summer Time',
+    },
+    'Australia/Sydney': {
+        stdOffset: 'GMT+10',
+        stdShort: 'AEST',
+        stdLong: 'Australian Eastern Standard Time',
+        dstOffset: 'GMT+11',
+        dstShort: 'AEDT',
+        dstLong: 'Australian Eastern Daylight Time',
+    },
+    'Australia/Melbourne': {
+        stdOffset: 'GMT+10',
+        stdShort: 'AEST',
+        stdLong: 'Australian Eastern Standard Time',
+        dstOffset: 'GMT+11',
+        dstShort: 'AEDT',
+        dstLong: 'Australian Eastern Daylight Time',
+    },
+    'Australia/Brisbane': {
+        stdOffset: 'GMT+10',
+        stdShort: 'AEST',
+        stdLong: 'Australian Eastern Standard Time',
+    },
+};
+
+function offsetKey(at: Date, zone: string): string | null {
+    try {
+        const part = new Intl.DateTimeFormat('en-US', {
+            timeZone: zone,
+            timeZoneName: 'shortOffset',
+        })
+            .formatToParts(at)
+            .find((p) => p.type === 'timeZoneName')?.value;
+        return part || null;
+    } catch {
+        return null;
+    }
+}
+
+function resolveWorkerdFallback(at: Date, zone: string, kind: 'short' | 'long'): string | null {
+    const spec = WORKERD_TZ_NAMES[zone];
+    if (!spec) return null;
+    const off = offsetKey(at, zone);
+    if (!off) return null;
+    if (spec.dstOffset && off === spec.dstOffset) {
+        return kind === 'short' ? spec.dstShort! : spec.dstLong!;
+    }
+    if (off === spec.stdOffset || (spec.stdOffset === 'GMT' && off === 'GMT+0')) {
+        return kind === 'short' ? spec.stdShort : spec.stdLong;
+    }
+    return null;
+}
+
 function zoneShortName(at: Date, zone: string): string {
     try {
         const part = new Intl.DateTimeFormat(localeForZone(zone), {
@@ -287,7 +366,8 @@ function zoneShortName(at: Date, zone: string): string {
         })
             .formatToParts(at)
             .find((p) => p.type === 'timeZoneName')?.value;
-        return part || zone;
+        if (part && !/^GMT(?:[+-]\d+)?$/.test(part)) return part;
+        return resolveWorkerdFallback(at, zone, 'short') ?? part ?? zone;
     } catch {
         return zone;
     }
@@ -301,7 +381,8 @@ function zoneLongName(at: Date, zone: string): string {
         })
             .formatToParts(at)
             .find((p) => p.type === 'timeZoneName')?.value;
-        return part || zone;
+        if (part && !/^GMT[+-]/.test(part)) return part;
+        return resolveWorkerdFallback(at, zone, 'long') ?? part ?? zone;
     } catch {
         return zone;
     }
