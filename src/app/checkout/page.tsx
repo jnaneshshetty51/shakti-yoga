@@ -8,7 +8,7 @@ import { getPlan, formatPrice, priceFor, regionFor } from "@/lib/pricing";
 import { stashReturnIntent } from "@/lib/nav";
 import {
     inferTimeZoneFromIana,
-    isTimeZoneKey,
+    normalizeTimeZoneKey,
     type EverydayBatch,
     type TimeZoneKey,
 } from "@/lib/batch-schedule";
@@ -42,7 +42,7 @@ function CheckoutContent() {
     const isFree = codePlan.interval === "trial";
 
     const [selectedTz, setSelectedTz] = useState<TimeZoneKey>(
-        isTimeZoneKey(tzParam) ? tzParam : "IST",
+        normalizeTimeZoneKey(tzParam) ?? "IST",
     );
     const [batchState, setBatchState] = useState<{
         loading: boolean;
@@ -116,8 +116,9 @@ function CheckoutContent() {
 
     // Keep batch/timezone aligned with URL params (or infer local timezone when absent).
     useEffect(() => {
-        if (isTimeZoneKey(tzParam)) {
-            setSelectedTz(tzParam);
+        const parsedTz = normalizeTimeZoneKey(tzParam);
+        if (parsedTz) {
+            setSelectedTz(parsedTz);
             return;
         }
         try {
@@ -160,8 +161,9 @@ function CheckoutContent() {
         const nextBatch = overrides?.batch !== undefined ? overrides.batch : batchParam;
         if (nextBatch) params.set("batch", nextBatch);
         else params.delete("batch");
-        const nextTz = overrides?.tz ?? (isTimeZoneKey(tzParam) ? tzParam : selectedTz);
-        if (nextBatch || isTimeZoneKey(tzParam) || overrides?.tz) params.set("tz", nextTz);
+        const normalizedTzParam = normalizeTimeZoneKey(tzParam);
+        const nextTz = overrides?.tz ?? normalizedTzParam ?? selectedTz;
+        if (nextBatch || normalizedTzParam || overrides?.tz) params.set("tz", nextTz);
         return `/checkout?${params.toString()}`;
     };
 

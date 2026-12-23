@@ -1,17 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import PageHeader from "@/components/PageHeader";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import {
     TIMEZONE_LABELS,
+    buildScheduleForIanaZone,
     checkoutHrefForBatch,
+    matchPresetTimeZoneKey,
     type EverydayBatch,
     type TimeZoneKey,
+    type ZoneScheduleEntry,
 } from "@/lib/batch-schedule";
 
 export type { EverydayBatch, TimeZoneKey };
+
+type SelectedZone = TimeZoneKey | "CUSTOM";
+
+const TZ_ORDER: TimeZoneKey[] = ["IST", "LONDON", "EUROPE", "SYDNEY", "BRISBANE", "EST", "PST"];
+
+function formatCustomCityLabel(iana: string): string {
+    const city = iana.split("/").pop()?.replace(/_/g, " ");
+    return city ? `Local (${city})` : "Local Timezone";
+}
 
 const PLAN_BADGE: Record<string, { label: string; className: string }> = {
     EVERYDAY_YOGA: { label: "Everyday Yoga", className: "bg-emerald-100 text-emerald-800" },
@@ -29,11 +41,57 @@ export default function EverydayYogaClient({
     videoTitle: string;
     batches: EverydayBatch[];
 }) {
-    const [selectedTz, setSelectedTz] = useState<TimeZoneKey>("IST");
+    const [selectedTz, setSelectedTz] = useState<SelectedZone>("IST");
+    const [customIana, setCustomIana] = useState<string | null>(null);
+    const [autoDetectedNote, setAutoDetectedNote] = useState(false);
     const { user } = useAuth();
     // Anyone with a live pass books from their own schedule; everyone else is
     // shopping, so the slot CTA goes to checkout rather than to the trial.
     const canBook = !!user && user.role !== "visitor";
+
+    useEffect(() => {
+        try {
+            const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            if (!browserTz) return;
+            const preset = matchPresetTimeZoneKey(browserTz);
+            if (preset) {
+                setSelectedTz(preset);
+                setCustomIana(null);
+                setAutoDetectedNote(preset !== "IST");
+            } else {
+                setCustomIana(browserTz);
+                setSelectedTz("CUSTOM");
+                setAutoDetectedNote(true);
+            }
+        } catch {
+            // keep IST fallback
+        }
+    }, []);
+
+    const selectPresetTz = (tz: TimeZoneKey) => {
+        setSelectedTz(tz);
+        setAutoDetectedNote(false);
+    };
+
+    const resolveSlotSchedule = (slot: EverydayBatch): ZoneScheduleEntry => {
+        if (selectedTz === "CUSTOM" && customIana) {
+            return buildScheduleForIanaZone(
+                slot.timeSlot ?? slot.schedule.IST.time,
+                slot.durationMin,
+                slot.daysOfWeek ?? ["Mon-Fri"],
+                customIana,
+            );
+        }
+        const key: TimeZoneKey = selectedTz === "CUSTOM" ? "IST" : selectedTz;
+        return slot.schedule[key];
+    };
+
+    const checkoutTzKey: TimeZoneKey = selectedTz === "CUSTOM" ? "IST" : selectedTz;
+    const sampleEntry = batches[0] ? resolveSlotSchedule(batches[0]) : null;
+    const activeHeading =
+        selectedTz === "CUSTOM" && customIana
+            ? `${formatCustomCityLabel(customIana)}${sampleEntry ? ` — ${sampleEntry.tzLong} (${sampleEntry.iana})` : ` (${customIana})`}`
+            : `${TIMEZONE_LABELS[selectedTz === "CUSTOM" ? "IST" : selectedTz].region}${sampleEntry ? ` — ${sampleEntry.tzLong} (${sampleEntry.iana})` : ` (${TIMEZONE_LABELS[selectedTz === "CUSTOM" ? "IST" : selectedTz].iana})`}`;
 
     return (
         <main className="bg-background min-h-screen">
@@ -97,13 +155,31 @@ export default function EverydayYogaClient({
                 </div>
 
                 {/* Time Zone Buttons */}
-                <div className="flex flex-wrap justify-center gap-2 sm:gap-3 mb-8">
-                    {(Object.keys(TIMEZONE_LABELS) as TimeZoneKey[]).map((tz) => (
+                <div className="flex flex-wrap justify-center gap-2 sm:gap-2.5 mb-6" role="group" aria-label="Select city or timezone">
+                    {customIana && (
+                        <button
+                            type="button"
+                            aria-pressed={selectedTz === "CUSTOM"}
+                            onClick={() => {
+                                setSelectedTz("CUSTOM");
+                                setAutoDetectedNote(true);
+                            }}
+                            className={`px-3.5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all ${
+                                selectedTz === "CUSTOM"
+                                    ? "bg-primary text-white shadow-md transform scale-105"
+                                    : "bg-white text-text/70 border border-primary/10 hover:border-secondary hover:text-secondary"
+                            }`}
+                        >
+                            {formatCustomCityLabel(customIana)}
+                        </button>
+                    )}
+                    {TZ_ORDER.map((tz) => (
                         <button
                             key={tz}
+                            type="button"
                             aria-pressed={selectedTz === tz}
-                            onClick={() => setSelectedTz(tz)}
-                            className={`px-4 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all ${
+                            onClick={() => selectPresetTz(tz)}
+                            className={`px-3.5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all ${
                                 selectedTz === tz
                                     ? "bg-primary text-white shadow-md transform scale-105"
                                     : "bg-white text-text/70 border border-primary/10 hover:border-secondary hover:text-secondary"
@@ -114,9 +190,16 @@ export default function EverydayYogaClient({
                     ))}
                 </div>
 
-                <p className="text-center text-xs text-text/60 mb-6 italic">
-                    Showing times for: <span className="font-bold text-primary">{TIMEZONE_LABELS[selectedTz].region}</span>
-                </p>
+                <div className="text-center text-xs text-text/65 mb-6 space-y-1">
+                    <p>
+                        Showing times for: <span className="font-bold text-primary">{activeHeading}</span>
+                    </p>
+                    {autoDetectedNote && (
+                        <p className="italic text-text/55">
+                            Auto-detected from your device timezone. Switch to any city above anytime.
+                        </p>
+                    )}
+                </div>
 
                 {/* Schedule Table */}
                 <div className="bg-white rounded-2xl shadow-sm border border-primary/15 overflow-hidden">
@@ -132,6 +215,7 @@ export default function EverydayYogaClient({
                         <div className="divide-y divide-gray-100">
                             {batches.map((slot) => {
                                 const badge = PLAN_BADGE[slot.planType] ?? PLAN_BADGE.EVERYDAY_YOGA;
+                                const slotView = resolveSlotSchedule(slot);
                                 return (
                                     <div
                                         key={slot.id}
@@ -139,7 +223,10 @@ export default function EverydayYogaClient({
                                     >
                                         <div className="md:w-1/3">
                                             <span className="font-mono text-base sm:text-lg font-bold text-primary block">
-                                                {slot.schedule[selectedTz].time}
+                                                {slotView.time}{" "}
+                                                <span className="text-xs font-sans font-semibold text-secondary">
+                                                    {slotView.tzShort}
+                                                </span>
                                             </span>
                                             <span className="font-serif text-lg text-text font-bold mt-0.5 block">
                                                 {slot.name}
@@ -152,8 +239,8 @@ export default function EverydayYogaClient({
                                         </div>
 
                                         <div className="md:w-1/2">
-                                            <p className="font-sans text-xs sm:text-sm text-text/75 leading-relaxed">
-                                                {slot.schedule[selectedTz].daysLabel} · {slot.durationMin} min live on Google Meet
+                                            <p className="font-sans text-xs sm:text-sm text-text/80 leading-relaxed">
+                                                <strong className="text-primary">{slotView.daysLabel}</strong> · {slotView.tzLong} · {slot.durationMin} min live on Google Meet
                                                 {slot.teacherName ? ` · Guided by ${slot.teacherName}` : ""}
                                             </p>
                                         </div>
@@ -168,7 +255,7 @@ export default function EverydayYogaClient({
                                                 </Link>
                                             ) : (
                                                 <Link
-                                                    href={checkoutHrefForBatch(slot.id, slot.planType, selectedTz)}
+                                                    href={checkoutHrefForBatch(slot.id, slot.planType, checkoutTzKey)}
                                                     className="inline-block px-4 py-2 bg-secondary text-white text-xs font-bold uppercase tracking-wider rounded-lg hover:bg-primary transition-colors text-center"
                                                 >
                                                     Join This Batch →

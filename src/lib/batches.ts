@@ -26,6 +26,8 @@ export function toEverydayBatch(batch: BatchRecord, referenceDate?: Date): Every
         planType: batch.planType,
         durationMin: batch.durationMin,
         teacherName: batch.teacher?.name ?? null,
+        daysOfWeek: batch.daysOfWeek,
+        timeSlot: batch.timeSlot,
         schedule,
     };
 }

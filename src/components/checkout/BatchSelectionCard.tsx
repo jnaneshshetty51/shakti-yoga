@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { TIMEZONE_LABELS, type EverydayBatch, type TimeZoneKey } from "@/lib/batch-schedule";
 
-const TZ_KEYS = Object.keys(TIMEZONE_LABELS) as TimeZoneKey[];
+const TZ_KEYS: TimeZoneKey[] = ["IST", "LONDON", "EUROPE", "SYDNEY", "BRISBANE", "EST", "PST"];
 
 export default function BatchSelectionCard({
     selectedBatch,
@@ -61,7 +61,7 @@ export default function BatchSelectionCard({
                                     : "bg-white text-text/70 border border-gray-200 hover:border-secondary"
                             }`}
                         >
-                            {tz}
+                            {TIMEZONE_LABELS[tz].shortLabel}
                         </button>
                     ))}
                 </div>
@@ -100,10 +100,10 @@ export default function BatchSelectionCard({
                         )}
                     </div>
                     <p className="text-xs font-semibold text-gray-800">
-                        {slot.daysLabel} · {slot.time}
+                        {slot.daysLabel} · {slot.time} ({slot.tzShort})
                     </p>
                     <p className="text-[11px] text-text/60">
-                        {TIMEZONE_LABELS[selectedTz].region} · {selectedBatch.durationMin} min live on Google Meet
+                        {TIMEZONE_LABELS[selectedTz].region} ({slot.tzLong}) · {selectedBatch.durationMin} min live on Google Meet
                     </p>
                 </div>
             )}

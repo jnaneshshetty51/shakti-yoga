@@ -3,7 +3,15 @@
  * Safe to import from client components, server routes, and Node unit tests (no DB imports).
  */
 
-export type TimeZoneKey = 'IST' | 'EST' | 'PST' | 'GMT' | 'AEST';
+export type TimeZoneKey = 'IST' | 'LONDON' | 'EUROPE' | 'SYDNEY' | 'BRISBANE' | 'EST' | 'PST';
+
+export interface ZoneScheduleEntry {
+    time: string;
+    tzShort: string;
+    tzLong: string;
+    daysLabel: string;
+    iana: string;
+}
 
 export interface EverydayBatch {
     id: string;
@@ -11,40 +19,119 @@ export interface EverydayBatch {
     planType: string;
     durationMin: number;
     teacherName: string | null;
-    schedule: Record<TimeZoneKey, { time: string; daysLabel: string }>;
+    daysOfWeek?: string[];
+    timeSlot?: string;
+    schedule: Record<TimeZoneKey, ZoneScheduleEntry>;
 }
 
 export const TZ_IANA: Record<TimeZoneKey, string> = {
     IST: 'Asia/Kolkata',
+    LONDON: 'Europe/London',
+    EUROPE: 'Europe/Paris',
+    SYDNEY: 'Australia/Sydney',
+    BRISBANE: 'Australia/Brisbane',
     EST: 'America/New_York',
     PST: 'America/Los_Angeles',
-    GMT: 'Europe/London',
-    AEST: 'Australia/Sydney',
 };
 
-export const TIMEZONE_LABELS: Record<TimeZoneKey, { name: string; region: string }> = {
-    IST: { name: 'India (IST)', region: 'India Standard Time (UTC+5:30)' },
-    EST: { name: 'US East (EST/EDT)', region: 'New York, Toronto, Atlanta' },
-    PST: { name: 'US West (PST/PDT)', region: 'California, Vancouver, Seattle' },
-    GMT: { name: 'UK & Europe (GMT/BST)', region: 'London, Dublin, Western Europe' },
-    AEST: { name: 'Australia (AEST/AEDT)', region: 'Sydney, Melbourne, Brisbane' },
+export const TIMEZONE_LABELS: Record<
+    TimeZoneKey,
+    { name: string; shortLabel: string; region: string; iana: string }
+> = {
+    IST: {
+        name: 'India (IST)',
+        shortLabel: 'IST',
+        region: 'India · Mumbai, Bengaluru',
+        iana: 'Asia/Kolkata',
+    },
+    LONDON: {
+        name: 'London',
+        shortLabel: 'London',
+        region: 'London, Dublin',
+        iana: 'Europe/London',
+    },
+    EUROPE: {
+        name: 'Paris / Berlin',
+        shortLabel: 'Paris/Berlin',
+        region: 'Paris, Berlin, Amsterdam',
+        iana: 'Europe/Paris',
+    },
+    SYDNEY: {
+        name: 'Sydney / Melbourne',
+        shortLabel: 'Sydney/Melb',
+        region: 'Sydney, Melbourne, Canberra',
+        iana: 'Australia/Sydney',
+    },
+    BRISBANE: {
+        name: 'Brisbane',
+        shortLabel: 'Brisbane',
+        region: 'Brisbane, Queensland',
+        iana: 'Australia/Brisbane',
+    },
+    EST: {
+        name: 'US East · New York',
+        shortLabel: 'New York',
+        region: 'New York, Toronto, Atlanta',
+        iana: 'America/New_York',
+    },
+    PST: {
+        name: 'US West · Los Angeles',
+        shortLabel: 'Los Angeles',
+        region: 'Los Angeles, Vancouver, Seattle',
+        iana: 'America/Los_Angeles',
+    },
 };
 
 const IST_OFFSET_MIN = 5 * 60 + 30;
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
+export function normalizeTimeZoneKey(value: string | null | undefined): TimeZoneKey | null {
+    if (!value) return null;
+    const upper = value.trim().toUpperCase();
+    if (upper === 'GMT') return 'LONDON';
+    if (upper === 'AEST') return 'SYDNEY';
+    if (
+        upper === 'IST' ||
+        upper === 'LONDON' ||
+        upper === 'EUROPE' ||
+        upper === 'SYDNEY' ||
+        upper === 'BRISBANE' ||
+        upper === 'EST' ||
+        upper === 'PST'
+    ) {
+        return upper as TimeZoneKey;
+    }
+    return null;
+}
+
 export function isTimeZoneKey(value: string | null | undefined): value is TimeZoneKey {
-    return value === 'IST' || value === 'EST' || value === 'PST' || value === 'GMT' || value === 'AEST';
+    return (
+        value === 'IST' ||
+        value === 'LONDON' ||
+        value === 'EUROPE' ||
+        value === 'SYDNEY' ||
+        value === 'BRISBANE' ||
+        value === 'EST' ||
+        value === 'PST'
+    );
+}
+
+/** Match an IANA timezone ID to a curated preset key when known, otherwise null. */
+export function matchPresetTimeZoneKey(iana?: string | null): TimeZoneKey | null {
+    if (!iana) return null;
+    const z = iana.trim();
+    if (/Kolkata|Calcutta|Asia\/India/i.test(z)) return 'IST';
+    if (/Brisbane|Lindeman|Queensland/i.test(z)) return 'BRISBANE';
+    if (/Sydney|Melbourne|Hobart|Currie|Canberra|Australia\//i.test(z)) return 'SYDNEY';
+    if (/London|Dublin|Belfast|Edinburgh|Guernsey|Jersey|Isle_of_Man/i.test(z)) return 'LONDON';
+    if (/Paris|Berlin|Amsterdam|Brussels|Madrid|Rome|Vienna|Zurich|Warsaw|Prague|Stockholm|Copenhagen|Oslo|Europe\//i.test(z)) return 'EUROPE';
+    if (/New_York|Toronto|Detroit|Indiana|Montreal|Eastern/i.test(z)) return 'EST';
+    if (/Los_Angeles|Vancouver|Tijuana|Pacific/i.test(z)) return 'PST';
+    return null;
 }
 
 export function inferTimeZoneFromIana(iana?: string | null): TimeZoneKey {
-    if (!iana) return 'IST';
-    const z = iana.trim();
-    if (/New_York|Toronto|Detroit|Indiana|Montreal|Eastern/i.test(z)) return 'EST';
-    if (/Los_Angeles|Vancouver|Tijuana|Pacific/i.test(z)) return 'PST';
-    if (/London|Dublin|Lisbon|Europe\//i.test(z)) return 'GMT';
-    if (/Sydney|Melbourne|Brisbane|Hobart|Australia\//i.test(z)) return 'AEST';
-    return 'IST';
+    return matchPresetTimeZoneKey(iana) ?? 'IST';
 }
 
 /**
@@ -185,7 +272,62 @@ export function localWeekdays(days: string[], dayShift: number): string {
         .join(', ');
 }
 
-function zoneSchedule(startUtc: Date, endUtc: Date, zone: string, days: string[]) {
+function localeForZone(zone: string): string {
+    if (zone.startsWith('Europe/')) return 'en-GB';
+    if (zone.startsWith('Australia/')) return 'en-AU';
+    if (zone === 'Asia/Kolkata' || zone === 'Asia/Calcutta') return 'en-IN';
+    return 'en-US';
+}
+
+function zoneShortName(at: Date, zone: string): string {
+    try {
+        const part = new Intl.DateTimeFormat(localeForZone(zone), {
+            timeZone: zone,
+            timeZoneName: 'short',
+        })
+            .formatToParts(at)
+            .find((p) => p.type === 'timeZoneName')?.value;
+        return part || zone;
+    } catch {
+        return zone;
+    }
+}
+
+function zoneLongName(at: Date, zone: string): string {
+    try {
+        const part = new Intl.DateTimeFormat('en-US', {
+            timeZone: zone,
+            timeZoneName: 'long',
+        })
+            .formatToParts(at)
+            .find((p) => p.type === 'timeZoneName')?.value;
+        return part || zone;
+    } catch {
+        return zone;
+    }
+}
+
+function findNextClassIstDate(
+    refIst: { year: number; month1: number; day: number; weekday: string },
+    days: string[],
+) {
+    const expanded = expandWeekdayTokens(days).filter((d) =>
+        (DAY_NAMES as readonly string[]).includes(d),
+    );
+    if (expanded.length === 0 || expanded.includes(refIst.weekday)) {
+        return refIst;
+    }
+    const baseUtcNoon = Date.UTC(refIst.year, refIst.month1 - 1, refIst.day, 12, 0);
+    for (let offset = 1; offset <= 6; offset++) {
+        const candidate = istParts(new Date(baseUtcNoon + offset * 86_400_000));
+        if (expanded.includes(candidate.weekday)) {
+            return candidate;
+        }
+    }
+    return refIst;
+}
+
+function zoneSchedule(startUtc: Date, endUtc: Date, zone: string, days: string[]): ZoneScheduleEntry {
     const format = new Intl.DateTimeFormat('en-US', {
         timeZone: zone,
         hour: 'numeric',
@@ -195,10 +337,44 @@ function zoneSchedule(startUtc: Date, endUtc: Date, zone: string, days: string[]
     const shift = Math.round((localDayStamp(startUtc, zone) - localDayStamp(startUtc, TZ_IANA.IST)) / 86_400_000);
     const daySuffix = shift < 0 ? ' (prev eve)' : shift > 0 ? ' (next day)' : '';
     const overnight = localDayStamp(endUtc, zone) !== localDayStamp(startUtc, zone);
+    const suffix = overnight
+        ? shift < 0
+            ? ' (prev eve · ends next day)'
+            : shift > 0
+                ? ' (next day · ends day after)'
+                : ' (ends next day)'
+        : daySuffix;
     return {
-        time: `${format.format(startUtc)} – ${format.format(endUtc)}${overnight ? ' (ends next day)' : daySuffix}`,
+        time: `${format.format(startUtc)} – ${format.format(endUtc)}${suffix}`,
+        tzShort: zoneShortName(startUtc, zone),
+        tzLong: zoneLongName(startUtc, zone),
         daysLabel: localWeekdays(days, shift),
+        iana: zone,
     };
+}
+
+export function buildScheduleForIanaZone(
+    timeSlot: string,
+    durationMin: number,
+    days: string[],
+    ianaZone: string,
+    referenceDate: Date = new Date(),
+): ZoneScheduleEntry {
+    try {
+        const { hour, minute } = parseTimeSlot(timeSlot);
+        const classIst = findNextClassIstDate(istParts(referenceDate), days);
+        const startUtc = istToUtc(classIst.year, classIst.month1, classIst.day, hour, minute);
+        const endUtc = new Date(startUtc.getTime() + durationMin * 60_000);
+        return zoneSchedule(startUtc, endUtc, ianaZone, days);
+    } catch {
+        return {
+            time: `${timeSlot} (IST)`,
+            tzShort: 'IST',
+            tzLong: 'India Standard Time',
+            daysLabel: localWeekdays(days, 0),
+            iana: ianaZone,
+        };
+    }
 }
 
 export function buildTimesForBatch(
@@ -209,8 +385,8 @@ export function buildTimesForBatch(
 ) {
     try {
         const { hour, minute } = parseTimeSlot(timeSlot);
-        const refIst = istParts(referenceDate);
-        const startUtc = istToUtc(refIst.year, refIst.month1, refIst.day, hour, minute);
+        const classIst = findNextClassIstDate(istParts(referenceDate), days);
+        const startUtc = istToUtc(classIst.year, classIst.month1, classIst.day, hour, minute);
         const endUtc = new Date(startUtc.getTime() + durationMin * 60_000);
         const entry = (key: TimeZoneKey) => zoneSchedule(startUtc, endUtc, TZ_IANA[key], days);
 
@@ -218,22 +394,32 @@ export function buildTimesForBatch(
             startMin: hour * 60 + minute,
             schedule: {
                 IST: entry('IST'),
+                LONDON: entry('LONDON'),
+                EUROPE: entry('EUROPE'),
+                SYDNEY: entry('SYDNEY'),
+                BRISBANE: entry('BRISBANE'),
                 EST: entry('EST'),
                 PST: entry('PST'),
-                GMT: entry('GMT'),
-                AEST: entry('AEST'),
             },
         };
     } catch {
-        const fallback = { time: `${timeSlot} (IST)`, daysLabel: localWeekdays(days, 0) };
+        const fallback = (key: TimeZoneKey): ZoneScheduleEntry => ({
+            time: `${timeSlot} (IST)`,
+            tzShort: 'IST',
+            tzLong: 'India Standard Time',
+            daysLabel: localWeekdays(days, 0),
+            iana: TZ_IANA[key],
+        });
         return {
             startMin: 24 * 60,
             schedule: {
-                IST: fallback,
-                EST: fallback,
-                PST: fallback,
-                GMT: fallback,
-                AEST: fallback,
+                IST: fallback('IST'),
+                LONDON: fallback('LONDON'),
+                EUROPE: fallback('EUROPE'),
+                SYDNEY: fallback('SYDNEY'),
+                BRISBANE: fallback('BRISBANE'),
+                EST: fallback('EST'),
+                PST: fallback('PST'),
             },
         };
     }

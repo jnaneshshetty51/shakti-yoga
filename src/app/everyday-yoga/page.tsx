@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
     title: "Everyday Yoga — Daily Live Classes",
     description:
-        "Daily live online yoga classes over Google Meet across global time zones (IST, EST, PST, GMT, AEST) with real-time teacher corrections.",
+        "Daily live online yoga classes over Google Meet across global time zones (India, London, Paris/Berlin, Sydney/Melbourne, Brisbane, US East & West) with real-time teacher corrections.",
     alternates: { canonical: "/everyday-yoga" },
 };
 
